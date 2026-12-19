@@ -19,6 +19,8 @@ npm run prettier:check # / prettier:fix
 npm run seeds:dev      # seed fake users via src/seeds.ts
 ```
 
+A `Makefile` wraps these (`make help` lists targets): `make setup` (install + `.env` + `docker compose up -d`), `make dev`, `make check` (lint + prettier + tests), `make up`/`down`/`up-tools`/`docker-clean`, `make test-file FILE=... T="..."`.
+
 Run a single test file or test: `npx jest src/features/auth/controllers/test/signin.test.ts -t "should throw"`
 
 Several npm scripts use POSIX syntax (`NODE_ENV=production ...`, single-quoted globs, `./node_modules/.bin/bunyan`); on Windows run them from Git Bash or invoke the underlying tool directly.

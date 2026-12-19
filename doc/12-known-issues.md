@@ -64,3 +64,38 @@ Links point to the line on GitHub (`#Lnn`).
 | 🟡 | Several validation tests assert in `.catch` without awaiting, so they pass even if no error is thrown. | [09-testing.md](09-testing.md#rules-of-thumb) |
 | 🟡 | `bullmq` dependency unused; `removeReactionSchema` unused; `healthRoutes` and `authRoutes` mount one shared router several times. | — |
 | 🟡 | Follower lists expand each id through `getUserFromCache`. An id whose `users:*` hash is missing produces a partly-filled object instead of being skipped. | [`follower.cache.ts`](../src/shared/services/redis/follower.cache.ts) |
+
+## Planned work (not started)
+
+Tasks for the future, added 2026-12-19. Nothing below is implemented yet.
+
+### Upgrade the Docker Compose services
+
+| Task | Notes |
+|---|---|
+| Move `mongodb` from `mongo:7.0` to the latest stable MongoDB major | Depends on the mongoose upgrade below: mongoose 7 supports MongoDB server only up to 7.0 (see the comment in `docker-compose.yml`). Check the mongoose/MongoDB compatibility table first. Existing `mongo-data` volumes may need `featureCompatibilityVersion` raised step by step, or a wipe (`make docker-clean`) for local data. |
+| Move `redis` from `redis:7-alpine` to the latest stable Redis major | Check that the `redis` npm client, `bull` and `@socket.io/redis-adapter` support it. `deploy/18-elasticache.tf` sets no `engine_version`, so production gets the AWS default; pin it to the same major. |
+| Pin `mailpit`, `mongo-express` and `redis-commander` to explicit versions instead of `latest` | Makes local setups reproducible. |
+
+### Update npm dependencies
+
+Versions from `npm outdated` on 2026-12-19 (Node v26.7.0, npm 12.0.2).
+
+**Step 1. Minor/patch updates within the current major** (low risk, do first): `npm update`, then `make check`. This covers axios 1.3→1.22, bull 4.10→4.16, socket.io 4.6→4.8, `@socket.io/redis-adapter` 8.1→8.3, jsonwebtoken, lodash, moment, compression, cookie-session, cors, http-status-codes, swagger-stats, ts-jest, ts-node, tsc-alias and the `@types/*` packages.
+
+**Step 2. Major upgrades**, one group per change, each with its migration guide read and `make check` passing:
+
+| Group | Current → latest | Notes |
+|---|---|---|
+| Database | mongoose 7.0 → 9.x | Required before the MongoDB image upgrade. Two majors: go 7 → 8 → 9. |
+| Redis | redis 4.6 → 6.x | Used by every cache class and the socket adapter. |
+| Web | express 4.18 → 5.x (+ `@types/express` 5), helmet 6 → 9 | Express 5 changes routing and error handling; recheck `express-async-errors` and the global error handler in `setupServer.ts`. |
+| Queues | `@bull-board/express` 4 → 9; remove unused `bullmq` | Optionally plan a migration from `bull` to `bullmq` as its own task. |
+| Email / media | nodemailer 6 → 10 (+ `@types/nodemailer`), `@sendgrid/mail` 7 → 8, ejs 3 → 7, cloudinary 1 → 2, canvas 2 → 3 | canvas is a native module; check build requirements on the EC2 AMI. |
+| Validation / auth | joi 17 → 18, bcryptjs 2 → 3, ip 1 → 2 | Check that existing password hashes still verify after the bcryptjs upgrade. |
+| Config / misc | dotenv 16 → 18, `@faker-js/faker` 7 → 10 | faker is used only by `src/seeds.ts`; move it to devDependencies. |
+| TypeScript toolchain | typescript 4.9 → latest, typescript-transform-paths 3 → 4, tsconfig-paths 3 → 4 | Check that `tsc-alias` and the path aliases in `tsconfig.json` and `jest.config.ts` still work. Move typescript and `@jest/types` to devDependencies. |
+| Tests | jest 29 → 30, `@jest/types` 30, `@types/jest` 30, ts-jest compatible version | |
+| Lint / format | eslint 8 → 10, `@typescript-eslint/*` 5 → 8, eslint-config-prettier 8 → 10, prettier 2 → 3 | eslint 9+ uses flat config: replace `.eslintrc.json` with `eslint.config.*`. Prettier 3 may reformat files; commit that separately. |
+
+**Step 3.** Set `engines.node` in `package.json` and pin the Node version in `deploy/userdata/user-data.sh` (it currently installs whatever NodeSource `setup_lts.x` gives) to the version the upgraded stack is tested on. Run `npm audit` after each step.
