@@ -1,0 +1,79 @@
+# Feature: Posts
+
+[Index](../README.md) · [API reference](../07-api-reference.md#posts) · Source: [`src/features/post`](../../src/features/post)
+
+| Part | Files |
+|---|---|
+| Routes | [`postRoutes.ts`](../../src/features/post/routes/postRoutes.ts) |
+| Controllers | [`create-post.ts`](../../src/features/post/controllers/create-post.ts), [`get-posts.ts`](../../src/features/post/controllers/get-posts.ts), [`update-post.ts`](../../src/features/post/controllers/update-post.ts), [`delete-post.ts`](../../src/features/post/controllers/delete-post.ts) |
+| Schemes | [`post.schemes.ts`](../../src/features/post/schemes/post.schemes.ts) (`postSchema`, `postWithImageSchema`, `postWithVideoSchema`) |
+| Model | [`post.schema.ts`](../../src/features/post/models/post.schema.ts) |
+| Interfaces | [`post.interface.ts`](../../src/features/post/interfaces/post.interface.ts) (`IPostDocument`, `IGetPostsQuery`, `ISavePostToCache`, `IPostJobData`) |
+| Services | [`post.service.ts`](../../src/shared/services/db/post.service.ts), [`post.cache.ts`](../../src/shared/services/redis/post.cache.ts), [`post.queue.ts`](../../src/shared/services/queues/post.queue.ts), [`post.worker.ts`](../../src/shared/workers/post.worker.ts) |
+| Socket | [`sockets/post.ts`](../../src/shared/sockets/post.ts) |
+| Tests | [`controllers/test/`](../../src/features/post/controllers/test) |
+
+## Post shape
+
+`IPostDocument` fields: `post` (text), `bgColor`, `feelings`, `privacy` (`Public` \| `Private` \| `Followers`, per [`endpoints/posts.http`](../../endpoints/posts.http)), `gifUrl`, `profilePicture`, `imgId`/`imgVersion`, `videoId`/`videoVersion`, `commentsCount`, `reactions {like, love, happy, wow, sad, angry}`, plus the author's denormalized `userId`, `username`, `email` and `avatarColor`.
+
+A Cloudinary URL is rebuilt on the client from `imgVersion` + `imgId` (or `videoVersion` + `videoId`).
+
+## Create
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Client
+    participant Cr as Create
+    participant CL as Cloudinary
+    participant IO as socketIOPostObject
+    participant PC as PostCache
+    participant PQ as postQueue
+    participant IQ as imageQueue
+    C->>Cr: POST /post | /post/image/post | /post/video/post
+    opt image / video
+        Cr->>CL: uploads(image) / videoUpload(video)
+    end
+    Cr->>Cr: build IPostDocument (_id = new ObjectId, counters = 0)
+    Cr->>IO: emit('add post', post)
+    Cr->>PC: savePostToCache → ZADD post {score: uId}, HSET posts:{id}, users:{me}.postsCount+1
+    Cr->>PQ: addPostToDB {key: userId, value: post}
+    opt image post
+        Cr->>IQ: addImageToDB {key: userId, imgId, imgVersion}
+    end
+    Cr-->>C: 201
+    PQ-->>PQ: worker → PostModel.create + User.postsCount $inc 1
+```
+
+## Read (feed)
+
+`Get.posts`, `postsWithImages` and `postsWithVideos` use `PAGE_SIZE = 10`. They read `ZRANGE post` from the cache and fall back to `postService.getPosts(query, skip, limit, {createdAt: -1})`.
+
+- Images filter: cache keeps posts with (`imgId` and `imgVersion`) or `gifUrl`. The DB query is `$or: [{imgId ≠ ''}, {gifUrl ≠ ''}]`.
+- Videos filter: `videoId` (and `videoVersion` in the cache).
+- Only `/post/all` returns `totalPosts`.
+
+⚠ The order of the cached feed is **by author uId, not time**. Page sizes also differ between the cache and DB paths. See [Redis §4.4](../04-redis-cache.md#44-pagination-and-ordering).
+
+`privacy` is stored but **not enforced** on any read.
+
+## Update
+
+| Endpoint | Behaviour |
+|---|---|
+| `PUT /post/:postId` | Overwrites the text fields, keeps `imgId`/`imgVersion` from the body, and clears video fields. |
+| `PUT /post/image/:postId` | If the body has `imgId` and `imgVersion`, the update keeps that image. Otherwise it uploads `image` and replaces it. |
+| `PUT /post/video/:postId` | Same, for `videoId`/`videoVersion` vs `video`. |
+
+All three call `postCache.updatePostInCache` (HSET fields, then `HGETALL`), emit `update post` with `(post, 'posts')` and queue `updatePostInDB` (`$set`). A new image also queues `addImageToDB`.
+
+## Delete
+
+`DELETE /post/:postId`:
+
+1. Emits `delete post`.
+2. Cache: `ZREM post`, `DEL posts:{id}`, `comments:{id}` and `reactions:{id}`, and decrements `postsCount`.
+3. Queues `deletePostFromDB`, which runs `deleteOne` + `postsCount $inc -1`.
+
+The controller does **not** check that the current user owns the post. Comments and reactions in Mongo are **not** deleted (see the `// delete reactions here` comment in `post.service.ts`).

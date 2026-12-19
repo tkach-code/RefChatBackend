@@ -1,0 +1,66 @@
+# 12. Known issues, gotchas and tech debt
+
+[← Extending](11-extending.md) · [Index](README.md)
+
+These were found by reading the code while writing this documentation. None of them has been fixed. Severity is a rough guide to priority:
+
+- 🔴 likely bug, or a security or privacy problem
+- 🟠 incorrect behaviour in edge cases, or data drift
+- 🟡 code smell or developer-experience trap
+
+Links point to the line on GitHub (`#Lnn`).
+
+## Security and privacy
+
+| Sev | Issue | Where |
+|---|---|---|
+| 🔴 | **Password-reset tokens never expire.** The expiry is computed as `Date.now() * 60 * 60 * 1000` (a timestamp multiplied, not offset). It should be `Date.now() + 60 * 60 * 1000`. | [`password.ts#L28`](../src/features/auth/controllers/password.ts#L28) |
+| 🔴 | **All socket events are broadcast to every client**, including chat messages and notifications (`io.emit`). Any connected client can read other users' private messages. Use per-user rooms. | [06-realtime-sockets.md](06-realtime-sockets.md#63-events-server--client) |
+| 🔴 | **No ownership checks.** Users can delete or update any post (`DELETE /post/:postId`), notification, image or chat message by id. | post / notification / image / chat controllers |
+| 🔴 | `JWT_TOKEN` falls back to `'1234'`, and `validateConfig()` never fails because every value has a default. A missing env file means forgeable tokens. | [`config.ts#L28`](../src/config.ts#L28) |
+| 🟠 | JWTs have no `exp`. A token taken from a cookie stays valid until the secret is rotated. | [`signin.ts`](../src/features/auth/controllers/signin.ts), [`signup.ts`](../src/features/auth/controllers/signup.ts) |
+| 🟠 | Sockets have no authentication. `setup {userId}` trusts the client. | [`sockets/user.ts`](../src/shared/sockets/user.ts) |
+| 🟠 | Unauthenticated ops endpoints: `/queues` (Bull Board, which can retry or delete jobs), `/api-monitoring`, `/env`, and `/fibo/:num` (CPU-bound, exponential, so easy to use for DoS). | [`routes.ts`](../src/routes.ts), [`healthRoutes.ts`](../src/features/user/routes/healthRoutes.ts) |
+| 🟠 | Post `privacy` and user `blocked`/`blockedBy` are stored but never enforced on the server. | feeds, chat |
+
+## Correctness
+
+| Sev | Issue | Where |
+|---|---|---|
+| 🔴 | **Email errors are swallowed and can crash the process.** `sendEmail` calls `developmentEmailSender` / `productionEmailSender` without `await`. The job always "succeeds", and a send failure becomes an unhandled rejection. | [`mail.transport.ts#L21`](../src/shared/services/emails/mail.transport.ts#L21) |
+| 🔴 | `process.on('unhandleRejection')` is misspelled (should be `unhandledRejection`), so the handler never runs. On Node ≥ 15 an unhandled rejection is raised as an uncaught exception, and the `uncaughtException` handler then **exits the process**. | [`app.ts#L30`](../src/app.ts#L30) |
+| 🔴 | **Email templates are missing from the build.** `tsc` does not copy `*.ejs` to `build/`, but templates are read from `__dirname` at runtime. Production email rendering throws unless the files are copied some other way. | [08-email-and-media.md](08-email-and-media.md#templates) |
+| 🔴 | **Chat image messages cannot pass validation.** The controller uses `req.body.image`, but `image` is not in `addChatSchema`, and Joi rejects unknown keys. | [features/chat.md](features/chat.md#send-a-message) |
+| 🟠 | **The cache-or-DB fallback never triggers for users.** `getUserFromCache` returns a (broken) object for a missing hash, never `null`. After a Redis flush, `GET /currentuser` and the profile endpoints return garbage instead of falling back to Mongo. | [`current-user.ts#L15`](../src/features/auth/controllers/current-user.ts#L15), [`user.cache.ts`](../src/shared/services/redis/user.cache.ts) |
+| 🟠 | **The feed is ordered by author, not time.** The `post` ZSET score is the author's `uId`. The Mongo fallback sorts by `createdAt`. | [04-redis-cache.md §4.4](04-redis-cache.md#44-pagination-and-ordering) |
+| 🟠 | **Pagination is inconsistent.** In the cache path the `ZRANGE` end is inclusive, so page 1 returns 11 items. In the DB path `$limit = PAGE_SIZE * page`, so page N returns N×10 items. | [`get-posts.ts#L14`](../src/features/post/controllers/get-posts.ts#L14), [`get-profile.ts`](../src/features/user/controllers/get-profile.ts) |
+| 🟠 | `getAllUsers` applies `$skip`/`$limit` **before** `$sort`, and sorts by `createdAt`, which does not exist on `User`. | [`user.service.ts#L69`](../src/shared/services/db/user.service.ts#L69) |
+| 🟠 | **Reaction counters drift or fail.** When `previousReaction` is empty or missing, `$inc` targets `reactions.` or `reactions.undefined`. Redis stores client-sent counters, while Mongo increments its own. | [`reaction.service.ts#L32`](../src/shared/services/db/reaction.service.ts#L32) |
+| 🟠 | `DELETE /post/reaction/.../:postReactions` runs `JSON.parse` on a URL param without validation. Malformed input gives a non-`CustomError` exception. | [`remove-reaction.ts#L12`](../src/features/reactions/controllers/remove-reaction.ts#L12) |
+| 🟠 | **Non-`CustomError` exceptions are not answered properly.** The error handler calls `next()` without the error, so Express's default handling responds (typically a 404 page instead of a 500 JSON). | [`setupServer.ts#L95`](../src/setupServer.ts#L95) |
+| 🟠 | **Promises are not awaited (fire-and-forget).** `multi.exec()` in `savePostToCache`, `updateBlockedUser` in block/unblock, `userService.updatePassword` in change-password, and `updatePost` in post-with-image/video updates. Errors are lost, and the response can be sent before the write. | [`post.cache.ts#L76`](../src/shared/services/redis/post.cache.ts#L76), [`block-user.ts#L11`](../src/features/followers/controllers/block-user.ts#L11), [`change-password.ts#L28`](../src/features/user/controllers/change-password.ts#L28), [`update-post.ts#L44`](../src/features/post/controllers/update-post.ts#L44) |
+| 🟠 | Deleting a post does not delete its comments or reactions in Mongo (`// delete reactions here`), and deleting images never removes them from Cloudinary. | [`post.service.ts#L34`](../src/shared/services/db/post.service.ts#L34) |
+| 🟠 | Deleting a background image clears the cache but not `User.bgImageId`/`bgImageVersion` in Mongo. | [`delete-image.ts`](../src/features/images/controllers/delete-image.ts) |
+| 🟠 | Comment avatar colour is lost. The controller writes `avatarColor`, but the schema field is `avataColor`. | [`add-comment.ts#L21`](../src/features/comments/controllers/add-comment.ts#L21), [`comment.schema.ts`](../src/features/comments/models/comment.schema.ts) |
+| 🟠 | Reaction and Follower documents get `createdAt` from `default: Date.now()`, evaluated once at module load. | [03-data-model.md](03-data-model.md#schema-quirks-to-watch) |
+| 🟠 | **Signin fails right after signup.** Auth/User are persisted asynchronously, and signin reads Mongo. Two signups racing for the same username can both pass the duplicate check. | [features/auth.md](features/auth.md#signup) |
+| 🟠 | Following twice is not prevented: duplicate list entries and counts. | [`follower-user.ts`](../src/features/followers/controllers/follower-user.ts) |
+| 🟡 | Socket `join room` looks up `connectedUsersMap` by **username**, but `setup` stores entries by **userId**. The rooms are never used for emits anyway. | [`sockets/chat.ts#L19`](../src/shared/sockets/chat.ts#L19), [`sockets/user.ts#L19`](../src/shared/sockets/user.ts#L19) |
+| 🟡 | `connectedUsersMap` and the online list are process-local, so presence is wrong under pm2 cluster mode or multiple instances. | [`sockets/user.ts`](../src/shared/sockets/user.ts) |
+| 🟡 | Chat delete emits `message read` (not a delete event), and remove-chat-users emits `add chat users`. Clients must know about this. | [`delete-chat-message.ts#L15`](../src/features/chat/controllers/delete-chat-message.ts#L15), [`add-chat-message.ts#L99`](../src/features/chat/controllers/add-chat-message.ts#L99) |
+| 🟡 | The swagger-stats middleware is registered **after** the routes, so it sees only unmatched requests. | [`setupServer.ts#L39`](../src/setupServer.ts#L39) |
+
+## Operations and developer experience
+
+| Sev | Issue | Where |
+|---|---|---|
+| 🟠 | `before_install.sh` sets `DIT=` but tests `$DIR`, so the old deployment directory is never removed. | [`before_install.sh#L3`](../scripts/before_install.sh#L3) |
+| 🟠 | The Cloudinary cloud name `dyamr9ym3` is hard-coded in URLs, ignoring `CLOUD_NAME`. | signup, add-image and add-chat-message controllers |
+| 🟠 | Redis is effectively a primary store, but there is no re-hydration from Mongo, and Terraform configures no ElastiCache persistence. | [04-redis-cache.md §4.5](04-redis-cache.md#45-consistency-model) |
+| 🟡 | Every `new XCache()` opens its own Redis connection (dozens per process). Consider one shared client. | [`base.cache.ts`](../src/shared/services/redis/base.cache.ts) |
+| 🟡 | Every API process is also a worker. Heavy jobs compete with request handling. There is no way to run workers separately. | [01-architecture.md §1.5](01-architecture.md#15-process-model) |
+| 🟡 | npm scripts are POSIX-only (env assignment, single-quoted globs). | [`package.json`](../package.json) |
+| 🟡 | `sameSite: 'none'` must be toggled by hand for local HTTP. Derive it from `NODE_ENV` instead. | [`setupServer.ts`](../src/setupServer.ts) |
+| 🟡 | Several validation tests assert in `.catch` without awaiting, so they pass even if no error is thrown. | [09-testing.md](09-testing.md#rules-of-thumb) |
+| 🟡 | `bullmq` dependency unused; `removeReactionSchema` unused; `healthRoutes` and `authRoutes` mount one shared router several times. | — |
+| 🟡 | Follower lists expand each id through `getUserFromCache`. An id whose `users:*` hash is missing produces a partly-filled object instead of being skipped. | [`follower.cache.ts`](../src/shared/services/redis/follower.cache.ts) |

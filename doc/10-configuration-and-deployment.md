@@ -1,0 +1,126 @@
+# 10. Configuration and deployment
+
+[← Testing](09-testing.md) · [Index](README.md) · Next: [Extending →](11-extending.md)
+
+## 10.1 Environment variables
+
+Loaded by `dotenv` in [`src/config.ts`](../src/config.ts) into the `config` singleton. Template: [`.env.development.example`](../.env.development.example).
+
+| Variable | Used for | Default if unset |
+|---|---|---|
+| `DATABASE_URL` | Mongo connection string | `mongodb://localhost:27017/chat-backend` |
+| `JWT_TOKEN` | JWT signing secret | `'1234'` ⚠ |
+| `NODE_ENV` | `development`/`test` → Ethereal email and non-secure cookies | `''` |
+| `SECRET_KEY_ONE`, `SECRET_KEY_TWO` | cookie-session signing keys | `''` |
+| `CLIENT_URL` | CORS origin (HTTP + Socket.IO), reset-password link | `''` |
+| `REDIS_HOST` | Redis URL (`redis://host:6379`) for cache, Bull and the Socket.IO adapter | `''` |
+| `CLOUD_NAME`, `CLOUD_API_KEY`, `CLOUD_API_SECRET` | Cloudinary | `''` |
+| `SENDER_EMAIL`, `SENDER_EMAIL_PASSWORD` | Ethereal SMTP credentials and the From address | `''` |
+| `SENDGRID_API_KEY`, `SENDGRID_SENDER` | SendGrid (production email) | `''` |
+| `EC2_URL` | Instance-metadata URL for `/instance` and `/fibo` | `''` |
+| `API_URL` | Used only by [`seeds.ts`](../src/seeds.ts) | — |
+
+`config.validateConfig()` throws only when a value is `undefined`. Every field falls back to a default, so **it never throws**, and missing variables show up later as runtime failures.
+
+To add a variable: add a property and a constructor assignment in `Config`, add it to `.env.development.example`, and add it to the deployed `.env.develop` (see below).
+
+## 10.2 Local development
+
+Prerequisites: Node 16+, a local MongoDB and Redis, a Cloudinary account and an Ethereal account.
+
+```bash
+cp .env.development.example .env      # fill in values; NODE_ENV=development
+npm install
+npm run dev                           # nodemon + ts paths, logs piped through bunyan, port 5000
+```
+
+- Comment out `sameSite: 'none'` in [`setupServer.ts`](../src/setupServer.ts) when running over HTTP.
+- The npm scripts assume a POSIX shell (`NODE_ENV=… pm2`, quoted globs, `./node_modules/.bin/bunyan`). On Windows, run them from Git Bash or WSL.
+- Useful tools: Bull Board at `/queues`, swagger-stats at `/api-monitoring`, redis-commander, MongoDB Compass.
+
+### Scripts
+
+| Script | What it does |
+|---|---|
+| `dev` | `nodemon -r tsconfig-paths/register src/app.ts \| bunyan` |
+| `build` | `tsc` → `build/`, then `tsc-alias` rewrites aliases to relative paths |
+| `start` | `NODE_ENV=production pm2 start ./build/src/app.js -i 5 --attach --watch \| bunyan` |
+| `stop` / `delete` | `pm2 stop all` / `pm2 delete all` |
+| `test` | jest with coverage, `-w=1 --forceExit --detectOpenHandles` |
+| `lint:check` / `lint:fix` | ESLint (`@typescript-eslint`, prettier config): single quotes, semicolons required |
+| `prettier:check` / `prettier:fix` | printWidth 140, singleQuote, no trailing commas |
+| `seeds:dev` / `seeds:prod` | Create 10 fake users through `POST {API_URL}/signup` (generates canvas avatars) |
+
+## 10.3 AWS infrastructure (Terraform)
+
+All of it is in [`deploy/`](../deploy). Files are numbered in dependency order; values to fill in are in [`1-variables.tf`](../deploy/1-variables.tf). Remote state is an S3 backend configured in [`3-main.tf`](../deploy/3-main.tf).
+
+```mermaid
+flowchart TB
+    user((Users)) --> r53["Route53<br/>api.dev.(your-domain) alias"]
+    r53 --> alb
+    subgraph vpc["VPC 10.0.0.0/16 (2 AZs)"]
+        subgraph pub["Public subnets 10.0.1.0/24, 10.0.2.0/24"]
+            alb["ALB<br/>HTTPS (ACM cert) + HTTP listener"]
+            nat["NAT gateway + EIP"]
+            bastion["Bastion host"]
+        end
+        subgraph priv["Private subnets 10.0.3.0/24, 10.0.4.0/24"]
+            asg["Auto Scaling Group<br/>EC2 t2.medium (launch config + user-data)<br/>pm2 -i 5"]
+            redis["ElastiCache Redis<br/>replication group (cache.t2.micro)"]
+        end
+    end
+    alb -- "target group → :5000 /health" --> asg
+    asg --> redis
+    asg -- via NAT --> mongo[("MongoDB Atlas")]
+    asg -- via NAT --> cloud[Cloudinary / SendGrid]
+    cw["CloudWatch alarms<br/>scale-out / scale-in policies"] --> asg
+    s3env[("S3 env bucket<br/>backend/develop/env-file.zip")] --> asg
+    cd["CodeDeploy app + deployment group"] --> asg
+    s3cd[("S3 CodeDeploy bucket")] --> cd
+    bastion -. SSH .-> asg
+```
+
+| File(s) | Resources |
+|---|---|
+| `4-vpc` … `10-private_route_table` | VPC, 2 public + 2 private subnets, IGW, EIP, NAT, route tables |
+| `11-security_groups` | bastion, ALB, ASG and ElastiCache security groups |
+| `12-alb_target_group`, `15-alb`, `16-alb_route53_alias` | ALB, listeners and rule, target group, DNS alias |
+| `13-route53`, `14-route53_certificate` | hosted-zone lookup, ACM certificate + DNS validation |
+| `17-iam_ec2_roles` | EC2 role and instance profile (S3, CodeDeploy access) |
+| `18-elasticache` | Redis replication group + subnet group |
+| `19-ami-data`, `20-ec2_launch_config`, `21-asg`, `22-asg_policy` | AMI, launch configuration, ASG, CPU-based scaling policies and alarms |
+| `23-bastion_hosts` | bastion EC2 |
+| `24-s3`, `25-iam_code_deploy`, `26-code_deploy` | CodeDeploy bucket, role, app and deployment group |
+
+### Provisioning steps (summary of the project README)
+
+1. Create the S3 state bucket and put its name and region in `3-main.tf`. Create an EC2 key pair and reference it in `20-ec2_launch_config.tf` and `23-bastion_hosts.tf`. Fill in `1-variables.tf`.
+2. Create an env bucket. Put production values in `.env.develop` (`NODE_ENV=production`, Atlas `DATABASE_URL`, `API_URL=https://api.dev.<domain>`, SendGrid keys …), then `zip env-file.zip .env.develop` and upload it to `s3://<bucket>/backend/develop/`.
+3. Update the bucket names and repository URL in [`deploy/userdata/user-data.sh`](../deploy/userdata/user-data.sh) and [`update-env-file.sh`](../deploy/userdata/update-env-file.sh).
+4. In `deploy/`, run `terraform init && terraform validate && terraform fmt && terraform plan && terraform apply -auto-approve`.
+
+`update-env-file.sh` rewrites `REDIS_HOST` in the zipped env file to point at the ElastiCache endpoint.
+
+## 10.4 Instance bootstrap and code deployment
+
+```mermaid
+sequenceDiagram
+    participant ASG as New EC2 (user-data.sh)
+    participant S3env as S3 env bucket
+    participant GH as Git repo
+    participant CD as CodeDeploy
+    ASG->>ASG: yum install ruby/wget, CodeDeploy agent, Node LTS, git, docker (+ local redis container), pm2
+    ASG->>GH: git clone -b main
+    ASG->>S3env: aws s3 sync → unzip env-file.zip → .env
+    ASG->>ASG: npm install, npm run build, npm run start
+    Note over CD,ASG: later deployments
+    CD->>ASG: BeforeInstall: scripts/before_install.sh (remove old dir)
+    CD->>ASG: copy bundle → /home/ec2-user/chat-backend (appspec.yml)
+    CD->>ASG: AfterInstall: scripts/after_install.sh (fetch env from S3, pm2 delete all, npm install)
+    CD->>ASG: ApplicationStart: scripts/application_start.sh (npm run build, npm start)
+```
+
+Files: [`appspec.yml`](../appspec.yml), [`scripts/before_install.sh`](../scripts/before_install.sh), [`scripts/after_install.sh`](../scripts/after_install.sh), [`scripts/application_start.sh`](../scripts/application_start.sh).
+
+There is no CI pipeline definition in this repository. The README mentions `develop`, `staging` and `main` branches, and CodeDeploy bundles are uploaded to the CodeDeploy S3 bucket.

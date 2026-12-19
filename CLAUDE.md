@@ -1,0 +1,58 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Overview
+
+A real-time social network backend built with Node.js, TypeScript, Express, MongoDB (Mongoose), Redis, Bull queues and Socket.IO. Features: auth, posts, reactions, comments, followers/blocking, private chat, image uploads (Cloudinary), and in-app/email notifications.
+
+## Commands
+
+```bash
+npm install
+npm run dev            # nodemon + tsconfig-paths, piped through bunyan; port 5000
+npm run build          # tsc + tsc-alias (rewrites path aliases) -> ./build
+npm start              # production: pm2 cluster (5 instances) from ./build/src/app.js
+npm test               # jest with coverage, single worker (-w=1)
+npm run lint:check     # / lint:fix
+npm run prettier:check # / prettier:fix
+npm run seeds:dev      # seed fake users via src/seeds.ts
+```
+
+Run a single test file or test: `npx jest src/features/auth/controllers/test/signin.test.ts -t "should throw"`
+
+Several npm scripts use POSIX syntax (`NODE_ENV=production ...`, single-quoted globs, `./node_modules/.bin/bunyan`); on Windows run them from Git Bash or invoke the underlying tool directly.
+
+Local runs need MongoDB (defaults to `mongodb://localhost:27017/chat-backend`) and Redis. Copy `.env.development.example` to `.env`. Every config field falls back to a default (`JWT_TOKEN` to `'1234'`), so `config.validateConfig()` never actually fails and missing variables show up later at runtime. When running locally over HTTP, comment out `sameSite: 'none'` in the cookie-session setup in `src/setupServer.ts` (and restore it before deploying).
+
+## Architecture
+
+Detailed docs live in [`doc/`](doc/README.md): Redis key schema (`doc/04-redis-cache.md`), job catalogue (`doc/05-queues-and-workers.md`), socket events (`doc/06-realtime-sockets.md`), endpoint table (`doc/07-api-reference.md`), extension recipes (`doc/11-extending.md`) and known bugs (`doc/12-known-issues.md`). When you add endpoints, jobs, cache keys or socket events, update the matching doc page.
+
+**Path aliases** are used everywhere instead of relative imports: `@auth`, `@user`, `@post`, `@reaction`, `@comment`, `@follower`, `@notification`, `@image`, `@chat` (→ `src/features/<name>`), plus `@global` (`src/shared/globals`), `@service` (`src/shared/services`), `@socket` (`src/shared/sockets`), `@worker` (`src/shared/workers`), `@root` (`src`). A new alias must be added in **both** `tsconfig.json` `paths` and `jest.config.ts` `moduleNameMapper`.
+
+**Bootstrap**: `src/app.ts` → `setupDatabase.ts` (Mongo, then Redis connect) → `ChatServer` in `setupServer.ts` (security/standard middleware, routes, swagger-stats at `/api-monitoring`, global error handler, Socket.IO with Redis adapter). `src/routes.ts` mounts everything under `/api/v1`; all routes except auth/signout go through `authMiddleware.verifyUser`, which reads a JWT from the cookie session (`req.session.jwt`) and sets `req.currentUser`. Bull Board UI is at `/queues`; health/env/instance routes are mounted at the root.
+
+**Feature modules** (`src/features/<feature>/`): `controllers/` (classes with methods used as route handlers; tests in `controllers/test/`), `routes/`, `schemes/` (Joi schemas), `models/` (Mongoose), `interfaces/`. Validation is applied with the `@joiValidation(schema)` method decorator (`src/shared/globals/decorators`), which throws `JoiRequestValidationError`. Errors are thrown as `CustomError` subclasses from `@global/helpers/error-handler` (`express-async-errors` lets async handlers throw) and serialized by the global handler.
+
+**Write path — cache first, DB async**: controllers generally
+1. emit a Socket.IO event (exported socket objects such as `socketIOPostObject` from `src/shared/sockets/*`),
+2. write to Redis via a cache class in `src/shared/services/redis/` (extends `BaseCache`),
+3. enqueue a Bull job via a queue in `src/shared/services/queues/` (extends `BaseQueue`; 3 attempts, 5s backoff),
+4. respond immediately.
+
+Each queue registers named job processors in its constructor that call a worker in `src/shared/workers/`, which calls the Mongo service in `src/shared/services/db/`. Adding a new job means: job name in the queue constructor + worker method + DB service method, and adding its data interface to `IBaseJobData` in `base.queue.ts`.
+
+**Read path**: controllers read from Redis cache first and fall back to the DB service when the cache is empty.
+
+**Email**: `email.queue` → `email.worker` → `mail.transport.ts` (nodemailer/Ethereal when `NODE_ENV` is `development` or `test`, SendGrid otherwise) with EJS templates under `src/shared/services/emails/templates/`.
+
+## Tests
+
+Controller unit tests only (`src/**/test/*.ts`). Pattern: build fake `req`/`res` with helpers from `src/mocks/*.mock.ts` (e.g. `authMockRequest`, `authMockResponse`), `jest.mock('@service/queues/base.queue')` plus mocks of the specific queue/cache/socket modules, and `jest.spyOn` on cache/DB service methods. Call handlers as `Controller.prototype.method(req, res)`.
+
+## Deployment
+
+`deploy/` holds Terraform for AWS (VPC, ALB, Route53/ACM, ElastiCache, ASG of EC2, bastion, S3, CodeDeploy). EC2 user-data pulls `env-file.zip` (containing `.env.develop`) from S3. CodeDeploy uses `appspec.yml` and `scripts/*.sh`, which run `npm run build && npm start` on the instance. See README for the full setup steps.
+
+`endpoints/*.http` contain example requests for every API area.

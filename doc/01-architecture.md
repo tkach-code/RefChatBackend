@@ -1,0 +1,204 @@
+# 1. Architecture overview
+
+[← Index](README.md) · Next: [Request lifecycle →](02-request-lifecycle.md)
+
+## 1.1 What the system is
+
+RefChatBackend is a single Node.js/TypeScript service, a modular monolith, that serves a real-time social network:
+
+- a **REST API** (Express 4) under `/api/v1`,
+- **Socket.IO** for real-time push, with a Redis adapter so it works across processes,
+- **background jobs** (Bull on Redis) that write to MongoDB and send email,
+- **MongoDB** (Mongoose 7) as the system of record,
+- **Redis** as both a read-through cache and the primary store for "hot" data (feed, comments, reactions, chat),
+- **Cloudinary** for image and video storage,
+- **Nodemailer/Ethereal** (dev) or **SendGrid** (prod) for email.
+
+## 1.2 System context
+
+```mermaid
+flowchart LR
+    client["Web client (SPA)<br/>cookie session + socket.io-client"]
+    subgraph server["RefChatBackend process (×N via pm2)"]
+        api["Express REST API<br/>/api/v1/*"]
+        io["Socket.IO server"]
+        workers["Bull workers<br/>(same process)"]
+    end
+    redis[("Redis<br/>cache · Bull queues · socket.io adapter")]
+    mongo[("MongoDB")]
+    cloud["Cloudinary<br/>images / video"]
+    mail["Ethereal SMTP (dev)<br/>SendGrid (prod)"]
+
+    client -- HTTPS JSON --> api
+    client <-->|WebSocket| io
+    api -- read/write --> redis
+    api -- read (cache miss) --> mongo
+    api -- enqueue jobs --> redis
+    redis -- jobs --> workers
+    workers -- persist --> mongo
+    workers -- emit notifications --> io
+    workers -- send --> mail
+    api -- upload --> cloud
+    io <-->|pub/sub| redis
+```
+
+## 1.3 Layered structure
+
+All feature code follows the same vertical layering. Controllers never use Mongoose models directly for writes; they go through a **cache** class and a **queue**.
+
+```mermaid
+flowchart TB
+    subgraph features["src/features/(feature)"]
+        routes["routes/*Routes.ts<br/>Express Router"]
+        controllers["controllers/*.ts<br/>class methods = handlers"]
+        schemes["schemes/*.ts<br/>Joi schemas"]
+        models["models/*.schema.ts<br/>Mongoose models"]
+        interfaces["interfaces/*.ts<br/>TS types"]
+    end
+    subgraph shared["src/shared"]
+        globals["globals/<br/>authMiddleware · CustomError · @joiValidation · Helpers · uploads()"]
+        caches["services/redis/<br/>*Cache extends BaseCache"]
+        queues["services/queues/<br/>*Queue extends BaseQueue"]
+        workers["workers/<br/>*Worker"]
+        dbsvc["services/db/<br/>*Service"]
+        sockets["sockets/<br/>socketIO*Object emitters"]
+        emails["services/emails/<br/>mailTransport + templates"]
+    end
+
+    routes --> controllers
+    controllers -. "@joiValidation" .-> schemes
+    controllers --> caches
+    controllers --> queues
+    controllers --> sockets
+    controllers -- "reads on cache miss" --> dbsvc
+    queues --> workers
+    workers --> dbsvc
+    workers --> emails
+    dbsvc --> models
+    dbsvc -- "notifications" --> sockets
+    dbsvc -- "email jobs" --> queues
+```
+
+| Layer | Location | Responsibility |
+|---|---|---|
+| Routes | [`src/routes.ts`](../src/routes.ts), `features/*/routes/` | Maps URL + method to a controller method. One router class per feature exposes `routes()`. |
+| Controllers | `features/*/controllers/` | Validate (decorator), build the domain object, write to the cache, emit socket events, enqueue a persistence job, respond. Reads use cache → DB fallback. |
+| Schemes | `features/*/schemes/` | Joi `ObjectSchema`s used by `@joiValidation`. |
+| Cache | [`src/shared/services/redis/`](../src/shared/services/redis) | All Redis access, with Redis-specific serialization. See [04-redis-cache.md](04-redis-cache.md). |
+| Queues | [`src/shared/services/queues/`](../src/shared/services/queues) | Bull queues; each registers its job names and processors. See [05-queues-and-workers.md](05-queues-and-workers.md). |
+| Workers | [`src/shared/workers/`](../src/shared/workers) | Thin wrappers: take job data and call a DB service. |
+| DB services | [`src/shared/services/db/`](../src/shared/services/db) | All Mongoose queries and aggregations. They also create notifications and enqueue notification emails. |
+| Models | `features/*/models/` | Mongoose schemas. See [03-data-model.md](03-data-model.md). |
+| Sockets | [`src/shared/sockets/`](../src/shared/sockets) | Socket.IO listeners, plus module-level exported `Server` references that any module can `emit` on. See [06-realtime-sockets.md](06-realtime-sockets.md). |
+
+### Conventions you will see everywhere
+
+- **Singletons.** Services, workers, queues and routers are classes exported as one instance (`export const postService = new PostService()`). Cache classes are the exception: each module that needs one creates its own `new PostCache()` at the top of the file.
+- **Handlers are prototype methods.** Routes pass `SignUp.prototype.create` and similar, so `this` is **not** bound inside handlers. Controllers call their private helpers as `ClassName.prototype.helper(...)`, never `this.helper(...)`. Follow this pattern; see the comment in [`signup.ts`](../src/features/auth/controllers/signup.ts).
+- **IDs are made by the API, not by Mongo.** Controllers create `new ObjectId()` up front, so the cache, the socket event and the later DB insert share one `_id`.
+- **Errors are thrown, not passed to `next`.** `express-async-errors` is imported in [`setupServer.ts`](../src/setupServer.ts), so thrown errors in async handlers reach the global error handler.
+
+## 1.4 Bootstrap sequence
+
+Entry point: [`src/app.ts`](../src/app.ts).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant App as app.ts (Application)
+    participant Cfg as config.ts
+    participant DB as setupDatabase.ts
+    participant Srv as ChatServer (setupServer.ts)
+    participant Mongo
+    participant Redis
+
+    App->>Cfg: validateConfig(), cloudinaryConfig()
+    App->>DB: databaseConnection()
+    DB->>Mongo: mongoose.connect(DATABASE_URL)
+    Mongo-->>DB: connected
+    DB->>Redis: redisConnection.connect() (ping)
+    Note over DB,Mongo: on 'disconnected' → connect() again
+    App->>Srv: new ChatServer(express()).start()
+    Srv->>Srv: securityMiddleware (cookie-session, hpp, helmet, cors)
+    Srv->>Srv: standardMiddleware (compression, json 50mb, urlencoded)
+    Srv->>Srv: routesMiddleware → routes.ts
+    Srv->>Srv: apiMonitoring (swagger-stats at /api-monitoring)
+    Srv->>Srv: globalErrorHandler (404 catch-all + CustomError serializer)
+    Srv->>Redis: socket.io adapter pub/sub clients connect
+    Srv->>Srv: http.listen(5000)
+    Srv->>Srv: register socket handlers (post, follower, user, chat, notification, image)
+    App->>App: handleExit() (uncaughtException, SIGTERM, SIGINT → process.exit)
+```
+
+Notes:
+
+- **Importing a module starts work.** Importing any controller imports its queue module, and the queue's constructor **registers Bull processors** right away. Every API process is therefore also a job worker. There is no separate worker process.
+- `databaseConnection()` is not awaited. The HTTP server may start before Mongo is connected.
+- The HTTP port is hard-coded: `SERVER_PORT = 5000` in [`setupServer.ts`](../src/setupServer.ts).
+
+## 1.5 Process model
+
+In production, `npm start` runs `pm2 start ./build/src/app.js -i 5`: a **cluster of 5 processes** per EC2 instance, behind an AWS ALB, inside an auto-scaling group (see [10-configuration-and-deployment.md](10-configuration-and-deployment.md)).
+
+```mermaid
+flowchart LR
+    alb["AWS ALB"] --> i1 & i2
+    subgraph i1["EC2 instance A (pm2 -i 5)"]
+        p1["proc 1<br/>API + IO + workers"]
+        p2["proc …5"]
+    end
+    subgraph i2["EC2 instance B"]
+        p3["proc 1"]
+        p4["proc …5"]
+    end
+    p1 & p2 & p3 & p4 <--> redis[("ElastiCache Redis")]
+    p1 & p2 & p3 & p4 <--> mongo[("MongoDB Atlas")]
+```
+
+What this means for development:
+
+- **Socket.IO broadcasts reach all processes** through `@socket.io/redis-adapter`. In-memory socket state, such as `connectedUsersMap` in [`sockets/user.ts`](../src/shared/sockets/user.ts), is **per process**. See [12-known-issues.md](12-known-issues.md).
+- **Any process can run any job.** Bull shares out jobs across all processes; each process runs up to 5 at a time per job name.
+- The cookie session is stateless (signed cookie holding the JWT), so no sticky sessions are needed for REST.
+
+## 1.6 Path aliases
+
+Imports use aliases, not relative paths. They are defined **twice**, and both must stay in sync:
+
+- [`tsconfig.json`](../tsconfig.json) `compilerOptions.paths`, used by `tsc`, `tsconfig-paths` (dev) and `tsc-alias` (build output),
+- [`jest.config.ts`](../jest.config.ts) `moduleNameMapper`, used by tests.
+
+| Alias | Path |
+|---|---|
+| `@auth/*` | `src/features/auth/*` |
+| `@user/*` | `src/features/user/*` |
+| `@post/*` | `src/features/post/*` |
+| `@reaction/*` | `src/features/reactions/*` |
+| `@comment/*` | `src/features/comments/*` |
+| `@follower/*` | `src/features/followers/*` |
+| `@notification/*` | `src/features/notifications/*` |
+| `@image/*` | `src/features/images/*` |
+| `@chat/*` | `src/features/chat/*` |
+| `@global/*` | `src/shared/globals/*` |
+| `@service/*` | `src/shared/services/*` |
+| `@socket/*` | `src/shared/sockets/*` |
+| `@worker/*` | `src/shared/workers/*` |
+| `@root/*` | `src/*` |
+
+## 1.7 Technology stack
+
+| Concern | Library | Where |
+|---|---|---|
+| HTTP | express 4, express-async-errors, cors, helmet, hpp, compression, cookie-session | [`setupServer.ts`](../src/setupServer.ts) |
+| Auth | jsonwebtoken, bcryptjs | [`auth-middleware.ts`](../src/shared/globals/helpers/auth-middleware.ts), [`auth.schema.ts`](../src/features/auth/models/auth.schema.ts) |
+| Validation | joi | [`joi-validation.decorators.ts`](../src/shared/globals/decorators/joi-validation.decorators.ts) |
+| DB | mongoose 7 | `features/*/models`, `shared/services/db` |
+| Cache | redis 4 (node-redis) | `shared/services/redis` |
+| Queues | bull 4, @bull-board/express | `shared/services/queues` (`bullmq` is listed in package.json but not used) |
+| Real-time | socket.io 4, @socket.io/redis-adapter | `shared/sockets`, [`setupServer.ts`](../src/setupServer.ts) |
+| Media | cloudinary | [`cloudinary-upload.ts`](../src/shared/globals/helpers/cloudinary-upload.ts) |
+| Email | nodemailer, @sendgrid/mail, ejs | `shared/services/emails` |
+| Logging | bunyan (`config.createLogger(name)`) | everywhere |
+| Monitoring | swagger-stats | `/api-monitoring` |
+| Tests | jest, ts-jest | `features/*/controllers/test`, `src/mocks` |
+| Runtime | pm2 (cluster), nodemon (dev) | `package.json` scripts |

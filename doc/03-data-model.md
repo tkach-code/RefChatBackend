@@ -1,0 +1,212 @@
+# 3. Data model (MongoDB)
+
+[← Request lifecycle](02-request-lifecycle.md) · [Index](README.md) · Next: [Redis cache →](04-redis-cache.md)
+
+All models are Mongoose 7 schemas in `src/features/*/models/`. The third argument to `model()` sets the **collection name**, which is singular and capitalized (`'Auth'`, `'User'`, `'Post'`, …). Aggregation `$lookup`s use these names directly, so do not rename them.
+
+## 3.1 Entity relationship diagram
+
+```mermaid
+erDiagram
+    Auth ||--|| User : "User.authId"
+    User ||--o{ Post : "Post.userId"
+    Post ||--o{ Comment : "Comment.postId"
+    Post ||--o{ Reaction : "Reaction.postId"
+    User ||--o{ Follower : "followerId"
+    User ||--o{ Follower : "followeeId"
+    User ||--o{ Notification : "userTo / userFrom"
+    User ||--o{ Image : "Image.userId"
+    Conversation ||--o{ Message : "Message.conversationId"
+    User ||--o{ Message : "senderId / receiverId"
+    User }o--o{ User : "blocked / blockedBy"
+
+    Auth {
+        ObjectId _id
+        string username "First-letter-uppercased"
+        string uId "12-digit random"
+        string email "lowercased"
+        string password "bcrypt (pre-save hook)"
+        string avatarColor
+        Date createdAt
+        string passwordResetToken
+        number passwordResetExpires
+    }
+    User {
+        ObjectId _id "== userId"
+        ObjectId authId
+        string profilePicture
+        number postsCount
+        number followersCount
+        number followingCount
+        ObjectId[] blocked
+        ObjectId[] blockedBy
+        object notifications "messages, reactions, comments, follows (bool)"
+        object social "facebook, instagram, twitter, youtube"
+        string work
+        string school
+        string location
+        string quote
+        string bgImageVersion
+        string bgImageId
+    }
+    Post {
+        ObjectId _id
+        ObjectId userId
+        string username "denormalized"
+        string email "denormalized"
+        string avatarColor "denormalized"
+        string profilePicture "denormalized"
+        string post
+        string bgColor
+        string imgId
+        string imgVersion
+        string videoId
+        string videoVersion
+        string feelings
+        string gifUrl
+        string privacy
+        number commentsCount
+        object reactions "like, love, happy, wow, sad, angry counters"
+        Date createdAt
+    }
+    Comment {
+        ObjectId _id
+        ObjectId postId
+        string comment
+        string username
+        string avataColor "sic"
+        string profilePicture
+        Date createdAt
+    }
+    Reaction {
+        ObjectId _id
+        ObjectId postId
+        string type
+        string username
+        string avataColor "sic"
+        string profilePicture
+        Date createdAt
+    }
+    Follower {
+        ObjectId _id
+        ObjectId followerId
+        ObjectId followeeId
+        Date createdAt
+    }
+    Notification {
+        ObjectId _id
+        ObjectId userTo
+        ObjectId userFrom
+        bool read
+        string message
+        string notificationType "comment | reactions | follows"
+        ObjectId entityId
+        ObjectId createdItemId
+        string comment
+        string reaction
+        string post
+        string imgId
+        string imgVersion
+        string gifUrl
+        Date createdAt
+    }
+    Image {
+        ObjectId _id
+        ObjectId userId
+        string bgImageVersion
+        string bgImageId
+        string imgVersion
+        string imgId
+        Date createdAt
+    }
+    Conversation {
+        ObjectId _id
+        ObjectId senderId
+        ObjectId receiverId
+    }
+    Message {
+        ObjectId _id
+        ObjectId conversationId
+        ObjectId senderId
+        ObjectId receiverId
+        string senderUsername
+        string senderAvatarColor
+        string senderProfilePicture
+        string receiverUsername
+        string receiverAvatarColor
+        string receiverProfilePicture
+        string body
+        string gifUrl
+        string selectedImage
+        bool isRead
+        bool deleteForMe
+        bool deleteForEveryone
+        array reaction "[{senderName, type}]"
+        Date createdAt
+    }
+```
+
+## 3.2 Collections
+
+| Collection | Schema file | Interface | Indexes |
+|---|---|---|---|
+| `Auth` | [`auth.schema.ts`](../src/features/auth/models/auth.schema.ts) | [`IAuthDocument`](../src/features/auth/interfaces/auth.interface.ts) | none |
+| `User` | [`user.schema.ts`](../src/features/user/models/user.schema.ts) | [`IUserDocument`](../src/features/user/interfaces/user.interface.ts) | `authId` |
+| `Post` | [`post.schema.ts`](../src/features/post/models/post.schema.ts) | [`IPostDocument`](../src/features/post/interfaces/post.interface.ts) | `userId` |
+| `Comment` | [`comment.schema.ts`](../src/features/comments/models/comment.schema.ts) | [`ICommentDocument`](../src/features/comments/interfaces/comment.interface.ts) | `postId` |
+| `Reaction` | [`reaction.schema.ts`](../src/features/reactions/models/reaction.schema.ts) | [`IReactionDocument`](../src/features/reactions/interfaces/reaction.interface.ts) | `postId` |
+| `Follower` | [`follower.schema.ts`](../src/features/followers/models/follower.schema.ts) | [`IFollowerDocument`](../src/features/followers/interfaces/follower.interface.ts) | `followerId`, `followeeId` |
+| `Notification` | [`notification.schema.ts`](../src/features/notifications/models/notification.schema.ts) | [`INotificationDocument`](../src/features/notifications/interfaces/notification.interface.ts) | `userTo` |
+| `Image` | [`image.schema.ts`](../src/features/images/models/image.schema.ts) | [`IFileImageDocument`](../src/features/images/interfaces/image.interface.ts) | `userId`, `createdAt` |
+| `Conversation` | [`conversation.schema.ts`](../src/features/chat/models/conversation.schema.ts) | [`IConversationDocument`](../src/features/chat/interfaces/conversation.interface.ts) | none |
+| `Message` | [`chat.schema.ts`](../src/features/chat/models/chat.schema.ts) | [`IMessageDocument`](../src/features/chat/interfaces/chat.interface.ts) | none |
+
+## 3.3 Design notes
+
+### Auth and User are split
+
+- `Auth` holds credentials and identity: `username`, `email`, `password`, `uId`, `avatarColor`, `createdAt`.
+- `User` holds the profile, counters and settings. It has **no `username`, `email` or `createdAt`**.
+- So every "full user" read in [`user.service.ts`](../src/shared/services/db/user.service.ts) does `$lookup` from `Auth` on `authId` and projects the identity fields (`aggregateProject()`). Notifications and follower lists do the same.
+- In Redis the two are **merged** into one `users:{userId}` hash (see [04-redis-cache.md](04-redis-cache.md)).
+
+### Password handling
+
+- In [`auth.schema.ts`](../src/features/auth/models/auth.schema.ts) a `pre('save')` hook bcrypt-hashes `password` (10 salt rounds) on **every** save.
+- `comparePassword()` and `hashPassword()` are instance methods.
+- `toJSON` removes `password`.
+- Change-password bypasses the hook. It hashes with `hashPassword()` and writes using `AuthModel.updateOne` ([`userService.updatePassword`](../src/shared/services/db/user.service.ts)).
+
+### Denormalization
+
+| Data | Copied into | Kept in sync? |
+|---|---|---|
+| username, email, avatarColor, profilePicture | `Post` | No. Profile picture changes do not update old posts. |
+| username, avatarColor, profilePicture | `Comment`, `Reaction` | No |
+| sender/receiver username, avatarColor, profilePicture | `Message` | No |
+| `postsCount`, `followersCount`, `followingCount` | `User` | Yes, by `$inc` in workers (and `HINCRBY`/`HSET` in Redis) |
+| `commentsCount`, `reactions.{type}` counters | `Post` | Yes, by `$inc` in workers |
+
+### Identification by username
+
+`Comment` and `Reaction` record the author by **username**, not userId. Reaction lookups (`getSinglePostReactionByUsername`, `getReactionsByUsername`) and reaction replacement (`replaceOne({postId, type, username})`) all depend on this. Because usernames are normalized with `Helpers.firstLetterUppercase`, always normalize before you query.
+
+### Notifications
+
+[`notification.schema.ts`](../src/features/notifications/models/notification.schema.ts) defines an instance method, `insertNotification(body)`. It creates the document and then returns **all** notifications for `userTo` (through `notificationService.getNotifications`). Callers create a throwaway instance (`new NotificationModel()`) just to call it. The list it returns is what gets emitted on the `insert notification` socket event.
+
+`notificationType` values in use: `'comment'`, `'reactions'`, `'follows'`. Direct messages produce an **email only**, with no notification document.
+
+### Chat
+
+- A `Conversation` is created lazily by `chatService.addMessageToDB` the first time a message with a new `conversationId` is persisted. The API generates the `conversationId` when the client does not send one.
+- Message deletion is soft: `deleteForMe` / `deleteForEveryone`.
+- Reactions are an embedded array of `{ senderName, type }`, at most one per sender.
+
+### Schema quirks to watch
+
+- `Comment.avataColor` and `Reaction.avataColor` are misspelled. The comment controller writes `avatarColor`, which the schema drops, so the colour is **not persisted** for comments.
+- `Comment`, `Reaction`, `Follower` and `Notification` use `default: Date.now()`, which is evaluated **once at module load**. Comment and Notification callers pass `createdAt` explicitly. **Reaction and Follower documents do not**, so they get the process start time.
+- `User` has no `createdAt`, yet `userService.getAllUsers` sorts by it.
+
+See [12-known-issues.md](12-known-issues.md) for the full list.

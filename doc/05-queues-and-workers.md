@@ -1,0 +1,154 @@
+# 5. Queues and workers
+
+[← Redis cache](04-redis-cache.md) · [Index](README.md) · Next: [Real-time sockets →](06-realtime-sockets.md)
+
+Background persistence and email go through **Bull 4** queues stored in Redis.
+
+- Queues: [`src/shared/services/queues/`](../src/shared/services/queues)
+- Workers: [`src/shared/workers/`](../src/shared/workers)
+- Bull Board dashboard: **`GET /queues`** (not authenticated)
+
+## 5.1 BaseQueue
+
+[`base.queue.ts`](../src/shared/services/queues/base.queue.ts):
+
+```mermaid
+classDiagram
+    class BaseQueue {
+        <<abstract>>
+        +queue: Bull.Queue
+        +log: Logger
+        #constructor(queueName)
+        #addJob(name, data: IBaseJobData)
+        #processJob(name, concurrency, callback)
+    }
+    BaseQueue <|-- AuthQueue
+    BaseQueue <|-- UserQueue
+    BaseQueue <|-- PostQueue
+    BaseQueue <|-- ReactionQueue
+    BaseQueue <|-- CommentQueue
+    BaseQueue <|-- FollowerQueue
+    BaseQueue <|-- BlockedUserQueue
+    BaseQueue <|-- NotificationQueue
+    BaseQueue <|-- ImageQueue
+    BaseQueue <|-- ChatQueue
+    BaseQueue <|-- EmailQueue
+```
+
+- `new Queue(queueName, REDIS_HOST)`. Each queue is also registered with Bull Board.
+- `addJob(name, data)` uses `{ attempts: 3, backoff: { type: 'fixed', delay: 5000 } }`.
+- Completed jobs are removed straight away (`on('completed') → job.remove()`). Failed jobs stay in Redis.
+- `IBaseJobData` is a **union of every job payload type**. A new payload interface must be added to it.
+- Each subclass constructor calls `processJob(name, 5, worker.method)` for every job name, so **every process that imports the queue becomes a consumer**.
+- Each subclass exposes a typed `add*Job(name, data)` wrapper and is exported as a singleton, for example `export const postQueue = new PostQueue()`.
+
+## 5.2 Job catalogue
+
+| Queue (Bull name) | Job name | Enqueued by | Worker → Service |
+|---|---|---|---|
+| `auth` | `addAuthUserToDB` | [signup](../src/features/auth/controllers/signup.ts) | `authWorker.addAuthUserToDB` → `authService.createAuthUser` |
+| `user` | `addUserToDB` | signup | `userWorker.addUserToDB` → `userService.addUserData` |
+| `user` | `updateBasicInfoInDB` | [update-basic-info](../src/features/user/controllers/update-basic-info.ts) `info` | → `userService.updateUserInfo` |
+| `user` | `updateSocialLinksInDB` | update-basic-info `social` | → `userService.updateSocialLinks` |
+| `user` | `updateNotificationSettings` | [update-settings](../src/features/user/controllers/update-settings.ts) | → `userService.updateNotificationSettings` |
+| `posts` | `addPostToDB` | [create-post](../src/features/post/controllers/create-post.ts) | `postWorker.savePostToDB` → `postService.addPostToDB` |
+| `posts` | `updatePostInDB` | [update-post](../src/features/post/controllers/update-post.ts) | → `postService.editPost` |
+| `posts` | `deletePostFromDB` | [delete-post](../src/features/post/controllers/delete-post.ts) | → `postService.deletePost` |
+| `reactions` | `addReactionToDB` | [add-reactions](../src/features/reactions/controllers/add-reactions.ts) | → `reactionService.addReactionDataToDB` (+ notification, email) |
+| `reactions` | `removeReactionFromDB` | [remove-reaction](../src/features/reactions/controllers/remove-reaction.ts) | → `reactionService.removeReactionDataFromDB` |
+| `comments` | `addCommentToDB` | [add-comment](../src/features/comments/controllers/add-comment.ts) | → `commentService.addCommentToDB` (+ notification, email) |
+| `followers` | `addFollowerToDB` | [follower-user](../src/features/followers/controllers/follower-user.ts) | → `followerService.addFollowerToDB` (+ notification, email) |
+| `followers` | `removeFollowerFromDB` | [unfollow-user](../src/features/followers/controllers/unfollow-user.ts) | → `followerService.removeFollowerFromDB` |
+| `blockedUsers` | `addBlockedUserToDB` | [block-user](../src/features/followers/controllers/block-user.ts) `block` | `blockedUserWorker.addBlockedUserToDB` → `blockUserService.blockUser` |
+| `blockedUsers` | `removeBlockedUserFromDB` | block-user `unblock` | **same worker method**; it branches on `type` → `blockUserService.unblockUser` |
+| `notifications` | `updateNotification` | [update-notification](../src/features/notifications/controllers/update-notification.ts) | → `notificationService.updateNotification` (mark read) |
+| `notifications` | `deleteNotification` | [delete-notification](../src/features/notifications/controllers/delete-notification.ts) | → `notificationService.deleteNotification` |
+| `images` | `addUserProfileImageToDB` | [add-image](../src/features/images/controllers/add-image.ts) `profileImage` | → `imageService.addUserProfileImageToDB` |
+| `images` | `updateBGImageInDB` | add-image `backgroundImage` | → `imageService.addBackgroundImageToDB` |
+| `images` | `addImageToDB` | create-post / update-post with image | → `imageService.addImage(…, '')` |
+| `images` | `removeImageFromDB` | [delete-image](../src/features/images/controllers/delete-image.ts) | → `imageService.removeImageFromDB` |
+| `chats` | `addChatMessageToDB` | [add-chat-message](../src/features/chat/controllers/add-chat-message.ts) | → `chatService.addMessageToDB` |
+| `chats` | `markMessagesAsReadInDB` | [update-chat-message](../src/features/chat/controllers/update-chat-message.ts) | → `chatService.markMessagesAsRead` |
+| `chats` | `markMessageAsDeletedInDB` | [delete-chat-message](../src/features/chat/controllers/delete-chat-message.ts) | → `chatService.markMessageAsDeleted` |
+| `chats` | `updateMessageReaction` | [add-message-reaction](../src/features/chat/controllers/add-message-reaction.ts) | → `chatService.updateMessageReaction` |
+| `emails` | `forgotPasswordEmail` | [password](../src/features/auth/controllers/password.ts) (forgot **and** reset confirmation) | `emailWorker.addNotificationEmail` → `mailTransport.sendEmail` |
+| `emails` | `changePassword` | [change-password](../src/features/user/controllers/change-password.ts) | same |
+| `emails` | `commentsEmail` | `commentService.addCommentToDB` | same |
+| `emails` | `reactionsEmail` | `reactionService.addReactionDataToDB` | same |
+| `emails` | `followersEmail` | `followerService.addFollowerToDB` | same |
+| `emails` | `directMessageEmail` | add-chat-message (when `!isRead` and receiver has `notifications.messages`) | same |
+
+## 5.3 Payload shapes
+
+The field names are generic. Here is what they mean per job (types live in each feature's `interfaces/`):
+
+| Job | Payload |
+|---|---|
+| `addAuthUserToDB` / `addUserToDB` | `{ value: IAuthDocument \| IUserDocument }` |
+| `update*InDB`, `updateNotificationSettings` | `{ key: userId, value: body }` |
+| `addPostToDB` | `{ key: userId, value: IPostDocument }` |
+| `updatePostInDB` | `{ key: postId, value: IPostDocument }` |
+| `deletePostFromDB` | `{ keyOne: postId, keyTwo: userId }` |
+| `addReactionToDB` | `IReactionJob { postId, userTo, userFrom, username, type, previousReaction, reactionObject }` |
+| `removeReactionFromDB` | `{ postId, username, previousReaction }` |
+| `addCommentToDB` | `ICommentJob { postId, userTo, userFrom, username, comment }` |
+| `addFollowerToDB` | `{ keyOne: currentUserId (follower), keyTwo: followeeId, username, followerDocumentId }` |
+| `removeFollowerFromDB` | `{ keyOne: followeeId, keyTwo: followerId }` |
+| `add/removeBlockedUserToDB` | `{ keyOne: currentUserId, keyTwo: blockedUserId, type: 'block' \| 'unblock' }` |
+| `updateNotification` / `deleteNotification` | `{ key: notificationId }` |
+| image jobs | `{ key: userId, value?: url, imgId, imgVersion }` or `{ imageId }` |
+| `addChatMessageToDB` | `IMessageData` |
+| email jobs | `IEmailJob { receiverEmail, template (rendered HTML), subject }` |
+
+## 5.4 Worker pattern
+
+Every worker method has the same shape (see [`post.worker.ts`](../src/shared/workers/post.worker.ts)):
+
+```ts
+async savePostToDB(job: Job, done: DoneCallback): Promise<void> {
+  try {
+    const { key, value } = job.data;
+    await postService.addPostToDB(key, value);
+    job.progress(100);
+    done(null, job.data);
+  } catch (error) {
+    log.error(error);
+    done(error as Error);   // → Bull retry (up to 3 attempts)
+  }
+}
+```
+
+Workers hold no logic. Business side effects such as notifications and emails live in the **DB services**.
+
+## 5.5 Notification fan-out from workers
+
+Three services produce notifications after persisting: comment, reaction and follower. The flow is the same each time:
+
+```mermaid
+sequenceDiagram
+    participant W as worker
+    participant S as *Service
+    participant UC as UserCache
+    participant M as MongoDB
+    participant IO as socketIONotificationObject
+    participant EQ as emailQueue
+    W->>S: addXToDB(data)
+    par
+        S->>M: create/update entity
+        S->>UC: getUserFromCache(userTo)
+    end
+    alt userTo.notifications.(type) && userFrom != userTo
+        S->>M: NotificationModel#insertNotification(...)
+        M-->>S: all notifications of userTo
+        S->>IO: emit('insert notification', notifications, { userTo })
+        S->>EQ: addEmailJob('(type)Email', { receiverEmail, template, subject })
+    end
+```
+
+The recipient's settings are read from **Redis** (`users:{userTo}.notifications`).
+
+## 5.6 Operating queues
+
+- Dashboard: `http://localhost:5000/queues`. It lists every queue with failed, active and completed jobs, and lets you retry.
+- Raw keys: `redis-cli KEYS 'bull:*'`.
+- Failed jobs are not alerted on. Check Bull Board after changing a service.

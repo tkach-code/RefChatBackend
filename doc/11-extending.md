@@ -1,0 +1,227 @@
+# 11. Extending the project: recipes
+
+[← Configuration & deployment](10-configuration-and-deployment.md) · [Index](README.md) · Next: [Known issues →](12-known-issues.md)
+
+Each recipe lists the files to touch, in order, and follows the conventions already in the code. Use the "bookmarks" feature (users saving posts) as an example throughout.
+
+## Contents
+
+- [Add a feature module](#add-a-feature-module)
+- [Add an endpoint to an existing feature](#add-an-endpoint-to-an-existing-feature)
+- [Add a background job](#add-a-background-job)
+- [Add a cache class or key](#add-a-cache-class-or-key)
+- [Add a socket event](#add-a-socket-event)
+- [Add a notification type](#add-a-notification-type)
+- [Add an email](#add-an-email)
+- [Add an environment variable](#add-an-environment-variable)
+- [Write the controller tests](#write-the-controller-tests)
+- [Checklist before opening a PR](#checklist-before-opening-a-pr)
+
+---
+
+## Add a feature module
+
+```mermaid
+flowchart LR
+    A[1 alias] --> B[2 interfaces] --> C[3 model] --> D[4 scheme] --> E[5 DB service] --> F[6 cache] --> G[7 worker + queue] --> H[8 controllers] --> I[9 routes] --> J[10 mount in routes.ts] --> K[11 tests + .http]
+```
+
+1. **Path alias.** Add `"@bookmark/*": ["src/features/bookmarks/*"]` to [`tsconfig.json`](../tsconfig.json) `paths` **and** `'@bookmark/(.*)': ['<rootDir>/src/features/bookmarks/$1']` to [`jest.config.ts`](../jest.config.ts) `moduleNameMapper`.
+2. **Interfaces.** Create `src/features/bookmarks/interfaces/bookmark.interface.ts` with `IBookmarkDocument extends Document` and `IBookmarkJob` (the queue payload).
+3. **Model.** Create `models/bookmark.schema.ts`. Follow the existing convention and give the collection name explicitly: `model<IBookmarkDocument>('Bookmark', schema, 'Bookmark')`. Index the foreign keys. Use `default: Date.now` (no parentheses).
+4. **Validation.** Create `schemes/bookmark.ts` exporting a Joi `ObjectSchema`. Every body key the client sends must be listed, because unknown keys are rejected.
+5. **DB service.** Create `src/shared/services/db/bookmark.service.ts` with the class and `export const bookmarkService = new BookmarkService()`. Put all Mongoose queries here.
+6. **Cache** (if the data is hot). See [Add a cache class or key](#add-a-cache-class-or-key).
+7. **Worker and queue.** See [Add a background job](#add-a-background-job).
+8. **Controllers.** Create `controllers/add-bookmark.ts`, and so on:
+
+   ```ts
+   const bookmarkCache: BookmarkCache = new BookmarkCache();
+
+   export class Add {
+     @joiValidation(addBookmarkSchema)
+     public async bookmark(req: Request, res: Response): Promise<void> {
+       const { postId } = req.body;
+       const data: IBookmarkDocument = { _id: new ObjectId(), postId, userId: req.currentUser!.userId, createdAt: new Date() } as IBookmarkDocument;
+       await bookmarkCache.saveBookmarkToCache(`${req.currentUser!.userId}`, data);   // cache first
+       bookmarkQueue.addBookmarkJob('addBookmarkToDB', { key: `${req.currentUser!.userId}`, value: data }); // persist async
+       res.status(HTTP_STATUS.CREATED).json({ message: 'Bookmark added' });
+     }
+   }
+   ```
+
+   - Never use `this` inside handlers; call helpers as `Add.prototype.helper(...)`.
+   - Throw `BadRequestError` / `NotAuthorizedError` / … from `@global/helpers/error-handler`.
+   - For reads, use cache first and fall back to the DB service when the result is empty.
+   - If other users should see the change live, emit a socket event (see below).
+9. **Routes.** Create `routes/bookmarkRoutes.ts`, copying [`commentRoutes.ts`](../src/features/comments/routes/commentRoutes.ts):
+
+   ```ts
+   class BookmarkRoutes {
+     private router: Router;
+     constructor() { this.router = express.Router(); }
+     public routes(): Router {
+       this.router.post('/post/bookmark', authMiddleware.checkAuthentication, Add.prototype.bookmark);
+       return this.router;
+     }
+   }
+   export const bookmarkRoutes: BookmarkRoutes = new BookmarkRoutes();
+   ```
+10. **Mount.** In [`src/routes.ts`](../src/routes.ts) add `app.use(BASE_PATH, authMiddleware.verifyUser, bookmarkRoutes.routes());`.
+11. **Tests and samples.** Add `controllers/test/*.test.ts` (see [below](#write-the-controller-tests)), a `src/mocks/bookmark.mock.ts` if needed, and `endpoints/bookmark.http`. Update [07-api-reference.md](07-api-reference.md) and add a `doc/features/bookmarks.md` page.
+
+## Add an endpoint to an existing feature
+
+1. Add a Joi schema to the feature's `schemes/` file (when there is a body).
+2. Add a method to an existing controller class, or create a new controller file named `verb-noun.ts`.
+3. Register it in the feature's `routes/*Routes.ts` with `authMiddleware.checkAuthentication`.
+4. Watch for **route ordering and collisions**. Feature routers share `/api/v1`, and paths like `/user/...` appear in both [`followerRoutes`](../src/features/followers/routes/followerRoutes.ts) and [`userRoutes`](../src/features/user/routes/userRoutes.ts). Routers are mounted in the order given in `routes.ts`, and the first match wins.
+5. Add a test, an `.http` sample and an API reference row.
+
+## Add a background job
+
+To add to an existing queue, for example `posts`:
+
+1. **Payload type.** Add fields to `IPostJobData`, or create a new interface. A new interface must be added to the `IBaseJobData` union in [`base.queue.ts`](../src/shared/services/queues/base.queue.ts).
+2. **DB service method.** Add, for example, `postService.archivePost(...)`.
+3. **Worker method** in [`post.worker.ts`](../src/shared/workers/post.worker.ts), copying the try / `job.progress(100)` / `done(null, data)` / catch `done(error)` shape.
+4. **Register** it in the queue constructor: `this.processJob('archivePostInDB', 5, postWorker.archivePost);`
+5. **Enqueue** it from the controller: `postQueue.addPostJob('archivePostInDB', { key, value })`.
+
+To create a new queue:
+
+```ts
+// src/shared/services/queues/bookmark.queue.ts
+class BookmarkQueue extends BaseQueue {
+  constructor() {
+    super('bookmarks');                                   // Bull queue name (also shown in Bull Board)
+    this.processJob('addBookmarkToDB', 5, bookmarkWorker.addBookmarkToDB);
+  }
+  public addBookmarkJob(name: string, data: IBookmarkJob): void {
+    this.addJob(name, data);
+  }
+}
+export const bookmarkQueue: BookmarkQueue = new BookmarkQueue();
+```
+
+Remember:
+
+- Jobs run in **every** API process.
+- Jobs are retried 3 times on failure, so make worker logic **idempotent**. Use `upsert`, `$addToSet`, or `$ne` guards like [`block-user.service.ts`](../src/shared/services/db/block-user.service.ts).
+- A job name must be registered with `processJob`. Otherwise jobs with that name sit in the queue forever.
+
+## Add a cache class or key
+
+1. Create `src/shared/services/redis/bookmark.cache.ts` with `class BookmarkCache extends BaseCache { constructor() { super('bookmarkCache'); } … }`.
+2. In every method: `if (!this.client.isOpen) await this.client.connect();`, wrap the body in try/catch, `log.error`, and throw `ServerError('Server error. Try again.')`.
+3. Pick a key that follows the scheme in [04-redis-cache.md](04-redis-cache.md#42-key-schema): `bookmarks:{userId}` as a LIST of ids or JSON, or a ZSET if you need ordering or paging.
+4. Serialize objects with `JSON.stringify` and parse with `Helpers.parseJson`.
+5. Use `multi()` for multi-command updates, and **`await multi.exec()`**.
+6. Document the new key in the key-schema table.
+
+## Add a socket event
+
+**Server → client** (most common): import an existing emitter and emit after the cache write.
+
+```ts
+import { socketIOPostObject } from '@socket/post';
+socketIOPostObject.emit('add bookmark', data);
+```
+
+To give a new domain its own handler:
+
+1. Create `src/shared/sockets/bookmark.ts` with `export let socketIOBookmarkObject: Server;` and a handler class whose constructor or `listen(io)` assigns it. Copy [`sockets/image.ts`](../src/shared/sockets/image.ts) for emit-only use, or [`sockets/post.ts`](../src/shared/sockets/post.ts) when you also listen for client events.
+2. Create it and call `listen()` in `ChatServer.socketIOConnections` in [`setupServer.ts`](../src/setupServer.ts).
+3. In tests, set the emitter with `Object.defineProperties` (see [09-testing.md](09-testing.md)).
+
+**Client → server:** add `socket.on('event', handler)` inside the handler's `io.on('connection')`.
+
+Every existing event is broadcast to all clients. For anything private, consider `io.to(room).emit` with per-user rooms (for example, join `userId` on `setup`) instead of following the broadcast pattern. See [12-known-issues.md](12-known-issues.md).
+
+## Add a notification type
+
+Follow [`comment.service.ts`](../src/shared/services/db/comment.service.ts):
+
+1. **User setting.** Add a boolean to `User.notifications` in [`user.schema.ts`](../src/features/user/models/user.schema.ts), to `INotificationSettings`, to `notificationSettingsSchema` in [`info.ts`](../src/features/user/schemes/info.ts), and to the signup defaults in [`signup.ts`](../src/features/auth/controllers/signup.ts) `userData()`.
+2. **In the DB service**, after persisting the entity, inside the worker flow:
+
+   ```ts
+   const userTo = await userCache.getUserFromCache(userToId);
+   if (userTo?.notifications.bookmarks && userFrom !== userToId) {
+     const notifications = await new NotificationModel().insertNotification({
+       userFrom, userTo: userToId, message: `${username} bookmarked your post.`,
+       notificationType: 'bookmarks', entityId: postObjectId, createdItemId: bookmarkObjectId,
+       createdAt: new Date(), comment: '', reaction: '', post: post.post, imgId: post.imgId!, imgVersion: post.imgVersion!, gifUrl: post.gifUrl!
+     });
+     socketIONotificationObject.emit('insert notification', notifications, { userTo: userToId });
+     const template = notificationTemplate.notificationMessageTemplate({ username: userTo.username!, message: '…', header: 'Bookmark Notification' });
+     emailQueue.addEmailJob('bookmarksEmail', { receiverEmail: userTo.email!, template, subject: '…' });
+   }
+   ```
+3. **Register** `'bookmarksEmail'` in [`email.queue.ts`](../src/shared/services/queues/email.queue.ts).
+4. Document the type in [features/notifications.md](features/notifications.md).
+
+## Add an email
+
+See [08-email-and-media.md → Adding a new email](08-email-and-media.md#adding-a-new-email). Make sure the `.ejs` file reaches `build/` in production.
+
+## Add an environment variable
+
+1. Add a property, plus `this.X = process.env.X || ''` in the constructor, in [`src/config.ts`](../src/config.ts).
+2. Add it to [`.env.development.example`](../.env.development.example).
+3. Add it to the deployed `.env.develop` → `env-file.zip` in S3 (see [10-configuration-and-deployment.md](10-configuration-and-deployment.md#103-aws-infrastructure-terraform)).
+4. Document it in the env-var table.
+
+## Write the controller tests
+
+Template, based on the existing tests:
+
+```ts
+import { Request, Response } from 'express';
+import { Server } from 'socket.io';
+import { authUserPayload } from '@root/mocks/auth.mock';
+import { postMockRequest, postMockResponse } from '@root/mocks/post.mock';
+import * as postServer from '@socket/post';
+import { Add } from '@bookmark/controllers/add-bookmark';
+import { BookmarkCache } from '@service/redis/bookmark.cache';
+import { bookmarkQueue } from '@service/queues/bookmark.queue';
+
+jest.useFakeTimers();
+jest.mock('@service/queues/base.queue');
+jest.mock('@service/redis/bookmark.cache');
+
+Object.defineProperties(postServer, { socketIOPostObject: { value: new Server(), writable: true } });
+
+describe('Add.bookmark', () => {
+  beforeEach(() => jest.restoreAllMocks());
+  afterEach(() => { jest.clearAllMocks(); jest.clearAllTimers(); });
+
+  it('rejects an invalid body', async () => {
+    const req = postMockRequest({} as any, authUserPayload) as Request;
+    await expect(Add.prototype.bookmark(req, postMockResponse())).rejects.toMatchObject({ statusCode: 400 });
+  });
+
+  it('caches, enqueues and responds 201', async () => {
+    const req = postMockRequest({ postId: '60263f14648fed5246e322d9' } as any, authUserPayload) as Request;
+    const res: Response = postMockResponse();
+    jest.spyOn(BookmarkCache.prototype, 'saveBookmarkToCache');
+    jest.spyOn(bookmarkQueue, 'addBookmarkJob');
+
+    await Add.prototype.bookmark(req, res);
+
+    expect(BookmarkCache.prototype.saveBookmarkToCache).toHaveBeenCalled();
+    expect(bookmarkQueue.addBookmarkJob).toHaveBeenCalledWith('addBookmarkToDB', expect.objectContaining({ key: authUserPayload.userId }));
+    expect(res.status).toHaveBeenCalledWith(201);
+  });
+});
+```
+
+## Checklist before opening a PR
+
+- [ ] Alias added in **both** `tsconfig.json` and `jest.config.ts` (if new).
+- [ ] `npm run lint:check`, `npm run prettier:check` and `npm test` pass. On Windows, run them from Git Bash.
+- [ ] `npm run build` succeeds: `tsc` is strict, with `noImplicitAny`.
+- [ ] New job names registered with `processJob`. New payload types added to `IBaseJobData`.
+- [ ] Redis writes awaited (including `multi.exec()`).
+- [ ] New socket events, keys, jobs and endpoints documented in `doc/`.
+- [ ] `endpoints/*.http` sample added.

@@ -1,0 +1,51 @@
+# Feature: Comments
+
+[Index](../README.md) · [API reference](../07-api-reference.md#comments) · Source: [`src/features/comments`](../../src/features/comments)
+
+| Part | Files |
+|---|---|
+| Routes | [`commentRoutes.ts`](../../src/features/comments/routes/commentRoutes.ts) |
+| Controllers | [`add-comment.ts`](../../src/features/comments/controllers/add-comment.ts), [`get-comments.ts`](../../src/features/comments/controllers/get-comments.ts) |
+| Schemes | [`comment.ts`](../../src/features/comments/schemes/comment.ts) |
+| Model | [`comment.schema.ts`](../../src/features/comments/models/comment.schema.ts) |
+| Interfaces | [`comment.interface.ts`](../../src/features/comments/interfaces/comment.interface.ts) (`ICommentDocument`, `ICommentJob`, `ICommentNameList`, `IQueryComment`) |
+| Services | [`comment.service.ts`](../../src/shared/services/db/comment.service.ts), [`comment.cache.ts`](../../src/shared/services/redis/comment.cache.ts), [`comment.queue.ts`](../../src/shared/services/queues/comment.queue.ts), [`comment.worker.ts`](../../src/shared/workers/comment.worker.ts) |
+
+## Add a comment
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant A as Add.comment
+    participant CC as CommentCache
+    participant CQ as commentQueue
+    participant CS as commentService
+    participant M as MongoDB
+    C->>A: POST /post/comment {userTo, postId, comment, profilePicture}
+    A->>CC: LPUSH comments:{postId} JSON, posts:{postId}.commentsCount + 1
+    A->>CQ: addCommentToDB {postId, userTo, userFrom, username, comment}
+    A-->>C: 200
+    CQ->>CS: addCommentToDB
+    par
+        CS->>M: Comment.create
+        CS->>M: Post $inc commentsCount
+        CS->>CS: userCache.getUserFromCache(userTo)
+    end
+    opt userTo.notifications.comments && userFrom != userTo
+        CS->>M: insertNotification ('comment')
+        CS-->>C: socket 'insert notification'
+        CS->>CS: emailQueue 'commentsEmail'
+    end
+```
+
+There is no edit or delete for comments. Clients also emit the socket event `comment`, which is rebroadcast as `update comment`.
+
+## Reads
+
+| Endpoint | Response | Cache | DB |
+|---|---|---|---|
+| `/post/comments/:postId` | `comments: ICommentDocument[]` (newest first) | `LRANGE comments:{postId}` | match `postId`, sort `createdAt -1` |
+| `/post/commentsnames/:postId` | `comments: { count, names[] }` | names from the list + `LLEN` | `$group` with `$addToSet username` (unique) |
+| `/post/single/comment/:postId/:commentId` | `comments: ICommentDocument` | find by `_id` in the list | match `_id` |
+
+Note that the two paths differ: the cache path returns every username, including repeats. The DB path returns unique names.

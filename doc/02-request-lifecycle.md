@@ -1,0 +1,144 @@
+# 2. Request lifecycle
+
+[← Architecture](01-architecture.md) · [Index](README.md) · Next: [Data model →](03-data-model.md)
+
+## 2.1 Middleware pipeline
+
+Set up in [`ChatServer.start()`](../src/setupServer.ts), in this order:
+
+```mermaid
+flowchart TB
+    req([HTTP request]) --> cs["cookie-session<br/>name='session', keys=[SECRET_KEY_ONE, SECRET_KEY_TWO]<br/>maxAge 7d, secure unless development, sameSite 'none'"]
+    cs --> hpp[hpp] --> helmet[helmet] --> cors["cors<br/>origin=CLIENT_URL, credentials"]
+    cors --> comp[compression] --> json["json / urlencoded (50mb limit)"]
+    json --> router{routes.ts}
+    router -->|/queues| bull[Bull Board UI]
+    router -->|/health /env /instance /fibo/:num| health[healthRoutes]
+    router -->|/api/v1 signup, signin, forgot/reset, signout| auth[authRoutes - public]
+    router -->|/api/v1/*| verify["authMiddleware.verifyUser<br/>JWT from req.session.jwt → req.currentUser"]
+    verify --> feat["feature router<br/>authMiddleware.checkAuthentication → controller"]
+    router -->|no match| stats["swagger-stats (/api-monitoring)"]
+    stats --> nf["app.all('*') → 404 JSON"]
+    feat -. throw .-> eh["error handler<br/>CustomError → status + serializeErrors()"]
+    auth -. throw .-> eh
+```
+
+Key files:
+
+- [`src/setupServer.ts`](../src/setupServer.ts): middleware, error handler, socket bootstrap.
+- [`src/routes.ts`](../src/routes.ts): route mounting; `BASE_PATH = '/api/v1'`.
+- [`src/shared/globals/helpers/auth-middleware.ts`](../src/shared/globals/helpers/auth-middleware.ts)
+
+> **Local development:** `sameSite: 'none'` requires `secure` cookies. When you run over plain HTTP locally, comment out that line in `setupServer.ts`, as the comment there says. Restore it before you deploy.
+
+## 2.2 Authentication
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant API
+    participant MW as authMiddleware
+    C->>API: POST /api/v1/signin {username, password}
+    API->>API: JWT.sign({userId, uId, email, username, avatarColor}, JWT_TOKEN)
+    API-->>C: 200 {user, token} + Set-Cookie: session=(signed jwt)
+    C->>API: GET /api/v1/post/all/1 (cookie)
+    API->>MW: verifyUser
+    MW->>MW: JWT.verify(req.session.jwt) → req.currentUser
+    MW->>API: next()
+    API->>MW: checkAuthentication (req.currentUser present?)
+    API-->>C: 200 ...
+```
+
+- The JWT is stored **in the cookie session**, not in an `Authorization` header. The token is also returned in the response body, but the server only reads it from the cookie.
+- The JWT has **no expiry**. The cookie `maxAge` is 7 days.
+- `req.currentUser` is typed by a global augmentation in [`auth.interface.ts`](../src/features/auth/interfaces/auth.interface.ts) (`AuthPayload`).
+- Signout sets `req.session = null`.
+- `checkAuthentication` on each protected route is a second check; `verifyUser` has already thrown if there is no valid token.
+
+## 2.3 Validation
+
+[`@joiValidation(schema)`](../src/shared/globals/decorators/joi-validation.decorators.ts) is a method decorator. It wraps the handler and validates **`req.body` only**. Params and query are not validated. On failure it throws `JoiRequestValidationError(details[0].message)` → 400.
+
+```ts
+export class Create {
+  @joiValidation(postSchema)
+  public async post(req: Request, res: Response): Promise<void> { … }
+}
+```
+
+`experimentalDecorators` and `emitDecoratorMetadata` are enabled in `tsconfig.json`.
+
+## 2.4 Error handling
+
+Error classes live in [`error-handler.ts`](../src/shared/globals/helpers/error-handler.ts):
+
+| Class | HTTP status |
+|---|---|
+| `JoiRequestValidationError` | 400 |
+| `BadRequestError` | 400 |
+| `NotAuthorizedError` | 401 |
+| `NotFoundError` | 404 |
+| `FileTooLargeError` | 413 |
+| `ServerError` (thrown by every cache method on Redis failure) | 503 |
+
+Response body: `{ message, status: 'error', statusCode }`.
+
+The global handler serializes only `CustomError`s. Any other error, such as a Mongoose CastError, is logged and passed on with `next()` **without the error**, so Express's default handler answers. See [12-known-issues.md](12-known-issues.md).
+
+## 2.5 Core pattern: write path (cache first, persist later)
+
+Almost every mutating endpoint does this:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Client
+    participant Ctl as Controller
+    participant IO as Socket.IO (socketIO*Object)
+    participant Cache as *Cache (Redis)
+    participant Q as *Queue (Bull/Redis)
+    participant W as *Worker
+    participant Svc as *Service
+    participant M as MongoDB
+
+    C->>Ctl: POST/PUT/DELETE
+    Ctl->>Ctl: @joiValidation(req.body)
+    Ctl->>Ctl: build object with new ObjectId()
+    Ctl->>IO: emit('add post', obj)  (broadcast)
+    Ctl->>Cache: save/update (HSET/LPUSH/ZADD …)
+    Ctl->>Q: addJob('addPostToDB', data)
+    Ctl-->>C: 200/201 (before DB write)
+    Q-->>W: process job (concurrency 5, attempts 3, backoff 5s)
+    W->>Svc: e.g. postService.addPostToDB
+    Svc->>M: insert/update
+    opt notification-producing jobs (comment, reaction, follow)
+        Svc->>M: NotificationModel.insertNotification
+        Svc->>IO: emit('insert notification', list, {userTo})
+        Svc->>Q: emailQueue.addEmailJob(...)
+    end
+```
+
+What follows from this pattern:
+
+- **The client gets success before the data is in MongoDB.** For a short time the data exists only in Redis.
+- **Redis must be treated as a primary store.** Reads come from Redis first, and many caches are never re-hydrated from MongoDB. See [04-redis-cache.md](04-redis-cache.md).
+- **Failed jobs** are retried 3 times with a fixed 5 s delay. After that they stay failed in Bull; inspect them at `/queues` (Bull Board).
+
+## 2.6 Core pattern: read path (cache, then DB)
+
+```mermaid
+flowchart LR
+    req[GET] --> c{cache has data?}
+    c -- "yes (non-empty)" --> r1[respond from Redis]
+    c -- "no / empty" --> db["*Service aggregate()<br/>MongoDB"] --> r2[respond from DB]
+```
+
+- "Cache miss" means **an empty result**, not a missing key. For lists (posts, comments, reactions, followers, chat) an empty Redis list falls back to Mongo.
+- **DB results are not written back to the cache.** Nothing repopulates Redis.
+- Some endpoints read **only from Mongo**: `GET /images/:userId`, `GET /notifications`, `GET /post/reactions/username/:username` and `GET /user/profile/search/:query`.
+
+## 2.7 Response conventions
+
+- JSON with a human-readable `message` plus payload fields, such as `{ message: 'All posts', posts, totalPosts }`.
+- Status codes come from `http-status-codes` (`HTTP_STATUS.OK`, `CREATED`, …).
+- Mutations usually return only `{ message }`. Clients are expected to get the new state through socket events.
