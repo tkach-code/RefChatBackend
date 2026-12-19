@@ -15,7 +15,8 @@ Loaded by `dotenv` in [`src/config.ts`](../src/config.ts) into the `config` sing
 | `CLIENT_URL` | CORS origin (HTTP + Socket.IO), reset-password link | `''` |
 | `REDIS_HOST` | Redis URL (`redis://host:6379`) for cache, Bull and the Socket.IO adapter | `''` |
 | `CLOUD_NAME`, `CLOUD_API_KEY`, `CLOUD_API_SECRET` | Cloudinary | `''` |
-| `SENDER_EMAIL`, `SENDER_EMAIL_PASSWORD` | Ethereal SMTP credentials and the From address | `''` |
+| `SENDER_EMAIL`, `SENDER_EMAIL_PASSWORD` | From address; SMTP credentials (auth is skipped when the password is empty) | `''` |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE` | Development SMTP server (`localhost`/`1025` for the Mailpit container) | `smtp.ethereal.email`, `587`, `false` |
 | `SENDGRID_API_KEY`, `SENDGRID_SENDER` | SendGrid (production email) | `''` |
 | `EC2_URL` | Instance-metadata URL for `/instance` and `/fibo` | `''` |
 | `API_URL` | Used only by [`seeds.ts`](../src/seeds.ts) | — |
@@ -26,9 +27,11 @@ To add a variable: add a property and a constructor assignment in `Config`, add 
 
 ## 10.2 Local development
 
-Prerequisites: Node 16+, a local MongoDB and Redis, a Cloudinary account and an Ethereal account.
+Prerequisites: Node 16+, Docker and a Cloudinary account (for image uploads).
 
 ```bash
+docker compose up -d                  # MongoDB :27017, Redis :6379, Mailpit SMTP :1025 / UI :8025
+                                      # --profile tools adds Mongo Express :8081 and Redis Commander :8082
 cp .env.development.example .env      # fill in values; NODE_ENV=development
 npm install
 npm run dev                           # nodemon + ts paths, logs piped through bunyan, port 5000

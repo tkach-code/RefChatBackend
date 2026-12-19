@@ -1,0 +1,94 @@
+# Local development dependencies for RefChatBackend.
+#
+#   docker compose up -d                    # MongoDB + Redis + Mailpit
+#   docker compose --profile tools up -d    # + Mongo Express and Redis Commander UIs
+#   docker compose down                     # stop (add -v to also wipe data)
+#
+# Matching .env values when the app runs on the host (npm run dev):
+#   DATABASE_URL=mongodb://localhost:27017/chat-backend
+#   REDIS_HOST=redis://localhost:6379
+#   SMTP_HOST=localhost  SMTP_PORT=1025   (inbox UI: http://localhost:8025)
+
+name: refchat
+
+services:
+  mongodb:
+    image: mongo:7.0 # mongoose 7 supports MongoDB server up to 7.0
+    container_name: refchat-mongodb
+    restart: unless-stopped
+    ports:
+      - '27017:27017'
+    environment:
+      MONGO_INITDB_DATABASE: chat-backend
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: refchat-redis
+    restart: unless-stopped
+    ports:
+      - '6379:6379'
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Catches every email the app sends (NODE_ENV=development); view them at http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: refchat-mailpit
+    restart: unless-stopped
+    ports:
+      - '1025:1025' # SMTP
+      - '8025:8025' # web UI + API
+    environment:
+      MP_MAX_MESSAGES: 5000
+      MP_DATABASE: /data/mailpit.db
+      # accept any SMTP username/password over plain SMTP, in case credentials are set
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+    volumes:
+      - mailpit-data:/data
+
+  # Optional admin UIs: start with --profile tools
+  mongo-express:
+    image: mongo-express:latest
+    container_name: refchat-mongo-express
+    profiles: ['tools']
+    restart: unless-stopped
+    ports:
+      - '8081:8081'
+    environment:
+      ME_CONFIG_MONGODB_URL: mongodb://mongodb:27017/
+      ME_CONFIG_BASICAUTH: 'false'
+    depends_on:
+      mongodb:
+        condition: service_healthy
+
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: refchat-redis-commander
+    profiles: ['tools']
+    restart: unless-stopped
+    ports:
+      - '8082:8081'
+    environment:
+      REDIS_HOSTS: local:redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+
+volumes:
+  mongo-data:
+  redis-data:
+  mailpit-data:

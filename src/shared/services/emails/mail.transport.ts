@@ -25,14 +25,18 @@ class MailTransport {
   }
 
   private async developmentEmailSender(receiverEmail: string, subject: string, body: string): Promise<void> {
+    // Ethereal by default; point SMTP_HOST/SMTP_PORT at the local Mailpit container instead.
+    // Auth is sent only when a password is set, so Mailpit works without credentials.
     const transporter: Mail = nodemailer.createTransport({
-      host: 'smtp.ethereal.email',
-      port: 587,
-      secure: false,
-      auth: {
-        user: config.SENDER_EMAIL!,
-        pass: config.SENDER_EMAIL_PASSWORD!
-      }
+      host: config.SMTP_HOST!,
+      port: config.SMTP_PORT!,
+      secure: config.SMTP_SECURE!,
+      ...(config.SENDER_EMAIL_PASSWORD && {
+        auth: {
+          user: config.SENDER_EMAIL!,
+          pass: config.SENDER_EMAIL_PASSWORD!
+        }
+      })
     });
 
     const mailOptions: IMailOptions = {

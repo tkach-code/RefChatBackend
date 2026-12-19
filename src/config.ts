@@ -17,6 +17,9 @@ class Config {
   public CLOUD_API_SECRET: string | undefined;
   public SENDER_EMAIL: string | undefined;
   public SENDER_EMAIL_PASSWORD: string | undefined;
+  public SMTP_HOST: string | undefined;
+  public SMTP_PORT: number | undefined;
+  public SMTP_SECURE: boolean | undefined;
   public SENDGRID_API_KEY: string | undefined;
   public SENDGRID_SENDER: string | undefined;
   public EC2_URL: string | undefined;
@@ -36,6 +39,9 @@ class Config {
     this.CLOUD_API_SECRET = process.env.CLOUD_API_SECRET || '';
     this.SENDER_EMAIL = process.env.SENDER_EMAIL || '';
     this.SENDER_EMAIL_PASSWORD = process.env.SENDER_EMAIL_PASSWORD || '';
+    this.SMTP_HOST = process.env.SMTP_HOST || 'smtp.ethereal.email';
+    this.SMTP_PORT = parseInt(process.env.SMTP_PORT || '587', 10);
+    this.SMTP_SECURE = process.env.SMTP_SECURE === 'true';
     this.SENDGRID_API_KEY = process.env.SENDGRID_API_KEY || '';
     this.SENDGRID_SENDER = process.env.SENDGRID_SENDER || '';
     this.EC2_URL = process.env.EC2_URL || '';

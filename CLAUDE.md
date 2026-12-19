@@ -23,7 +23,7 @@ Run a single test file or test: `npx jest src/features/auth/controllers/test/sig
 
 Several npm scripts use POSIX syntax (`NODE_ENV=production ...`, single-quoted globs, `./node_modules/.bin/bunyan`); on Windows run them from Git Bash or invoke the underlying tool directly.
 
-Local runs need MongoDB (defaults to `mongodb://localhost:27017/chat-backend`) and Redis. Copy `.env.development.example` to `.env`. Every config field falls back to a default (`JWT_TOKEN` to `'1234'`), so `config.validateConfig()` never actually fails and missing variables show up later at runtime. When running locally over HTTP, comment out `sameSite: 'none'` in the cookie-session setup in `src/setupServer.ts` (and restore it before deploying).
+Local runs need MongoDB (defaults to `mongodb://localhost:27017/chat-backend`), Redis and an SMTP server; `docker compose up -d` starts all three (Mailpit inbox at http://localhost:8025). Copy `.env.development.example` to `.env`. Every config field falls back to a default (`JWT_TOKEN` to `'1234'`), so `config.validateConfig()` never actually fails and missing variables show up later at runtime. When running locally over HTTP, comment out `sameSite: 'none'` in the cookie-session setup in `src/setupServer.ts` (and restore it before deploying).
 
 ## Architecture
 

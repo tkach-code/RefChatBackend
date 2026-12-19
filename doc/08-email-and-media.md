@@ -10,13 +10,14 @@ flowchart LR
     ctl -- "emailQueue.addEmailJob(name, {receiverEmail, template, subject})" --> q[(emails queue)]
     q --> w["emailWorker.addNotificationEmail"]
     w --> mt["mailTransport.sendEmail"]
-    mt -- "NODE_ENV = development | test" --> eth["nodemailer → smtp.ethereal.email:587<br/>SENDER_EMAIL / SENDER_EMAIL_PASSWORD"]
+    mt -- "NODE_ENV = development | test" --> eth["nodemailer → SMTP_HOST:SMTP_PORT<br/>(Mailpit locally, Ethereal by default)"]
     mt -- otherwise --> sg["@sendgrid/mail<br/>SENDGRID_API_KEY"]
 ```
 
 - Transport: [`src/shared/services/emails/mail.transport.ts`](../src/shared/services/emails/mail.transport.ts). The sender name is `RefChatBackend App <SENDER_EMAIL>`.
 - The template is rendered **before** enqueueing. The job carries the final HTML.
-- Development emails go to [Ethereal](https://ethereal.email/), a fake SMTP service. Open the Ethereal inbox for `SENDER_EMAIL` to see them.
+- Development emails go to the SMTP server in `SMTP_HOST`/`SMTP_PORT` (default `smtp.ethereal.email:587`). Auth with `SENDER_EMAIL`/`SENDER_EMAIL_PASSWORD` is sent only when the password is set.
+- Locally, `docker compose up -d` starts [Mailpit](https://mailpit.axllent.org/): set `SMTP_HOST=localhost`, `SMTP_PORT=1025` and open http://localhost:8025 to see the emails.
 
 ### Templates
 
