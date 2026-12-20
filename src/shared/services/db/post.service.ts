@@ -7,6 +7,7 @@ import { CommentsModel } from '@comment/models/comment.schema';
 import { ReactionModel } from '@reaction/models/reaction.schema';
 import { mediaService } from '@service/db/media.service';
 import type { IViewer } from '@global/helpers/visibility';
+import type { IFeedPosition } from '@service/redis/post.cache';
 
 export type FeedKind = 'all' | 'images' | 'videos';
 
@@ -51,9 +52,32 @@ class PostService {
     return posts;
   }
 
-  /** The feed page a viewer may see: the Mongo side of postCache.getFeedFromCache. */
-  public async getFeed(viewer: IViewer, kind: FeedKind, skip: number, limit: number): Promise<IPostDocument[]> {
-    return PostModel.aggregate([{ $match: feedQuery(viewer, kind) }, { $sort: { createdAt: -1 } }, { $skip: skip }, { $limit: limit }]);
+  /**
+   * The feed page a viewer may see, counted from `after` (the end of an earlier page) or from the top:
+   * the Mongo side of postCache.getFeedFromCache, in the same order (createdAt, then id, newest first).
+   */
+  public async getFeed(
+    viewer: IViewer,
+    kind: FeedKind,
+    skip: number,
+    limit: number,
+    after: IFeedPosition | null = null
+  ): Promise<IPostDocument[]> {
+    const match: object =
+      after && isValidObjectId(after.id)
+        ? {
+            $and: [
+              feedQuery(viewer, kind),
+              {
+                $or: [
+                  { createdAt: { $lt: new Date(after.score) } },
+                  { createdAt: new Date(after.score), _id: { $lt: new mongoose.Types.ObjectId(after.id) } }
+                ]
+              }
+            ]
+          }
+        : feedQuery(viewer, kind);
+    return PostModel.aggregate([{ $match: match }, { $sort: { createdAt: -1, _id: -1 } }, { $skip: skip }, { $limit: limit }]);
   }
 
   /** The author's posts that use one of these images, with what decides who sees them. */

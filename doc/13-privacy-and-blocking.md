@@ -50,8 +50,8 @@ flowchart LR
   - Checking only the viewer's own two lists covers both directions, since a block always writes `blocked` on one user and `blockedBy` on the other.
 - **Post check.** `getPostAccess(postId)` reads `userId` and `privacy` from `posts:{id}`, else Mongo. `assertCanSeePost` turns "no such post" and "may not see it" into the same 404.
 - **Feeds.** Each viewer sees a different subset of the one shared feed ZSET, so a page is not a fixed index range.
-  - `postCache.getFeedFromCache(keep, skip, limit)` walks the feed newest first, 100 ids per round trip, until the page is full.
-  - When the feed is not cached, `postService.getFeed` runs the same rule as a Mongo filter.
+  - `postCache.getFeedFromCache(keep, skip, limit, after)` walks the feed newest first from where the viewer's previous page ended, reading only the fields `keep` needs, until the page is full ([04-redis-cache.md §4.4](04-redis-cache.md#44-pagination-and-ordering)).
+  - When the feed is not cached, `postService.getFeed` runs the same rule as a Mongo filter, from the same position.
   - `totalPosts` comes from `postService.countFeed` in Mongo, so it can trail the cache by the few seconds a queued post job takes.
 - **Image gallery.** Post images are also saved to the user's gallery (`addImageToDB`), with the `postId` of their post. For anyone but the owner, `/images/:userId` shows such an image only if the viewer may see that post, found with `getPostsAccess` (the Redis post hash first, so a post whose Mongo job has not run yet is known; a post found nowhere hides it). Other images (profile, background, post images saved before `postId`) are shown unless a post found in Mongo by `imgId` may not be seen. `getPostsAccess` reads the cache first, then Mongo for the rest.
 - **Socket events.** `postAudience(post)` returns either `{ only: userIds }` (Followers: author plus followers; Private: author) or `{ allExcept: userIds }` (Public: everyone except the users in a block with the author).
@@ -95,4 +95,4 @@ The cached user hash and the Mongo user hold private fields: the email, the bloc
 
 ## 13.5 Not covered
 
-See [12-known-issues.md](12-known-issues.md#privacy-and-blocking-gaps) for what the rules do not reach yet.
+Nothing known: every path that shows content or a profile goes through these rules. New gaps go in [12-known-issues.md](12-known-issues.md#security-and-privacy).

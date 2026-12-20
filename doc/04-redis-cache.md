@@ -39,7 +39,9 @@ classDiagram
     }
     class PostCache {
         +savePostToCache(data)
-        +getFeedFromCache(keep, skip, limit)
+        +getFeedFromCache(keep, skip, limit, after)
+        +getFeedStart(viewerId, kind, page, limit)
+        +saveFeedEnds(viewerId, kind, firstPage, ends, reset)
         +getUserPostsFromCache(uId)
         +getTotalUserPostsInCache(uId)
         +updatePostInCache(postId, post)
@@ -123,9 +125,10 @@ flowchart LR
 |---|---|---|---|---|
 | `user` | ZSET | `saveUserToCache` (signup) | user lists, random suggestions, counts | member `userId`, score `uId` |
 | `users:{userId}` | HASH | signup; profile, settings and image updates; follow counts; block lists; `postsCount` | nearly everything | All user + auth fields. `blocked`, `blockedBy`, `notifications` and `social` are JSON strings. Other values are stringified. `blocked`/`blockedBy` are changed only by a Lua script (atomic, no duplicates, skips a missing hash). |
-| `post` | ZSET | `savePostToCache` | feed, counts | member `postId`, score = post `createdAt` in ms |
+| `post` | ZSET | `savePostToCache` | feed, counts | member `postId`, score = post `createdAt` in ms (feeds re-scored by `reindexPostFeed` have whole seconds) |
 | `userPosts:{uId}` | ZSET | `savePostToCache` | one author's posts and count | member `postId`, score = post `createdAt` in ms |
 | `post:feed:createdAt` | STRING | `reindexPostFeed`, the cache rebuild | `reindexPostFeed` | Marker: set once the feed was re-scored from `uId` to `createdAt` |
+| `feedPages:{viewerId}:{kind}` | HASH, TTL 1 h | each feed page served (`saveFeedEnds`) | the next feed page (`getFeedStart`) | field page number, value JSON `{score, id}`: where that page, as served to the viewer, ended. `kind` is `all`, `images` or `videos`. Page 1 clears the hash ([§4.4](#44-pagination-and-ordering)) |
 | `posts:{postId}` | HASH | create/update post; `commentsCount`; `reactions` | feed | Post fields, plus the author's `uId`. `reactions` is a JSON string. |
 | `comments:{postId}` | LIST | `savePostCommentToCache` (LPUSH, newest first) | comments endpoints | JSON `ICommentDocument` |
 | `reactions:{postId}` | LIST | `savePostReactionToCache` (LPUSH) | reaction endpoints | JSON `IReactionDocument`. Changed with `posts:{postId}.reactions` and `reactionVersions:{postId}` by one Lua script, so concurrent reactions don't lose counter changes. |
@@ -159,7 +162,17 @@ skip  = (page - 1) * PAGE_SIZE;  limit = PAGE_SIZE;   // Mongo: $skip / $limit
 start = skip;  end = skip + PAGE_SIZE - 1;            // Redis: ZRANGE start end REV (end is inclusive)
 ```
 
-Both paths return at most `PAGE_SIZE` items per page (10 posts, 12 users), and pages do not overlap. A feed page holds only the posts the viewer may see ([13-privacy-and-blocking.md](13-privacy-and-blocking.md)), so it is not a fixed range of the shared `post` ZSET: `getFeedFromCache(keep, skip, limit)` walks the feed newest first, 100 ids per round trip, applying `keep` (visibility, plus image or video for those feeds) until it has `skip + limit` matches. It returns `null` when the feed is not cached, and the controller then asks Mongo with the same rule.
+Both paths return at most `PAGE_SIZE` items per page (10 posts, 12 users), and pages do not overlap. A feed page holds only the posts the viewer may see ([13-privacy-and-blocking.md](13-privacy-and-blocking.md)), so it is not a fixed range of the shared `post` ZSET:
+
+- **Where a page starts.** Each page served is remembered in `feedPages:{viewerId}:{kind}` as the position of its last post: its score and id. The next page starts right after that position. `getFeedStart` takes the deepest remembered page before the one asked for and counts the pages in between from there. With nothing remembered, it counts from the top. Page 1 clears what was remembered.
+  - So a page costs about the same at any depth when the viewer scrolls.
+  - New posts don't repeat the last posts of the previous page on the next one: page N continues the page N-1 the viewer saw. Refreshing page 1 brings the new posts in.
+- **The walk.** `getFeedFromCache(keep, skip, limit, after)` finds the rank after the position (`ZCOUNT` above its score, plus the posts with the same score and a larger id). The position's own post may have been deleted since. From there it reads the feed newest first, in chunks: twice the posts still needed, doubling up to 100 per round trip.
+  - Walking past a post reads only the fields `keep` needs (`HMGET` of `userId`, `privacy` and the image/video fields). Whole post hashes are read only for the page.
+  - `keep` checks visibility, plus image or video for those feeds.
+  - The walk also returns where every page it passed ended, so a jump to page N remembers pages 1 to N.
+- **Mongo.** When the feed is not cached (`null`), the controller asks Mongo (`postService.getFeed`) with the same rule and the same position: `createdAt` below the position's, or equal with a smaller `_id`. Mongo sorts by `{createdAt: -1, _id: -1}`, with an index on those fields.
+- **Same order in both.** The cache's order for posts with the same score is by member, descending, and post ids are 24 lowercase hex characters. That is the same order as `_id` in Mongo, so a position remembered from one store works in the other.
 
 - The `post` ZSET is scored by the post's `createdAt` (ms), so `ZRANGE post … REV` is a newest-first feed, the same order as the Mongo fallback (`createdAt: -1`).
 - Each author also has a `userPosts:{uId}` ZSET with the same scores. `getUserPostsFromCache(uId)` and `getTotalUserPostsInCache(uId)` read it.

@@ -12,20 +12,11 @@ Links point to the line on GitHub (`#Lnn`).
 
 ## Security and privacy
 
-None open beyond the [privacy and blocking gaps](#privacy-and-blocking-gaps) below.
+None open.
 
 ## Correctness
 
-| Sev | Issue | Where |
-|---|---|---|
-
-## Privacy and blocking gaps
-
-The rules in [13-privacy-and-blocking.md](13-privacy-and-blocking.md) cover the content endpoints and the live events. Not yet:
-
-| Sev | Issue | Where |
-|---|---|---|
-| 🟡 | **A deep feed page reads every post id before it**, to skip the posts the viewer may not see. Fine at this scale; a per-viewer index if feeds grow large. | [`post.cache.ts`](../src/shared/services/redis/post.cache.ts) |
+None open.
 
 ## Operations and developer experience
 

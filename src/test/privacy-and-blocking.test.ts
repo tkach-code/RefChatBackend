@@ -293,7 +293,8 @@ describe('privacy and blocking', () => {
 
     it('should return feed posts with the counts the viewer may see', async () => {
       jest.mocked(getViewer).mockResolvedValueOnce(hiding);
-      jest.spyOn(PostCache.prototype, 'getFeedFromCache').mockResolvedValue([post]);
+      jest.spyOn(PostCache.prototype, 'getFeedStart').mockResolvedValue({ after: null, skip: 0, fromPage: 0 });
+      jest.spyOn(PostCache.prototype, 'getFeedFromCache').mockResolvedValue({ posts: [post], ends: [] });
       jest.spyOn(postService, 'countFeed').mockResolvedValue(1);
       jest.mocked(withVisibleCounts).mockResolvedValueOnce([adjusted]);
       const res = response();

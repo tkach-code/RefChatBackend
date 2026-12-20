@@ -57,7 +57,7 @@ Feature guide: [features/post.md](features/post.md)
 
 | Method | Path | Controller | Body | Side effects |
 |---|---|---|---|---|
-| GET | `/post/all/:page` | [`Get.posts`](../src/features/post/controllers/get-posts.ts) | — | → `{ posts, totalPosts }` (PAGE_SIZE 10): only posts the current user may see; `totalPosts` counted in Mongo |
+| GET | `/post/all/:page` | [`Get.posts`](../src/features/post/controllers/get-posts.ts) | — | → `{ posts, totalPosts }` (PAGE_SIZE 10): only posts the current user may see; `totalPosts` counted in Mongo. Page N continues where the page N-1 this user was served ended (posts added since don't shift it); page 1 starts over |
 | GET | `/post/images/:page` | `Get.postsWithImages` | — | posts with `imgId` or `gifUrl` |
 | GET | `/post/videos/:page` | `Get.postsWithVideos` | — | posts with `videoId` |
 | POST | `/post` | [`Create.post`](../src/features/post/controllers/create-post.ts) | `postSchema` (`privacy`: `Public` (default), `Followers` or `Private`) | S `add post` (to the post's audience), C, Q `addPostToDB` → 201 |

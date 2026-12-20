@@ -43,7 +43,8 @@ export const CACHE_KEY_PATTERNS: string[] = [
   'following:*',
   'chatList:*',
   'messages:*',
-  'chatUsers'
+  'chatUsers',
+  'feedPages:*'
 ];
 
 const log: Logger = config.createLogger('cacheRebuild');

@@ -14,13 +14,44 @@ export const userPostsKey = (uId: string | number): string => `userPosts:${uId}`
 // Set once the feed has been re-scored from author uId to createdAt (see reindexPostFeed).
 export const FEED_REINDEXED_KEY = 'post:feed:createdAt';
 
+// A Date keeps its milliseconds, as Mongo sorts by them; the hash's createdAt string (Date#toString)
+// has whole seconds only, which reindexPostFeed accepts for old feeds.
 export const postScore = (createdAt: unknown): number => {
-  const time: number = new Date(`${createdAt}`).getTime();
+  const time: number = createdAt instanceof Date ? createdAt.getTime() : new Date(`${createdAt}`).getTime();
   return Number.isNaN(time) ? Date.now() : time;
 };
 
-// How many post ids getFeedFromCache reads per round trip.
+// The most post ids getFeedFromCache reads per round trip. It starts with twice the posts it still
+// needs and doubles that each round trip, so a page from a remembered position reads little more
+// than the page.
 const FEED_CHUNK = 100;
+// The fields a feed filter reads (visibility and the image/video kinds): the walk reads only these.
+const FEED_FILTER_FIELDS = ['userId', 'privacy', 'imgId', 'imgVersion', 'gifUrl', 'videoId', 'videoVersion'] as const;
+
+/** Where a feed page ended: its last post's feed score (createdAt in ms) and id. */
+export interface IFeedPosition {
+  score: number;
+  id: string;
+}
+
+export interface IFeedPage {
+  posts: IPostDocument[];
+  // ends[i]: where the (i + 1)-th page counted from the start position ended, for the pages walked
+  // (the last one even when it is not full).
+  ends: IFeedPosition[];
+}
+
+// Each viewer's page ends per feed kind (field = page number), so the next page starts where the last
+// one ended instead of walking the feed from the top.
+export const feedPagesKey = (viewerId: string, kind: string): string => `feedPages:${viewerId}:${kind}`;
+const FEED_PAGES_TTL_S = 60 * 60;
+
+// The feed's order for posts with the same score: Redis orders equal scores by member, and REV reverses
+// that. Post ids are 24 lowercase hex characters, so this is also the order of their ObjectIds.
+const isAfter = (id: string, position: IFeedPosition): boolean => id < position.id;
+
+/** A string field of a post as cached: missing values become '' (as Mongo's defaults), never "undefined". */
+const text = (value: unknown): string => (value === undefined || value === null ? '' : `${value}`);
 
 // Hash fields are strings: parse the ones that are not.
 const parseCachedPost = (post: IPostDocument): IPostDocument => {
@@ -59,20 +90,20 @@ export function postCacheFields(createdPost: Partial<IPostDocument>, uId: string
   return {
     _id: `${_id}`,
     userId: `${userId}`,
-    username: `${username}`,
-    avatarColor: `${avatarColor}`,
-    profilePicture: `${profilePicture}`,
-    post: `${post}`,
-    bgColor: `${bgColor}`,
-    feelings: `${feelings}`,
-    privacy: `${privacy}`,
-    gifUrl: `${gifUrl}`,
+    username: text(username),
+    avatarColor: text(avatarColor),
+    profilePicture: text(profilePicture),
+    post: text(post),
+    bgColor: text(bgColor),
+    feelings: text(feelings),
+    privacy: text(privacy),
+    gifUrl: text(gifUrl),
     commentsCount: `${commentsCount}`,
     reactions: JSON.stringify(reactions),
-    imgVersion: `${imgVersion}`,
-    imgId: `${imgId}`,
-    videoId: `${videoId}`,
-    videoVersion: `${videoVersion}`,
+    imgVersion: text(imgVersion),
+    imgId: text(imgId),
+    videoId: text(videoId),
+    videoVersion: text(videoVersion),
     uId: `${uId}`,
     createdAt: `${createdAt}`
   };
@@ -111,37 +142,132 @@ export class PostCache extends BaseCache {
    * the feed is not cached. What a viewer may see differs per viewer, so a page is not a fixed range of
    * the shared feed: this walks the feed in chunks until the page is full.
    */
-  public async getFeedFromCache(keep: (post: IPostDocument) => boolean, skip: number, limit: number): Promise<IPostDocument[] | null> {
+  /**
+   * A page of the cached feed, newest first: the `limit` posts after the first `skip` that `keep`
+   * accepts, counted from `after` (the end of an earlier page) or from the top. Only the fields `keep`
+   * needs are read while walking past posts; whole posts only for the page. Null when the feed is not
+   * cached.
+   */
+  public async getFeedFromCache(
+    keep: (post: IPostDocument) => boolean,
+    skip: number,
+    limit: number,
+    after: IFeedPosition | null = null
+  ): Promise<IFeedPage | null> {
     try {
       if (!(await this.client.EXISTS(FEED_KEY))) {
         return null;
       }
-      const matched: IPostDocument[] = [];
-      for (let start = 0; matched.length < skip + limit; start += FEED_CHUNK) {
-        const ids: string[] = await this.client.ZRANGE(FEED_KEY, start, start + FEED_CHUNK - 1, { REV: true });
+      const page: IFeedPosition[] = [];
+      const ends: IFeedPosition[] = [];
+      let matched = 0;
+      let start: number = after ? await this.feedRankAfter(after) : 0;
+      let chunk: number = Math.min(FEED_CHUNK, 2 * (skip + limit));
+      walk: for (; ; start += chunk, chunk = Math.min(2 * chunk, FEED_CHUNK)) {
+        const entries: { value: string; score: number }[] = await this.client.ZRANGE_WITHSCORES(FEED_KEY, start, start + chunk - 1, {
+          REV: true
+        });
         const multi: ReturnType<typeof this.client.multi> = this.client.multi();
-        for (const id of ids) {
-          multi.HGETALL(`posts:${id}`);
+        for (const { value } of entries) {
+          multi.HMGET(`posts:${value}`, [...FEED_FILTER_FIELDS]);
         }
-        const replies = (ids.length ? await multi.exec() : []) as unknown as IPostDocument[];
-        for (const reply of replies) {
+        const replies = (entries.length ? await multi.exec() : []) as unknown as (string | null)[][];
+        for (const [index, fields] of replies.entries()) {
           // A post hash can be gone while its id is still in the feed (deleted in between).
-          if (reply && Object.keys(reply).length) {
-            const post: IPostDocument = parseCachedPost(reply);
-            if (keep(post)) {
-              matched.push(post);
-            }
+          if (!fields?.[0]) {
+            continue;
+          }
+          const post = Object.fromEntries(FEED_FILTER_FIELDS.map((field, i) => [field, fields[i] ?? '']));
+          if (!keep(post as unknown as IPostDocument)) {
+            continue;
+          }
+          const position: IFeedPosition = { score: entries[index].score, id: entries[index].value };
+          if (++matched > skip) {
+            page.push(position);
+          }
+          if (matched % limit === 0) {
+            ends.push(position);
+          }
+          if (matched === skip + limit) {
+            break walk;
           }
         }
-        if (ids.length < FEED_CHUNK) {
+        if (entries.length < chunk) {
           break;
         }
       }
-      return matched.slice(skip, skip + limit);
+      if (matched % limit && page.length) {
+        ends.push(page[page.length - 1]);
+      }
+      return { posts: await this.getPostsByIds(page.map(({ id }) => id)), ends };
     } catch (error) {
       log.error(error);
       throw new ServerError('Server error. Try again.');
     }
+  }
+
+  // How many feed entries come before or at a position: the rank the next page starts at. The position's
+  // own post may be gone, so this counts by score.
+  private async feedRankAfter(position: IFeedPosition): Promise<number> {
+    const [higher, sameScore] = await Promise.all([
+      this.client.ZCOUNT(FEED_KEY, `(${position.score}`, '+inf'),
+      this.client.ZRANGE(FEED_KEY, position.score, position.score, { BY: 'SCORE' })
+    ]);
+    return higher + sameScore.filter((id: string) => !isAfter(id, position)).length;
+  }
+
+  private async getPostsByIds(ids: string[]): Promise<IPostDocument[]> {
+    if (!ids.length) {
+      return [];
+    }
+    const multi: ReturnType<typeof this.client.multi> = this.client.multi();
+    for (const id of ids) {
+      multi.HGETALL(`posts:${id}`);
+    }
+    const replies = (await multi.exec()) as unknown as IPostDocument[];
+    return replies.filter((reply) => reply && Object.keys(reply).length).map(parseCachedPost);
+  }
+
+  /**
+   * Where to start a viewer's feed page: after the end of the deepest earlier page served to them
+   * (and `skip` the pages between), or at the top.
+   */
+  public async getFeedStart(
+    viewerId: string,
+    kind: string,
+    page: number,
+    limit: number
+  ): Promise<{ after: IFeedPosition | null; skip: number; fromPage: number }> {
+    if (page > 1) {
+      const ends: Record<string, string> = await this.client.HGETALL(feedPagesKey(viewerId, kind));
+      const fromPage: number = Math.max(
+        0,
+        ...Object.keys(ends)
+          .map(Number)
+          .filter((known: number) => known < page)
+      );
+      if (fromPage) {
+        return { after: JSON.parse(ends[fromPage]) as IFeedPosition, skip: (page - 1 - fromPage) * limit, fromPage };
+      }
+    }
+    return { after: null, skip: (page - 1) * limit, fromPage: 0 };
+  }
+
+  /**
+   * Remembers where the viewer's pages ended (ends[i] = page firstPage + i). Page 1 starts over: new
+   * posts may have moved every later page.
+   */
+  public async saveFeedEnds(viewerId: string, kind: string, firstPage: number, ends: IFeedPosition[], reset: boolean): Promise<void> {
+    const key: string = feedPagesKey(viewerId, kind);
+    const multi: ReturnType<typeof this.client.multi> = this.client.multi();
+    if (reset) {
+      multi.DEL(key);
+    }
+    for (const [index, end] of ends.entries()) {
+      multi.HSET(key, `${firstPage + index}`, JSON.stringify(end));
+    }
+    multi.EXPIRE(key, FEED_PAGES_TTL_S);
+    await multi.exec();
   }
 
   public async getUserPostsFromCache(uId: number): Promise<IPostDocument[]> {

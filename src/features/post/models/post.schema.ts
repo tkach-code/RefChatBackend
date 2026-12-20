@@ -28,6 +28,9 @@ const postSchema: Schema = new Schema({
   createdAt: { type: Date, default: Date.now }
 });
 
+// The feed order (post.service getFeed): newest first, then by id.
+postSchema.index({ createdAt: -1, _id: -1 });
+
 const PostModel: Model<IPostDocument> = model<IPostDocument>('Post', postSchema, 'Post');
 
 export { PostModel };

@@ -50,8 +50,9 @@ sequenceDiagram
 
 `Get.posts`, `postsWithImages` and `postsWithVideos` use `PAGE_SIZE = 10` and return only the posts the current user may see ([privacy and blocking](../13-privacy-and-blocking.md)).
 
-- Cache: `postCache.getFeedFromCache(keep, skip, limit)` walks the `post` ZSET newest first and keeps the posts that pass `keep`: visibility, plus the kind of feed. It returns `null` when the feed is not cached.
-- Mongo: `postService.getFeed(viewer, kind, skip, limit)`, the same rule as a filter, sorted by `createdAt: -1`.
+- A page starts where the viewer's previous page ended (`feedPages:{viewerId}:{kind}`, see [04-redis-cache.md §4.4](../04-redis-cache.md#44-pagination-and-ordering)), so deep pages cost about as much as the first. Page 1 starts over.
+- Cache: `postCache.getFeedFromCache(keep, skip, limit, after)` walks the `post` ZSET newest first and keeps the posts that pass `keep`: visibility, plus the kind of feed. It returns `null` when the feed is not cached.
+- Mongo: `postService.getFeed(viewer, kind, skip, limit, after)`, the same rule as a filter, sorted by `{createdAt: -1, _id: -1}`.
 - Images: (`imgId` and `imgVersion`) or `gifUrl` in the cache; `imgId` or `gifUrl` not empty in Mongo.
 - Videos: `videoId` (and `videoVersion` in the cache).
 - Only `/post/all` returns `totalPosts`: `postService.countFeed`, counted in Mongo (it can trail the cache by a few seconds).
