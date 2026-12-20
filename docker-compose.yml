@@ -4,9 +4,17 @@
 #   docker compose --profile tools up -d    # + Mongo Express and Redis Commander UIs
 #   docker compose down                     # stop (add -v to also wipe data)
 #
+# Local test credentials, the same for every service: admin / YH2xFchzgufv
+#   MongoDB          root user admin (auth database: admin)
+#   Redis            ACL user admin; the default user takes the same password
+#   Mailpit          web UI and API at http://localhost:8025 (SMTP on 1025 stays open)
+#   Mongo Express    http://localhost:8081
+#   Redis Commander  http://localhost:8082
+# Openinary has no user accounts: it uses the API key it prints on first start.
+#
 # Matching .env values when the app runs on the host (npm run dev):
-#   DATABASE_URL=mongodb://localhost:27017/chat-backend
-#   REDIS_HOST=redis://localhost:6379
+#   DATABASE_URL=mongodb://admin:YH2xFchzgufv@localhost:27017/chat-backend?authSource=admin
+#   REDIS_HOST=redis://admin:YH2xFchzgufv@localhost:6379
 #   SMTP_HOST=localhost  SMTP_PORT=1025   (inbox UI: http://localhost:8025)
 #   OPENINARY_URL=http://localhost:4000  OPENINARY_API_KEY=<from `make openinary-key`>
 
@@ -14,15 +22,18 @@ name: refchat
 
 services:
   mongodb:
-    image: mongo:7.0 # mongoose 7 supports MongoDB server up to 7.0
+    image: mongo:9.0 # needs mongoose ^9 (https://mongoosejs.com/docs/compatibility.html)
     container_name: refchat-mongodb
     restart: unless-stopped
     ports:
       - '27017:27017'
     environment:
+      # The root user is created only when the data volume is empty
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: YH2xFchzgufv
       MONGO_INITDB_DATABASE: chat-backend
     volumes:
-      - mongo-data:/data/db
+      - mongodb-data:/data/db
     healthcheck:
       test: ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping').ok"]
       interval: 10s
@@ -30,23 +41,37 @@ services:
       retries: 5
 
   redis:
-    image: redis:7-alpine
+    image: redis:8.12-alpine
     container_name: refchat-redis
     restart: unless-stopped
     ports:
       - '6379:6379'
-    command: ['redis-server', '--appendonly', 'yes']
+    command:
+      - redis-server
+      - --appendonly
+      - 'yes'
+      # default user (for clients that send only a password, such as Redis Commander)
+      - --requirepass
+      - YH2xFchzgufv
+      # named admin user with full access
+      - --user
+      - admin
+      - 'on'
+      - '>YH2xFchzgufv'
+      - '~*'
+      - '&*'
+      - '+@all'
     volumes:
-      - redis-data:/data
+      - redis-cache:/data
     healthcheck:
-      test: ['CMD', 'redis-cli', 'ping']
+      test: ['CMD', 'redis-cli', '--user', 'admin', '--pass', 'YH2xFchzgufv', '--no-auth-warning', 'ping']
       interval: 10s
       timeout: 5s
       retries: 5
 
-  # Catches every email the app sends (NODE_ENV=development); view them at http://localhost:8025
+  # Catches every email the app sends; view them at http://localhost:8025
   mailpit:
-    image: axllent/mailpit:latest
+    image: axllent/mailpit:v1.35.1
     container_name: refchat-mailpit
     restart: unless-stopped
     ports:
@@ -55,7 +80,9 @@ services:
     environment:
       MP_MAX_MESSAGES: 5000
       MP_DATABASE: /data/mailpit.db
-      # accept any SMTP username/password over plain SMTP, in case credentials are set
+      # web UI and API login
+      MP_UI_AUTH: 'admin:YH2xFchzgufv'
+      # the app sends without SMTP credentials; accept any, in case some are set
       MP_SMTP_AUTH_ACCEPT_ANY: 1
       MP_SMTP_AUTH_ALLOW_INSECURE: 1
     volumes:
@@ -65,7 +92,7 @@ services:
   # files are served at http://localhost:4000/t/<path>. On its very first start it prints an
   # API key once: `make openinary-key` copies it into .env as OPENINARY_API_KEY.
   openinary:
-    image: openinary/openinary-api:latest
+    image: openinary/openinary-api:v0.12.3
     container_name: refchat-openinary
     restart: unless-stopped
     ports:
@@ -88,35 +115,44 @@ services:
 
   # Optional admin UIs: start with --profile tools
   mongo-express:
-    image: mongo-express:latest
+    image: mongo-express:1.0.2-20-alpine3.19
     container_name: refchat-mongo-express
     profiles: ['tools']
     restart: unless-stopped
     ports:
       - '8081:8081'
     environment:
-      ME_CONFIG_MONGODB_URL: mongodb://mongodb:27017/
-      ME_CONFIG_BASICAUTH: 'false'
+      ME_CONFIG_MONGODB_URL: mongodb://admin:YH2xFchzgufv@mongodb:27017/?authSource=admin
+      ME_CONFIG_BASICAUTH: 'true'
+      ME_CONFIG_BASICAUTH_USERNAME: admin
+      ME_CONFIG_BASICAUTH_PASSWORD: YH2xFchzgufv
     depends_on:
       mongodb:
         condition: service_healthy
 
   redis-commander:
-    image: rediscommander/redis-commander:latest
+    image: rediscommander/redis-commander:latest # the image publishes no version tags
     container_name: refchat-redis-commander
     profiles: ['tools']
     restart: unless-stopped
     ports:
       - '8082:8081'
     environment:
-      REDIS_HOSTS: local:redis:6379
+      # label:host:port:db:password
+      REDIS_HOSTS: local:redis:6379:0:YH2xFchzgufv
+      HTTP_USER: admin
+      HTTP_PASSWORD: YH2xFchzgufv
     depends_on:
       redis:
         condition: service_healthy
 
+# mongodb-data and redis-cache replace the mongo-data and redis-data volumes of the
+# MongoDB 7 / Redis 7 setup: MongoDB 9 can't open 7.0 data files, and the root user is
+# only created on an empty volume. The old volumes are left alone; remove them with
+#   docker volume rm refchat_mongo-data refchat_redis-data
 volumes:
-  mongo-data:
-  redis-data:
+  mongodb-data:
+  redis-cache:
   mailpit-data:
   openinary-data:
   openinary-public:
