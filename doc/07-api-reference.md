@@ -110,7 +110,7 @@ Feature guide: [features/images.md](features/images.md)
 
 | Method | Path | Controller | Body | Side effects |
 |---|---|---|---|---|
-| GET | `/images/:userId` | [`Get.images`](../src/features/images/controllers/get-images.ts) | — | Mongo only. 404 across a block; for others, images of posts they may not see are left out |
+| GET | `/images/:userId` | [`Get.images`](../src/features/images/controllers/get-images.ts) | — | Mongo, plus the post cache for privacy. 404 across a block; for others, images of posts they may not see (or whose post is gone) are left out |
 | POST | `/images/profile` | [`Add.profileImage`](../src/features/images/controllers/add-image.ts) | `addImageSchema` {image} | U (public_id = userId, overwrite), C `profilePicture`, S `update user`, Q `addUserProfileImageToDB` |
 | POST | `/images/background` | `Add.backgroundImage` | `addImageSchema` {image: data URL **or** an existing Openinary URL (`{OPENINARY_PUBLIC_URL}/t/...`, else 400)} | U (if data URL), C, S, Q `updateBGImageInDB` |
 | DELETE | `/images/:imageId` | [`Delete.image`](../src/features/images/controllers/delete-image.ts) | — | S `delete image` (not to users across a block), Q `removeImageFromDB` |

@@ -118,6 +118,7 @@ erDiagram
         string bgImageId
         string imgVersion
         string imgId
+        ObjectId postId "post images only"
         Date createdAt
     }
     Conversation {

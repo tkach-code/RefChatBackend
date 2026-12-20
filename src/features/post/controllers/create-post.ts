@@ -85,7 +85,8 @@ export class Create {
     imageQueue.addImageJob('addImageToDB', {
       key: `${req.currentUser!.userId}`,
       imgId: result.publicId,
-      imgVersion: result.version
+      imgVersion: result.version,
+      postId: `${postObjectId}`
     });
     res.status(HTTP_STATUS.CREATED).json({ message: 'Post created with image successfully' });
   }

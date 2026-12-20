@@ -11,6 +11,7 @@ import {
   emitOutsideAudience,
   emitToAudience,
   getPostAccess,
+  getPostsAccess,
   getViewer,
   hiddenUserIds,
   IViewer,
@@ -27,7 +28,7 @@ import { FollowerCache } from '@service/redis/follower.cache';
 
 jest.mock('@service/queues/base.queue');
 jest.mock('@service/redis/base.cache', () => ({
-  redisClient: { HMGET: jest.fn(), LRANGE: jest.fn(), HGET: jest.fn() },
+  redisClient: { HMGET: jest.fn(), LRANGE: jest.fn(), HGET: jest.fn(), multi: jest.fn() },
   BaseCache: class {}
 }));
 
@@ -36,7 +37,7 @@ const AUTHOR = '6064861bc25eaa5a5d2f9b02';
 const BLOCKED = '6064861bc25eaa5a5d2f9b03';
 const FOLLOWER = '6064861bc25eaa5a5d2f9b04';
 
-const redis = redisClient as unknown as { HMGET: jest.Mock; LRANGE: jest.Mock; HGET: jest.Mock };
+const redis = redisClient as unknown as { HMGET: jest.Mock; LRANGE: jest.Mock; HGET: jest.Mock; multi: jest.Mock };
 // A Mongoose query stand-in: .lean().exec() resolves to value.
 const query = (value: unknown): any => ({ lean: () => ({ exec: async () => value }) });
 
@@ -134,6 +135,35 @@ describe('visibility', () => {
       redis.HMGET.mockResolvedValueOnce([null, null]);
       jest.spyOn(PostModel, 'findById').mockReturnValue(query(null));
       expect(await getPostAccess('6064861bc25eaa5a5d2f9b10')).toBeNull();
+    });
+  });
+
+  describe('getPostsAccess', () => {
+    it('should read the cached posts, then Mongo for the others only', async () => {
+      const CACHED = '6064861bc25eaa5a5d2f9b10';
+      const STORED = '6064861bc25eaa5a5d2f9b11';
+      const GONE = '6064861bc25eaa5a5d2f9b12';
+      const chain = {
+        HMGET: jest.fn(),
+        exec: jest.fn().mockResolvedValue([
+          [AUTHOR, 'Private'],
+          [null, null],
+          [null, null]
+        ])
+      };
+      chain.HMGET.mockReturnValue(chain);
+      redis.multi.mockReturnValue(chain);
+      const find = jest.spyOn(PostModel, 'find').mockReturnValue(query([{ _id: STORED, userId: AUTHOR, privacy: 'Public' }]));
+
+      const access = await getPostsAccess([CACHED, STORED, GONE, 'nope']);
+
+      expect(find).toHaveBeenCalledWith({ _id: { $in: [STORED, GONE] } }, { userId: 1, privacy: 1 });
+      expect(access).toEqual(
+        new Map([
+          [CACHED, { userId: AUTHOR, privacy: 'Private' }],
+          [STORED, { userId: AUTHOR, privacy: 'Public' }]
+        ])
+      );
     });
   });
 

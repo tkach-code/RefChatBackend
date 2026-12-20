@@ -110,7 +110,8 @@ export class Update {
       imageQueue.addImageJob('addImageToDB', {
         key: `${req.currentUser!.userId}`,
         imgId: result.publicId,
-        imgVersion: result.version
+        imgVersion: result.version,
+        postId
       });
     }
   }

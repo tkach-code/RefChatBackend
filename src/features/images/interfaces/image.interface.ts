@@ -6,6 +6,8 @@ export interface IFileImageDocument extends mongoose.Document {
   bgImageId: string;
   imgId: string;
   imgVersion: string;
+  // The post the image was uploaded with; missing for profile and background images.
+  postId?: mongoose.Types.ObjectId | string;
   createdAt: Date;
 }
 
@@ -16,6 +18,7 @@ export interface IFileImageJobData {
   imgVersion?: string;
   userId?: string;
   imageId?: string;
+  postId?: string;
 }
 
 export interface IBgUploadResponse {

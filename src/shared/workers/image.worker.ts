@@ -30,8 +30,8 @@ class ImageWorker {
 
   async addImageToDB(job: Job): Promise<void> {
     try {
-      const { key, imgId, imgVersion } = job.data;
-      await imageService.addImage(key, imgId, imgVersion, '');
+      const { key, imgId, imgVersion, postId } = job.data;
+      await imageService.addImage(key, imgId, imgVersion, '', postId);
       await job.updateProgress(100);
     } catch (error) {
       log.error(error);

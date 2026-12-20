@@ -66,7 +66,7 @@ Blocks have no queue: the block request writes Mongo itself (`blockUserService`,
 | `notifications` | `deleteNotification` | [delete-notification](../src/features/notifications/controllers/delete-notification.ts) | → `notificationService.deleteNotification` |
 | `images` | `addUserProfileImageToDB` | [add-image](../src/features/images/controllers/add-image.ts) `profileImage` | → `imageService.addUserProfileImageToDB` |
 | `images` | `updateBGImageInDB` | add-image `backgroundImage` | → `imageService.addBackgroundImageToDB` |
-| `images` | `addImageToDB` | create-post / update-post with image | → `imageService.addImage(…, '')` |
+| `images` | `addImageToDB` | create-post / update-post with image | → `imageService.addImage(…, '', postId)` (upsert per user, post and image) |
 | `images` | `removeImageFromDB` | [delete-image](../src/features/images/controllers/delete-image.ts) | → `imageService.removeImageFromDB` (+ Openinary file if unused) |
 | `images` | `removeBackgroundImageFromDB` | delete-image `backgroundImage` | → `imageService.removeBackgroundImageFromDB` (also clears `User.bgImageId`/`bgImageVersion`) |
 | `chats` | `addChatMessageToDB` | [add-chat-message](../src/features/chat/controllers/add-chat-message.ts) | → `chatService.addMessageToDB` |
@@ -96,7 +96,7 @@ The field names are generic. Here is what they mean per job (types live in each 
 | `addFollowerToDB` | `{ keyOne: currentUserId (follower), keyTwo: followeeId, username, followerDocumentId }` |
 | `removeFollowerFromDB` | `{ keyOne: followeeId, keyTwo: followerId }` |
 | `updateNotification` / `deleteNotification` | `{ key: notificationId }` |
-| image jobs | `{ key: userId, value?: url, imgId, imgVersion }` or `{ imageId }` |
+| image jobs | `{ key: userId, value?: url, imgId, imgVersion, postId? }` or `{ imageId }` (`postId` for a post's image) |
 | `addChatMessageToDB` | `IMessageData` |
 | email jobs | `IEmailJob { receiverEmail, template (rendered HTML), subject }` |
 

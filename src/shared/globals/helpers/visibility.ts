@@ -207,12 +207,34 @@ export async function getPostAccess(postId: string): Promise<IPostAccess | null>
 /** getPostAccess for many posts, from Mongo, keyed by post id; missing posts are left out. */
 export async function getPostsAccess(postIds: string[]): Promise<Map<string, IPostAccess>> {
   const ids: string[] = [...new Set(postIds.map((id) => `${id}`))].filter((id) => mongoose.isValidObjectId(id));
-  const posts = ids.length
-    ? await PostModel.find({ _id: { $in: ids } }, { userId: 1, privacy: 1 })
-        .lean()
-        .exec()
-    : [];
-  return new Map(posts.map((post) => [`${post._id}`, { userId: `${post.userId}`, privacy: `${post.privacy}` }]));
+  const access = new Map<string, IPostAccess>();
+  if (!ids.length) {
+    return access;
+  }
+  // The cache first, as getPostAccess: it has a new post before its Mongo job has run.
+  const multi = redisClient.multi();
+  for (const id of ids) {
+    multi.HMGET(`posts:${id}`, ['userId', 'privacy']);
+  }
+  const cached = (await multi.exec()) as unknown as [string | null, string | null][];
+  const missing: string[] = [];
+  ids.forEach((id, index) => {
+    const [userId, privacy] = cached[index] ?? [null, null];
+    if (userId) {
+      access.set(id, { userId, privacy: `${privacy}` });
+    } else {
+      missing.push(id);
+    }
+  });
+  if (missing.length) {
+    const posts = await PostModel.find({ _id: { $in: missing } }, { userId: 1, privacy: 1 })
+      .lean()
+      .exec();
+    for (const post of posts) {
+      access.set(`${post._id}`, { userId: `${post.userId}`, privacy: `${post.privacy}` });
+    }
+  }
+  return access;
 }
 
 /** Throws NotFoundError unless the post exists and the viewer may see it. */

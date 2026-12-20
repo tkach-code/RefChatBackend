@@ -25,7 +25,6 @@ The rules in [13-privacy-and-blocking.md](13-privacy-and-blocking.md) cover the 
 
 | Sev | Issue | Where |
 |---|---|---|
-| 🟡 | **A private post's image can show in the gallery for a moment.** The gallery filter looks the image's post up in Mongo; if the image job runs before the post job, the image has no post yet and shows. | [`get-images.ts`](../src/features/images/controllers/get-images.ts) |
 | 🟡 | **A deep feed page reads every post id before it**, to skip the posts the viewer may not see. Fine at this scale; a per-viewer index if feeds grow large. | [`post.cache.ts`](../src/shared/services/redis/post.cache.ts) |
 
 ## Operations and developer experience

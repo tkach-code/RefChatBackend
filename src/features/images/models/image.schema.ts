@@ -7,6 +7,8 @@ const imageSchema: Schema = new Schema({
   bgImageId: { type: String, default: '' },
   imgVersion: { type: String, default: '' },
   imgId: { type: String, default: '' },
+  // Set for a post's image: the gallery shows it to whoever may see that post (get-images.ts).
+  postId: { type: mongoose.Schema.Types.ObjectId, ref: 'Post' },
   createdAt: { type: Date, default: Date.now, index: true }
 });
 

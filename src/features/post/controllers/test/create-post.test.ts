@@ -5,6 +5,7 @@ import { authUserPayload } from '@root/mocks/auth.mock';
 import * as postServer from '@socket/post';
 import { newPost, postMockRequest, postMockResponse } from '@root/mocks/post.mock';
 import { postQueue } from '@service/queues/post.queue';
+import { imageQueue } from '@service/queues/image.queue';
 import { Create } from '@post/controllers/create-post';
 import { PostCache } from '@service/redis/post.cache';
 import { BadRequestError, CustomError } from '@global/helpers/error-handler';
@@ -87,6 +88,7 @@ describe('Create', () => {
       jest.spyOn(postServer.socketIOPostObject, 'emit');
       const spy = jest.spyOn(PostCache.prototype, 'savePostToCache');
       jest.spyOn(postQueue, 'addPostJob');
+      jest.spyOn(imageQueue, 'addImageJob');
       jest
         .spyOn(mediaUpload, 'uploadImage')
         .mockImplementation((): any => Promise.resolve({ version: '1234', publicId: '123456', url: 'https://media.test/t/123456' }));
@@ -101,6 +103,13 @@ describe('Create', () => {
         createdPost
       });
       expect(postQueue.addPostJob).toHaveBeenCalledWith('addPostToDB', { key: req.currentUser?.userId, value: createdPost });
+      // The gallery record carries its post, so the gallery follows the post's privacy.
+      expect(imageQueue.addImageJob).toHaveBeenCalledWith('addImageToDB', {
+        key: `${req.currentUser?.userId}`,
+        imgId: '123456',
+        imgVersion: '1234',
+        postId: `${spy.mock.calls[0][0].key}`
+      });
       expect(res.status).toHaveBeenCalledWith(201);
       expect(res.json).toHaveBeenCalledWith({
         message: 'Post created with image successfully'

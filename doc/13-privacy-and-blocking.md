@@ -53,7 +53,7 @@ flowchart LR
   - `postCache.getFeedFromCache(keep, skip, limit)` walks the feed newest first, 100 ids per round trip, until the page is full.
   - When the feed is not cached, `postService.getFeed` runs the same rule as a Mongo filter.
   - `totalPosts` comes from `postService.countFeed` in Mongo, so it can trail the cache by the few seconds a queued post job takes.
-- **Image gallery.** Post images are also saved to the user's gallery (`addImageToDB`). For anyone but the owner, `/images/:userId` shows an image only if no post uses it (profile and background images) or the viewer may see one of the posts that do.
+- **Image gallery.** Post images are also saved to the user's gallery (`addImageToDB`), with the `postId` of their post. For anyone but the owner, `/images/:userId` shows such an image only if the viewer may see that post, found with `getPostsAccess` (the Redis post hash first, so a post whose Mongo job has not run yet is known; a post found nowhere hides it). Other images (profile, background, post images saved before `postId`) are shown unless a post found in Mongo by `imgId` may not be seen. `getPostsAccess` reads the cache first, then Mongo for the rest.
 - **Socket events.** `postAudience(post)` returns either `{ only: userIds }` (Followers: author plus followers; Private: author) or `{ allExcept: userIds }` (Public: everyone except the users in a block with the author).
   - `emitToAudience` sends to the matching `user:<id>` rooms. An empty `only` sends nothing, because `io.to([])` would reach every socket.
   - When an update narrows a post, `emitOutsideAudience` sends `delete post` to everyone outside the new audience, so their clients drop it.

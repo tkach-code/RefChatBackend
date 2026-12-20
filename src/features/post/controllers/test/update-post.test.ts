@@ -6,6 +6,7 @@ import * as postServer from '@socket/post';
 import { postMockData, postMockRequest, postMockResponse, updatedPost, updatedPostWithImage } from '@root/mocks/post.mock';
 import { PostCache } from '@service/redis/post.cache';
 import { postQueue } from '@service/queues/post.queue';
+import { imageQueue } from '@service/queues/image.queue';
 import { Update } from '@post/controllers/update-post';
 import * as mediaUpload from '@global/helpers/media-upload';
 import { postService } from '@service/db/post.service';
@@ -117,6 +118,26 @@ describe('Update', () => {
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({
         message: 'Post with image updated successfully'
+      });
+    });
+
+    it('should save a newly uploaded image to the gallery with its post', async () => {
+      const body = { ...updatedPostWithImage, imgId: '', imgVersion: '', image: 'data:text/plain;base64,SGVsbG8sIFdvcmxkIQ==' };
+      const req: Request = postMockRequest(body, authUserPayload, { postId: `${postMockData._id}` }) as Request;
+      jest.spyOn(PostCache.prototype, 'updatePostInCache').mockResolvedValueOnce(postMockData);
+      jest
+        .spyOn(mediaUpload, 'uploadImage')
+        .mockImplementation((): any => Promise.resolve({ version: '1234', publicId: '123456', url: 'https://media.test/t/123456' }));
+      jest.spyOn(imageQueue, 'addImageJob');
+
+      await Update.prototype.postWithImage(req, postMockResponse());
+
+      // The gallery record carries its post, so the gallery follows the post's privacy.
+      expect(imageQueue.addImageJob).toHaveBeenCalledWith('addImageToDB', {
+        key: `${req.currentUser?.userId}`,
+        imgId: '123456',
+        imgVersion: '1234',
+        postId: `${postMockData._id}`
       });
     });
   });

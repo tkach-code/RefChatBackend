@@ -15,7 +15,16 @@ class ImageService {
     await this.addImage(userId, imgId, imgVersion, 'background');
   }
 
-  public async addImage(userId: string, imgId: string, imgVersion: string, type: string): Promise<void> {
+  public async addImage(userId: string, imgId: string, imgVersion: string, type: string, postId?: string): Promise<void> {
+    if (postId) {
+      // A post's image: once per post and image, so a retried job adds no second record.
+      await ImageModel.updateOne(
+        { userId, postId, imgId },
+        { $setOnInsert: { userId, postId, imgId, imgVersion, bgImageId: '', bgImageVersion: '' } },
+        { upsert: true }
+      ).exec();
+      return;
+    }
     await ImageModel.create({
       userId,
       bgImageVersion: type === 'background' ? imgVersion : '',
