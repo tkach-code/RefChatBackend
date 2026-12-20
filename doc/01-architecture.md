@@ -6,10 +6,10 @@
 
 RefChatBackend is a single Node.js/TypeScript service, a modular monolith, that serves a real-time social network:
 
-- a **REST API** (Express 4) under `/api/v1`,
+- a **REST API** (Express 5) under `/api/v1`,
 - **Socket.IO** for real-time push, with a Redis adapter so it works across processes,
 - **background jobs** (Bull on Redis) that write to MongoDB and send email,
-- **MongoDB** (Mongoose 7) as the system of record,
+- **MongoDB** (Mongoose 9) as the system of record,
 - **Redis** as both a read-through cache and the primary store for "hot" data (feed, comments, reactions, chat),
 - **Openinary** (self-hosted) for image and video storage,
 - **Nodemailer → Mailpit** (local SMTP catcher) for email.
@@ -96,7 +96,7 @@ flowchart TB
 - **Singletons.** Services, workers, queues and routers are classes exported as one instance (`export const postService = new PostService()`). Cache classes are the exception: each module that needs one creates its own `new PostCache()` at the top of the file.
 - **Handlers are prototype methods.** Routes pass `SignUp.prototype.create` and similar, so `this` is **not** bound inside handlers. Controllers call their private helpers as `ClassName.prototype.helper(...)`, never `this.helper(...)`. Follow this pattern; see the comment in [`signup.ts`](../src/features/auth/controllers/signup.ts).
 - **IDs are made by the API, not by Mongo.** Controllers create `new ObjectId()` up front, so the cache, the socket event and the later DB insert share one `_id`.
-- **Errors are thrown, not passed to `next`.** `express-async-errors` is imported in [`setupServer.ts`](../src/setupServer.ts), so thrown errors in async handlers reach the global error handler.
+- **Errors are thrown, not passed to `next`.** Express 5 forwards errors thrown (or rejected) in async handlers to the global error handler in [`setupServer.ts`](../src/setupServer.ts).
 
 ## 1.4 Bootstrap sequence
 
@@ -151,7 +151,7 @@ flowchart LR
         p3["proc 1"]
         p4["proc …5"]
     end
-    p1 & p2 & p3 & p4 <--> redis[("ElastiCache Redis")]
+    p1 & p2 & p3 & p4 <--> redis[("ElastiCache Valkey")]
     p1 & p2 & p3 & p4 <--> mongo[("MongoDB Atlas")]
 ```
 
@@ -189,12 +189,12 @@ Imports use aliases, not relative paths. They are defined **twice**, and both mu
 
 | Concern | Library | Where |
 |---|---|---|
-| HTTP | express 4, express-async-errors, cors, helmet, hpp, compression, cookie-session | [`setupServer.ts`](../src/setupServer.ts) |
+| HTTP | express 5, cors, helmet, hpp, compression, cookie-session | [`setupServer.ts`](../src/setupServer.ts) |
 | Auth | jose (HS256 JWT), bcryptjs | [`jwt.ts`](../src/shared/globals/helpers/jwt.ts), [`auth-middleware.ts`](../src/shared/globals/helpers/auth-middleware.ts), [`auth.schema.ts`](../src/features/auth/models/auth.schema.ts) |
 | Validation | joi | [`joi-validation.decorators.ts`](../src/shared/globals/decorators/joi-validation.decorators.ts) |
-| DB | mongoose 7 | `features/*/models`, `shared/services/db` |
-| Cache | redis 4 (node-redis) | `shared/services/redis` |
-| Queues | bull 4, @bull-board/express | `shared/services/queues` (`bullmq` is listed in package.json but not used) |
+| DB | mongoose 9 | `features/*/models`, `shared/services/db` |
+| Cache | redis 6 (node-redis, RESP3) | `shared/services/redis` |
+| Queues | bull 4, @bull-board/api + @bull-board/express 9 | `shared/services/queues` |
 | Real-time | socket.io 4, @socket.io/redis-adapter | `shared/sockets`, [`setupServer.ts`](../src/setupServer.ts) |
 | Media | Openinary over `fetch` (no SDK) | [`media-upload.ts`](../src/shared/globals/helpers/media-upload.ts), [`media-url.ts`](../src/shared/globals/helpers/media-url.ts) |
 | Email | nodemailer, ejs | `shared/services/emails` |

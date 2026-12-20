@@ -2,7 +2,7 @@
 
 [← Request lifecycle](02-request-lifecycle.md) · [Index](README.md) · Next: [Redis cache →](04-redis-cache.md)
 
-All models are Mongoose 7 schemas in `src/features/*/models/`. The third argument to `model()` sets the **collection name**, which is singular and capitalized (`'Auth'`, `'User'`, `'Post'`, …). Aggregation `$lookup`s use these names directly, so do not rename them.
+All models are Mongoose 9 schemas in `src/features/*/models/`. The third argument to `model()` sets the **collection name**, which is singular and capitalized (`'Auth'`, `'User'`, `'Post'`, …). Aggregation `$lookup`s use these names directly, so do not rename them.
 
 ## 3.1 Entity relationship diagram
 

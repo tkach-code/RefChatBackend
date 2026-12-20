@@ -8,12 +8,12 @@ Loaded by `dotenv` in [`src/config.ts`](../src/config.ts) into the `config` sing
 
 | Variable | Used for | Default if unset |
 |---|---|---|
-| `DATABASE_URL` | Mongo connection string | `mongodb://localhost:27017/chat-backend` |
+| `DATABASE_URL` | Mongo connection string | `mongodb://admin:YH2xFchzgufv@localhost:27017/chat-backend?authSource=admin` (the local compose login) |
 | `JWT_TOKEN` | JWT signing secret | `'1234'` ⚠ |
 | `NODE_ENV` | `development`/`test` → non-secure cookies | `''` |
 | `SECRET_KEY_ONE`, `SECRET_KEY_TWO` | cookie-session signing keys | `''` |
 | `CLIENT_URL` | CORS origin (HTTP + Socket.IO), reset-password link | `''` |
-| `REDIS_HOST` | Redis URL (`redis://host:6379`) for cache, Bull and the Socket.IO adapter | `''` |
+| `REDIS_HOST` | Redis URL (`redis://[user:password@]host:6379`) for cache, Bull and the Socket.IO adapter. Locally `redis://admin:YH2xFchzgufv@localhost:6379` | `''` |
 | `OPENINARY_URL` | Openinary API the server uploads to | `http://localhost:4000` |
 | `OPENINARY_PUBLIC_URL` | Base URL clients load media from (`{base}/t/{path}`), when it differs from `OPENINARY_URL` | `OPENINARY_URL` |
 | `OPENINARY_API_KEY` | Openinary API key (`make openinary-key` fills it in locally); empty → startup warning, uploads fail with 503 | `''` |
@@ -27,10 +27,12 @@ To add a variable: add a property and a constructor assignment in `Config`, add 
 
 ## 10.2 Local development
 
-Prerequisites: Node 16+ and Docker.
+Prerequisites: Node 26 (`.nvmrc`) and Docker.
+
+Every local service uses the test login `admin` / `YH2xFchzgufv`: the MongoDB root user, the Redis `admin` ACL user (the default user takes the same password), and the Mailpit, Mongo Express and Redis Commander web UIs. Openinary has no accounts; it uses the API key from `make openinary-key`.
 
 ```bash
-docker compose up -d                  # MongoDB :27017, Redis :6379, Mailpit SMTP :1025 / UI :8025, Openinary :4000
+docker compose up -d                  # MongoDB 9 :27017, Redis 8 :6379, Mailpit SMTP :1025 / UI :8025, Openinary :4000
                                       # --profile tools adds Mongo Express :8081 and Redis Commander :8082
 cp .env.development.example .env      # fill in values; NODE_ENV=development
 node tools/openinary-key.js           # = make openinary-key: copies the Openinary API key into .env
@@ -50,14 +52,14 @@ npm run dev                           # nodemon + ts paths, logs piped through b
 | `build` | `tsc` → `build/`, then `tsc-alias` rewrites aliases to relative paths |
 | `start` | `NODE_ENV=production pm2 start ./build/src/app.js -i 5 --attach --watch \| bunyan` |
 | `stop` / `delete` | `pm2 stop all` / `pm2 delete all` |
-| `test` | jest with coverage, `-w=1 --forceExit --detectOpenHandles` |
-| `lint:check` / `lint:fix` | ESLint (`@typescript-eslint`, prettier config): single quotes, semicolons required |
+| `test` | jest with coverage, `-w=1 --forceExit --detectOpenHandles`, run with `NODE_OPTIONS=--experimental-vm-modules` so Jest can load ESM-only packages (`jose`) |
+| `lint:check` / `lint:fix` | ESLint 10 flat config (`eslint.config.mjs`, typescript-eslint, prettier): single quotes, semicolons required |
 | `prettier:check` / `prettier:fix` | printWidth 140, singleQuote, no trailing commas |
 | `seeds:dev` / `seeds:prod` | Create 10 fake users through `POST {API_URL}/signup` (generates canvas avatars) |
 
 ## 10.3 AWS infrastructure (Terraform)
 
-All of it is in [`deploy/`](../deploy). Files are numbered in dependency order; values to fill in are in [`1-variables.tf`](../deploy/1-variables.tf). Remote state is an S3 backend configured in [`3-main.tf`](../deploy/3-main.tf).
+All of it is in [`deploy/`](../deploy). Files are numbered in dependency order; values to fill in are in [`1-variables.tf`](../deploy/1-variables.tf). Remote state is an S3 backend configured in [`3-main.tf`](../deploy/3-main.tf). Needs Terraform ≥ 1.17 and AWS provider 6.x ([`2-version.tf`](../deploy/2-version.tf)). EC2 instances run Amazon Linux 2023 with Node 26 from NodeSource; Amazon Linux 2 can't run Node 26.
 
 ```mermaid
 flowchart TB
@@ -71,7 +73,7 @@ flowchart TB
         end
         subgraph priv["Private subnets 10.0.3.0/24, 10.0.4.0/24"]
             asg["Auto Scaling Group<br/>EC2 t2.medium (launch config + user-data)<br/>pm2 -i 5"]
-            redis["ElastiCache Redis<br/>replication group (cache.t2.micro)"]
+            redis["ElastiCache Valkey 9.2<br/>replication group (cache.t4g.micro)"]
         end
     end
     alb -- "target group → :5000 /health" --> asg
@@ -92,7 +94,7 @@ flowchart TB
 | `12-alb_target_group`, `15-alb`, `16-alb_route53_alias` | ALB, listeners and rule, target group, DNS alias |
 | `13-route53`, `14-route53_certificate` | hosted-zone lookup, ACM certificate + DNS validation |
 | `17-iam_ec2_roles` | EC2 role and instance profile (S3, CodeDeploy access) |
-| `18-elasticache` | Redis replication group + subnet group |
+| `18-elasticache` | Valkey 9.2 (Redis-compatible) replication group + subnet group; engine version and parameter group (`default.valkey9`) are variables |
 | `19-ami-data`, `20-ec2_launch_config`, `21-asg`, `22-asg_policy` | AMI, launch configuration, ASG, CPU-based scaling policies and alarms |
 | `23-bastion_hosts` | bastion EC2 |
 | `24-s3`, `25-iam_code_deploy`, `26-code_deploy` | CodeDeploy bucket, role, app and deployment group |

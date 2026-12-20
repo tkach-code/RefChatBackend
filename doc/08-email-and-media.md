@@ -16,7 +16,7 @@ flowchart LR
 - Transport: [`src/shared/services/emails/mail.transport.ts`](../src/shared/services/emails/mail.transport.ts). The sender name is `RefChatBackend App <SENDER_EMAIL>`.
 - The template is rendered **before** enqueueing. The job carries the final HTML.
 - Every environment sends email to [Mailpit](https://mailpit.axllent.org/) over plain SMTP (no auth, no TLS) at `SMTP_HOST`/`SMTP_PORT` (default `localhost:1025`). No email reaches a real inbox.
-- Locally, `docker compose up -d` starts Mailpit; open http://localhost:8025 to see the emails. On a deployed server, point `SMTP_HOST` at a Mailpit instance it can reach.
+- Locally, `docker compose up -d` starts Mailpit; open http://localhost:8025 (login `admin` / `YH2xFchzgufv`) to see the emails. On a deployed server, point `SMTP_HOST` at a Mailpit instance it can reach.
 - `sendEmail` awaits the send and throws `BadRequestError` on failure, so the Bull job fails and is retried.
 
 ### Templates

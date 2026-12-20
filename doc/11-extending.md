@@ -84,7 +84,7 @@ To add to an existing queue, for example `posts`:
 
 1. **Payload type.** Add fields to `IPostJobData`, or create a new interface. A new interface must be added to the `IBaseJobData` union in [`base.queue.ts`](../src/shared/services/queues/base.queue.ts).
 2. **DB service method.** Add, for example, `postService.archivePost(...)`.
-3. **Worker method** in [`post.worker.ts`](../src/shared/workers/post.worker.ts), copying the try / `job.progress(100)` / `done(null, data)` / catch `done(error)` shape.
+3. **Worker method** in [`post.worker.ts`](../src/shared/workers/post.worker.ts), copying the try / `job.progress(100)` / catch-log-and-`throw` shape. Workers return a promise and take no `done` callback (Bull would `promisify` an async function that also takes `done`, which Node 26 warns about).
 4. **Register** it in the queue constructor: `this.processJob('archivePostInDB', 5, postWorker.archivePost);`
 5. **Enqueue** it from the controller: `postQueue.addPostJob('archivePostInDB', { key, value })`.
 

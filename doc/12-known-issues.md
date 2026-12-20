@@ -27,7 +27,6 @@ Links point to the line on GitHub (`#Lnn`).
 
 | Sev | Issue | Where |
 |---|---|---|
-| 🟠 | **`canvas@2` does not install on Linux with Node 24+**: there is no prebuilt binary and it fails to compile even with the Cairo dev packages. Only `src/seeds.ts` imports it. | [`seeds.ts`](../src/seeds.ts) |
 | 🔴 | `process.on('unhandleRejection')` is misspelled (should be `unhandledRejection`), so the handler never runs. On Node ≥ 15 an unhandled rejection is raised as an uncaught exception, and the `uncaughtException` handler then **exits the process**. | [`app.ts#L30`](../src/app.ts#L30) |
 | 🔴 | **Email templates are missing from the build.** `tsc` does not copy `*.ejs` to `build/`, but templates are read from `__dirname` at runtime. Production email rendering throws unless the files are copied some other way. | [08-email-and-media.md](08-email-and-media.md#templates) |
 | 🟠 | **The cache-or-DB fallback never triggers for users.** `getUserFromCache` returns a (broken) object for a missing hash, never `null`. After a Redis flush, `GET /currentuser` and the profile endpoints return garbage instead of falling back to Mongo. | [`current-user.ts#L15`](../src/features/auth/controllers/current-user.ts#L15), [`user.cache.ts`](../src/shared/services/redis/user.cache.ts) |
@@ -57,47 +56,31 @@ Links point to the line on GitHub (`#Lnn`).
 | 🟠 | Redis is effectively a primary store, but there is no re-hydration from Mongo, and Terraform configures no ElastiCache persistence. | [04-redis-cache.md §4.5](04-redis-cache.md#45-consistency-model) |
 | 🟡 | Every `new XCache()` opens its own Redis connection (dozens per process). Consider one shared client. | [`base.cache.ts`](../src/shared/services/redis/base.cache.ts) |
 | 🟡 | Every API process is also a worker. Heavy jobs compete with request handling. There is no way to run workers separately. | [01-architecture.md §1.5](01-architecture.md#15-process-model) |
+| 🟡 | **`hpp` no longer protects the query string.** Express 5 recomputes `req.query` on every read, so hpp's rewrite of duplicated query parameters is lost (bodies are still protected). No handler reads `req.query` today; if one does, validate arrays there or set a custom `query parser`. | [`setupServer.ts`](../src/setupServer.ts) |
 | 🟡 | `sameSite: 'none'` must be toggled by hand for local HTTP. Derive it from `NODE_ENV` instead. | [`setupServer.ts`](../src/setupServer.ts) |
 | 🟡 | Several validation tests assert in `.catch` without awaiting, so they pass even if no error is thrown. | [09-testing.md](09-testing.md#rules-of-thumb) |
-| 🟡 | `bullmq` dependency unused; `removeReactionSchema` unused; `healthRoutes` and `authRoutes` mount one shared router several times. | — |
+| 🟡 | `removeReactionSchema` unused; `healthRoutes` and `authRoutes` mount one shared router several times. | — |
 | 🟡 | Follower lists expand each id through `getUserFromCache`. An id whose `users:*` hash is missing produces a partly-filled object instead of being skipped. | [`follower.cache.ts`](../src/shared/services/redis/follower.cache.ts) |
 
-## Planned work (not started)
+## Planned work
 
-Tasks for the future, added 2026-12-19. Nothing below is implemented yet.
+Tasks for the future, added 2026-12-19.
 
-### Upgrade the Docker Compose services
+### ~~Upgrade the Docker Compose services~~
+
+Done 2026-12-20: MongoDB 9.0, Redis 8.12, Mailpit v1.35.1, Openinary v0.12.3 and Mongo Express 1.0.2 are pinned in `docker-compose.yml` (Redis Commander publishes no version tags, so it stays on `latest`). Every service uses the local test login `admin` / `YH2xFchzgufv`. MongoDB and Redis moved to new volumes (`mongodb-data`, `redis-cache`), because MongoDB 9 can't open 7.0 data files and the root user is only created on an empty volume. The old `refchat_mongo-data` and `refchat_redis-data` volumes are left in place; delete them with `docker volume rm refchat_mongo-data refchat_redis-data` when no longer needed.
+
+### ~~Update npm dependencies~~
+
+Done 2026-12-20 on Node 26.15 / npm 12: every dependency is on its latest major (mongoose 9, redis 6, express 5, helmet 9, joi 18, jose 6, nodemailer 10, ejs 7, bcryptjs 3, @bull-board 9, faker 10, canvas 3, jest 30, eslint 10 + flat config, typescript-eslint 8, prettier 3). `bullmq`, `ip`, `express-async-errors`, `typescript-transform-paths`, `@types/bull`, `@types/ip` and `@types/bcryptjs` were removed. `engines.node` is `>=26` and `.nvmrc` pins 26. Existing `$2a$` password hashes still verify with bcryptjs 3. Left open:
 
 | Task | Notes |
 |---|---|
-| Move `mongodb` from `mongo:7.0` to the latest stable MongoDB major | Depends on the mongoose upgrade below: mongoose 7 supports MongoDB server only up to 7.0 (see the comment in `docker-compose.yml`). Check the mongoose/MongoDB compatibility table first. Existing `mongo-data` volumes may need `featureCompatibilityVersion` raised step by step, or a wipe (`make docker-clean`) for local data. |
-| Move `redis` from `redis:7-alpine` to the latest stable Redis major | Check that the `redis` npm client, `bull` and `@socket.io/redis-adapter` support it. `deploy/18-elasticache.tf` sets no `engine_version`, so production gets the AWS default; pin it to the same major. |
-| Pin `mailpit`, `mongo-express` and `redis-commander` to explicit versions instead of `latest` | Makes local setups reproducible. |
+| TypeScript 7 | Pinned to 6.0.x: ts-jest needs `typescript <7` and typescript-eslint `<6.1`. The tsconfig already avoids every option TS 7 removes (`baseUrl`, `moduleResolution node10`), so the bump is a version change once those tools support it. |
+| `npm audit` (33 findings, 2 high) | All transitive: swagger-stats (pulls old fastify/find-my-way, send, uuid; unmaintained since 2023), bull 4 (uuid 8), and Jest/nodemon dev tooling (glob, minimatch). npm's suggested fixes are downgrades. Real fixes: replace swagger-stats, migrate `bull` → `bullmq`. |
+| npm install scripts | npm 12 blocks install scripts by default. `allowScripts` in `package.json` allows `canvas` (prebuilt binary for the seeder) and denies the optional native add-ons `@parcel/watcher`, `msgpackr-extract` and `dtrace-provider`, which all have JS fallbacks. |
 
-### Update npm dependencies
-
-Versions from `npm outdated` on 2026-12-19 (Node v26.7.0, npm 12.0.2).
-
-**Step 1. Minor/patch updates within the current major** (low risk, do first): `npm update`, then `make check`. This covers axios 1.3→1.22, bull 4.10→4.16, socket.io 4.6→4.8, `@socket.io/redis-adapter` 8.1→8.3, lodash, moment, compression, cookie-session, cors, http-status-codes, swagger-stats, ts-jest, ts-node, tsc-alias and the `@types/*` packages.
-
-**Step 2. Major upgrades**, one group per change, each with its migration guide read and `make check` passing:
-
-| Group | Current → latest | Notes |
-|---|---|---|
-| Database | mongoose 7.0 → 9.x | Required before the MongoDB image upgrade. Two majors: go 7 → 8 → 9. |
-| Redis | redis 4.6 → 6.x | Used by every cache class and the socket adapter. |
-| Web | express 4.18 → 5.x (+ `@types/express` 5), helmet 6 → 9 | Express 5 changes routing and error handling; recheck `express-async-errors` and the global error handler in `setupServer.ts`. |
-| Queues | `@bull-board/express` 4 → 9; remove unused `bullmq` | Optionally plan a migration from `bull` to `bullmq` as its own task. |
-| Email / media | nodemailer 6 → 10 (+ `@types/nodemailer`), ejs 3 → 7, canvas 2 → 3 | canvas is a native module; check build requirements on the EC2 AMI. |
-| Validation / auth | joi 17 → 18, bcryptjs 2 → 3, ip 1 → 2 | Check that existing password hashes still verify after the bcryptjs upgrade. |
-| Config / misc | dotenv 16 → 18, `@faker-js/faker` 7 → 10 | faker is used only by `src/seeds.ts`; move it to devDependencies. |
-| TypeScript toolchain | typescript 4.9 → latest, typescript-transform-paths 3 → 4, tsconfig-paths 3 → 4 | Check that `tsc-alias` and the path aliases in `tsconfig.json` and `jest.config.ts` still work. Move typescript and `@jest/types` to devDependencies. After TypeScript 5, `jose` 5 → 6 can follow: v6 types use `.d.ts` import paths that TS 4.9 rejects, and v6 is ESM-only, so Jest needs `transformIgnorePatterns` to compile it. |
-| Tests | jest 29 → 30, `@jest/types` 30, `@types/jest` 30, ts-jest compatible version | |
-| Lint / format | eslint 8 → 10, `@typescript-eslint/*` 5 → 8, eslint-config-prettier 8 → 10, prettier 2 → 3 | eslint 9+ uses flat config: replace `.eslintrc.json` with `eslint.config.*`. Prettier 3 may reformat files; commit that separately. |
-
-**Step 3.** Set `engines.node` in `package.json` and pin the Node version in `deploy/userdata/user-data.sh` (it currently installs whatever NodeSource `setup_lts.x` gives) to the version the upgraded stack is tested on. Run `npm audit` after each step.
-
-**Step 4.** Update Terraform to latest version.
+**Step 4.** ~~Update Terraform to latest version.~~ Done 2026-12-20: Terraform ≥ 1.17, AWS provider 6.x, Amazon Linux 2023 AMI with Node 26, ElastiCache on Valkey 9.2 (`cache.t4g.micro`, `default.valkey9`). Checked with `terraform validate` only, never planned or applied. Still open: `20-ec2_launch_config.tf` uses `aws_launch_configuration`, which AWS no longer offers to accounts created after 2024-10-01; move it to `aws_launch_template`.
 
 **Step 5.** Implement Kong gateway a front of project api.
 

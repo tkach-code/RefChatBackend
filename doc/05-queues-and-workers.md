@@ -105,15 +105,14 @@ The field names are generic. Here is what they mean per job (types live in each 
 Every worker method has the same shape (see [`post.worker.ts`](../src/shared/workers/post.worker.ts)):
 
 ```ts
-async savePostToDB(job: Job, done: DoneCallback): Promise<void> {
+async savePostToDB(job: Job): Promise<void> {
   try {
     const { key, value } = job.data;
     await postService.addPostToDB(key, value);
     job.progress(100);
-    done(null, job.data);
   } catch (error) {
     log.error(error);
-    done(error as Error);   // → Bull retry (up to 3 attempts)
+    throw error;            // rejected promise → Bull retry (up to 3 attempts)
   }
 }
 ```

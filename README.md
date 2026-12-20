@@ -35,7 +35,7 @@ RefChatBackend App backend server is an interesting real-time social network app
 
 ## Requirements
 
-- Node 16.x or higher
+- Node 26 or higher (see `.nvmrc`)
 - Redis ([https://redis.io/download/](https://redis.io/download/))
 - MongoDB ([https://www.mongodb.com/docs/manual/administration/install-community/](https://www.mongodb.com/docs/manual/administration/install-community/))
 - Typescript
@@ -59,7 +59,7 @@ npm run dev
 - Inside the `setupServer.ts` file, comment the line `sameSite: 'none'`.
 - You'll need to uncomment that line again before you deploy to AWS.
 
-Make sure mongodb and redis are both running on your local machine.
+Make sure MongoDB and Redis are running: `docker compose up -d` starts them (MongoDB 9, Redis 8) together with Mailpit and Openinary. Every local service uses the test login `admin` / `YH2xFchzgufv`; see the header of `docker-compose.yml`.
 
 ## Unit tests
 
@@ -84,7 +84,7 @@ Make sure mongodb and redis are both running on your local machine.
 
 ## View Data
 
-- You can view the contents of your redis cache by using a tool called [redis-commander](https://www.npmjs.com/package/redis-commander).
+- `docker compose --profile tools up -d` (or `make up-tools`) also starts Redis Commander at http://localhost:8082 and Mongo Express at http://localhost:8081; log in with `admin` / `YH2xFchzgufv`.
 - Download mongodb compass to view data. [https://www.mongodb.com/try/download/compass](https://www.mongodb.com/try/download/compass).
 
 # AWS Setup

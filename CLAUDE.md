@@ -21,11 +21,11 @@ npm run seeds:dev      # seed fake users via src/seeds.ts
 
 A `Makefile` wraps these (`make help` lists targets): `make setup` (install + `.env` + `docker compose up -d`), `make dev`, `make check` (lint + prettier + tests), `make up`/`down`/`up-tools`/`docker-clean`, `make test-file FILE=... T="..."`.
 
-Run a single test file or test: `npx jest src/features/auth/controllers/test/signin.test.ts -t "should throw"`
+Run a single test file or test: `make test-file FILE=src/features/auth/controllers/test/signin.test.ts T="should throw"` (or `npx cross-env NODE_OPTIONS=--experimental-vm-modules jest <file> -t "..."`: Jest needs that flag to load ESM-only packages such as `jose`).
 
 npm scripts and Makefile recipes must run under both `sh` and `cmd.exe` (npm on Windows always uses `cmd.exe`; `make` from PowerShell does too): use `cross-env` for env vars, double-quoted globs (`\"src/**/*.ts\"` in package.json), bare bin names (`bunyan`, not `./node_modules/.bin/bunyan`), and in the Makefile make functions or `node -e` instead of shell syntax (`[ ]`, `if`, `rm`).
 
-Local runs need MongoDB (defaults to `mongodb://localhost:27017/chat-backend`), Redis, an SMTP server and Openinary; `docker compose up -d` starts all four (Mailpit inbox at http://localhost:8025, Openinary API at http://localhost:4000). Openinary prints its API key only on first start: `make openinary-key` copies it into `.env` as `OPENINARY_API_KEY`. Copy `.env.development.example` to `.env`. Every config field falls back to a default (`JWT_TOKEN` to `'1234'`), so `config.validateConfig()` never actually fails and missing variables show up later at runtime. When running locally over HTTP, comment out `sameSite: 'none'` in the cookie-session setup in `src/setupServer.ts` (and restore it before deploying).
+Requires Node 26 (`.nvmrc`). Local runs need MongoDB 9 with auth (defaults to `mongodb://admin:YH2xFchzgufv@localhost:27017/chat-backend?authSource=admin`), Redis, an SMTP server and Openinary; `docker compose up -d` starts all four, each with the test login `admin` / `YH2xFchzgufv` (Mailpit inbox at http://localhost:8025, Openinary API at http://localhost:4000). Openinary prints its API key only on first start: `make openinary-key` copies it into `.env` as `OPENINARY_API_KEY`. Copy `.env.development.example` to `.env`. Every config field falls back to a default (`JWT_TOKEN` to `'1234'`), so `config.validateConfig()` never actually fails and missing variables show up later at runtime. When running locally over HTTP, comment out `sameSite: 'none'` in the cookie-session setup in `src/setupServer.ts` (and restore it before deploying).
 
 ## Architecture
 
@@ -35,7 +35,7 @@ Detailed docs live in [`doc/`](doc/README.md): Redis key schema (`doc/04-redis-c
 
 **Bootstrap**: `src/app.ts` → `setupDatabase.ts` (Mongo, then Redis connect) → `ChatServer` in `setupServer.ts` (security/standard middleware, routes, swagger-stats at `/api-monitoring`, global error handler, Socket.IO with Redis adapter). `src/routes.ts` mounts everything under `/api/v1`; all routes except auth/signout go through `authMiddleware.verifyUser`, which reads a JWT from the cookie session (`req.session.jwt`) and sets `req.currentUser`. Bull Board UI is at `/queues`; health/env/instance routes are mounted at the root.
 
-**Feature modules** (`src/features/<feature>/`): `controllers/` (classes with methods used as route handlers; tests in `controllers/test/`), `routes/`, `schemes/` (Joi schemas), `models/` (Mongoose), `interfaces/`. Validation is applied with the `@joiValidation(schema)` method decorator (`src/shared/globals/decorators`), which throws `JoiRequestValidationError`. Errors are thrown as `CustomError` subclasses from `@global/helpers/error-handler` (`express-async-errors` lets async handlers throw) and serialized by the global handler.
+**Feature modules** (`src/features/<feature>/`): `controllers/` (classes with methods used as route handlers; tests in `controllers/test/`), `routes/`, `schemes/` (Joi schemas), `models/` (Mongoose), `interfaces/`. Validation is applied with the `@joiValidation(schema)` method decorator (`src/shared/globals/decorators`), which throws `JoiRequestValidationError`. Errors are thrown as `CustomError` subclasses from `@global/helpers/error-handler` (Express 5 forwards errors thrown in async handlers) and serialized by the global handler.
 
 **Write path — cache first, DB async**: controllers generally
 1. emit a Socket.IO event (exported socket objects such as `socketIOPostObject` from `src/shared/sockets/*`),

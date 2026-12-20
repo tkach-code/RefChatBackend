@@ -14,9 +14,11 @@ Only **controllers** have tests. They are unit tests and every dependency is moc
 
 ```bash
 npm test                                                          # all tests, coverage, 1 worker
-npx jest src/features/post/controllers/test/create-post.test.ts  # one file
-npx jest -t "should send correct json response"                  # by test name
-npx jest --coverage=false src/features/chat                       # a folder, without coverage
+make test-file FILE=src/features/post/controllers/test/create-post.test.ts  # one file
+# npx needs the flag that lets Jest load ESM-only packages (jose):
+npx cross-env NODE_OPTIONS=--experimental-vm-modules jest src/features/post/controllers/test/create-post.test.ts
+make test-file FILE=src T="should send correct json response"                 # by test name
+make test-file FILE=src/features/chat                                          # a folder
 ```
 
 No Redis or Mongo is needed, because everything is mocked.
