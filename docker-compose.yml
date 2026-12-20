@@ -248,6 +248,7 @@ services:
   worker:
     build: .
     image: refchat-api:local
+    container_name: refchat-worker
     profiles: ['workers']
     init: true
     restart: unless-stopped
