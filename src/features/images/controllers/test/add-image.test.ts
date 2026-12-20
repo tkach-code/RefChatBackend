@@ -138,11 +138,12 @@ describe('Add', () => {
     });
 
     it('should return bad request error', async () => {
+      expect.assertions(2);
       const req: Request = imagesMockRequest({}, { image: 'data:text/plain;base64,SGVsbG8sIFdvcmxkIQ==' }, authUserPayload) as Request;
       const res: Response = imagesMockResponse();
       jest.spyOn(mediaUpload, 'uploadImage').mockRejectedValue(new BadRequestError('Upload error'));
 
-      Add.prototype.backgroundImage(req, res).catch((error: CustomError) => {
+      await Add.prototype.backgroundImage(req, res).catch((error: CustomError) => {
         expect(error.statusCode).toEqual(400);
         expect(error.serializeErrors().message).toEqual('Upload error');
       });

@@ -24,7 +24,8 @@ describe('SignUp', () => {
     jest.clearAllTimers();
   });
 
-  it('should throw an error if username is not available', () => {
+  it('should throw an error if username is not available', async () => {
+    expect.assertions(2);
     const req: Request = authMockRequest(
       {},
       {
@@ -37,13 +38,14 @@ describe('SignUp', () => {
     ) as Request;
     const res: Response = authMockResponse();
 
-    SignUp.prototype.create(req, res).catch((error: CustomError) => {
+    await SignUp.prototype.create(req, res).catch((error: CustomError) => {
       expect(error.statusCode).toEqual(400);
       expect(error.serializeErrors().message).toEqual('Username is a required field');
     });
   });
 
-  it('should throw an error if username length is less than minimum length', () => {
+  it('should throw an error if username length is less than minimum length', async () => {
+    expect.assertions(2);
     const req: Request = authMockRequest(
       {},
       {
@@ -55,13 +57,14 @@ describe('SignUp', () => {
       }
     ) as Request;
     const res: Response = authMockResponse();
-    SignUp.prototype.create(req, res).catch((error: CustomError) => {
+    await SignUp.prototype.create(req, res).catch((error: CustomError) => {
       expect(error.statusCode).toEqual(400);
       expect(error.serializeErrors().message).toEqual('Invalid username');
     });
   });
 
-  it('should throw an error if username length is greater than maximum length', () => {
+  it('should throw an error if username length is greater than maximum length', async () => {
+    expect.assertions(2);
     const req: Request = authMockRequest(
       {},
       {
@@ -73,13 +76,14 @@ describe('SignUp', () => {
       }
     ) as Request;
     const res: Response = authMockResponse();
-    SignUp.prototype.create(req, res).catch((error: CustomError) => {
+    await SignUp.prototype.create(req, res).catch((error: CustomError) => {
       expect(error.statusCode).toEqual(400);
       expect(error.serializeErrors().message).toEqual('Invalid username');
     });
   });
 
-  it('should throw an error if email is not valid', () => {
+  it('should throw an error if email is not valid', async () => {
+    expect.assertions(2);
     const req: Request = authMockRequest(
       {},
       {
@@ -92,25 +96,27 @@ describe('SignUp', () => {
     ) as Request;
     const res: Response = authMockResponse();
 
-    SignUp.prototype.create(req, res).catch((error: CustomError) => {
+    await SignUp.prototype.create(req, res).catch((error: CustomError) => {
       expect(error.statusCode).toEqual(400);
       expect(error.serializeErrors().message).toEqual('Email must be valid');
     });
   });
 
-  it('should throw an error if email is not available', () => {
+  it('should throw an error if email is not available', async () => {
+    expect.assertions(2);
     const req: Request = authMockRequest(
       {},
       { username: 'Manny', email: '', password: 'qwerty', avatarColor: 'red', avatarImage: 'data:text/plain;base64,SGVsbG8sIFdvcmxkIQ==' }
     ) as Request;
     const res: Response = authMockResponse();
-    SignUp.prototype.create(req, res).catch((error: CustomError) => {
+    await SignUp.prototype.create(req, res).catch((error: CustomError) => {
       expect(error.statusCode).toEqual(400);
       expect(error.serializeErrors().message).toEqual('Email is a required field');
     });
   });
 
-  it('should throw an error if password is not available', () => {
+  it('should throw an error if password is not available', async () => {
+    expect.assertions(2);
     const req: Request = authMockRequest(
       {},
       {
@@ -122,13 +128,14 @@ describe('SignUp', () => {
       }
     ) as Request;
     const res: Response = authMockResponse();
-    SignUp.prototype.create(req, res).catch((error: CustomError) => {
+    await SignUp.prototype.create(req, res).catch((error: CustomError) => {
       expect(error.statusCode).toEqual(400);
       expect(error.serializeErrors().message).toEqual('Password is a required field');
     });
   });
 
-  it('should throw an error if password length is less than minimum length', () => {
+  it('should throw an error if password length is less than minimum length', async () => {
+    expect.assertions(2);
     const req: Request = authMockRequest(
       {},
       {
@@ -140,13 +147,14 @@ describe('SignUp', () => {
       }
     ) as Request;
     const res: Response = authMockResponse();
-    SignUp.prototype.create(req, res).catch((error: CustomError) => {
+    await SignUp.prototype.create(req, res).catch((error: CustomError) => {
       expect(error.statusCode).toEqual(400);
       expect(error.serializeErrors().message).toEqual('Invalid password');
     });
   });
 
-  it('should throw an error if password length is greater than maximum length', () => {
+  it('should throw an error if password length is greater than maximum length', async () => {
+    expect.assertions(2);
     const req: Request = authMockRequest(
       {},
       {
@@ -158,13 +166,14 @@ describe('SignUp', () => {
       }
     ) as Request;
     const res: Response = authMockResponse();
-    SignUp.prototype.create(req, res).catch((error: CustomError) => {
+    await SignUp.prototype.create(req, res).catch((error: CustomError) => {
       expect(error.statusCode).toEqual(400);
       expect(error.serializeErrors().message).toEqual('Invalid password');
     });
   });
 
-  it('should throw unauthorize error is user already exist', () => {
+  it('should throw unauthorize error is user already exist', async () => {
+    expect.assertions(2);
     const req: Request = authMockRequest(
       {},
       {
@@ -178,7 +187,7 @@ describe('SignUp', () => {
     const res: Response = authMockResponse();
 
     jest.spyOn(authService, 'getUserByUsernameOrEmail').mockResolvedValue(authMock);
-    SignUp.prototype.create(req, res).catch((error: CustomError) => {
+    await SignUp.prototype.create(req, res).catch((error: CustomError) => {
       expect(error.statusCode).toEqual(400);
       expect(error.serializeErrors().message).toEqual('Invalid credentials');
     });

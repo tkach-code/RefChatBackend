@@ -67,10 +67,6 @@ export interface ISocketData {
   blockedBy: string;
 }
 
-export interface ILogin {
-  userId: string;
-}
-
 export interface IUserJobInfo {
   key?: string;
   value?: string | ISocialLinks;

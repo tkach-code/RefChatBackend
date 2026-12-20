@@ -24,7 +24,8 @@ describe('ChangePassword', () => {
   });
 
   describe('update', () => {
-    it('should throw an error if currentPassword is empty', () => {
+    it('should throw an error if currentPassword is empty', async () => {
+      expect.assertions(2);
       const req: Request = authMockRequest(
         {},
         {
@@ -34,13 +35,14 @@ describe('ChangePassword', () => {
         }
       ) as Request;
       const res: Response = authMockResponse();
-      Update.prototype.password(req, res).catch((error: CustomError) => {
+      await Update.prototype.password(req, res).catch((error: CustomError) => {
         expect(error.statusCode).toEqual(400);
         expect(error.serializeErrors().message).toEqual('Password is a required field');
       });
     });
 
-    it('should throw an error if newPassword is empty', () => {
+    it('should throw an error if newPassword is empty', async () => {
+      expect.assertions(2);
       const req: Request = authMockRequest(
         {},
         {
@@ -50,13 +52,14 @@ describe('ChangePassword', () => {
         }
       ) as Request;
       const res: Response = authMockResponse();
-      Update.prototype.password(req, res).catch((error: CustomError) => {
+      await Update.prototype.password(req, res).catch((error: CustomError) => {
         expect(error.statusCode).toEqual(400);
         expect(error.serializeErrors().message).toEqual('Password is a required field');
       });
     });
 
-    it('should throw an error if confirmPassword is empty', () => {
+    it('should throw an error if confirmPassword is empty', async () => {
+      expect.assertions(2);
       const req: Request = authMockRequest(
         {},
         {
@@ -66,13 +69,14 @@ describe('ChangePassword', () => {
         }
       ) as Request;
       const res: Response = authMockResponse();
-      Update.prototype.password(req, res).catch((error: CustomError) => {
+      await Update.prototype.password(req, res).catch((error: CustomError) => {
         expect(error.statusCode).toEqual(400);
         expect(error.serializeErrors().message).toEqual('Confirm password does not match new password.');
       });
     });
 
-    it('should throw an error if currentPassword does not exist', () => {
+    it('should throw an error if currentPassword does not exist', async () => {
+      expect.assertions(2);
       const req: Request = authMockRequest(
         {},
         {
@@ -89,7 +93,7 @@ describe('ChangePassword', () => {
       };
       jest.spyOn(authService, 'getAuthUserByUsername').mockResolvedValue(mockUser as any);
 
-      Update.prototype.password(req, res).catch((error: CustomError) => {
+      await Update.prototype.password(req, res).catch((error: CustomError) => {
         expect(error.statusCode).toEqual(400);
         expect(error.serializeErrors().message).toEqual('Invalid credentials');
       });

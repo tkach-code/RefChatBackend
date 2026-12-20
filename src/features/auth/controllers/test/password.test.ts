@@ -26,20 +26,22 @@ describe('Password', () => {
   });
 
   describe('create', () => {
-    it('should throw an error if email is invalid', () => {
+    it('should throw an error if email is invalid', async () => {
+      expect.assertions(2);
       const req: Request = authMockRequest({}, { email: INVALID_EMAIL }) as Request;
       const res: Response = authMockResponse();
-      Password.prototype.create(req, res).catch((error: CustomError) => {
+      await Password.prototype.create(req, res).catch((error: CustomError) => {
         expect(error.statusCode).toEqual(400);
         expect(error.serializeErrors().message).toEqual('Field must be valid');
       });
     });
 
-    it('should throw "Invalid credentials" if email does not exist', () => {
+    it('should throw "Invalid credentials" if email does not exist', async () => {
+      expect.assertions(2);
       const req: Request = authMockRequest({}, { email: WRONG_EMAIL }) as Request;
       const res: Response = authMockResponse();
       jest.spyOn(authService, 'getAuthUserByEmail').mockResolvedValue(null as any);
-      Password.prototype.create(req, res).catch((error: CustomError) => {
+      await Password.prototype.create(req, res).catch((error: CustomError) => {
         expect(error.statusCode).toEqual(400);
         expect(error.serializeErrors().message).toEqual('Invalid credentials');
       });
@@ -72,31 +74,34 @@ describe('Password', () => {
   });
 
   describe('update', () => {
-    it('should throw an error if password is empty', () => {
+    it('should throw an error if password is empty', async () => {
+      expect.assertions(2);
       const req: Request = authMockRequest({}, { password: '' }) as Request;
       const res: Response = authMockResponse();
-      Password.prototype.update(req, res).catch((error: CustomError) => {
+      await Password.prototype.update(req, res).catch((error: CustomError) => {
         expect(error.statusCode).toEqual(400);
         expect(error.serializeErrors().message).toEqual('Password is a required field');
       });
     });
 
-    it('should throw an error if password and confirmPassword are different', () => {
+    it('should throw an error if password and confirmPassword are different', async () => {
+      expect.assertions(2);
       const req: Request = authMockRequest({}, { password: CORRECT_PASSWORD, confirmPassword: `${CORRECT_PASSWORD}2` }) as Request;
       const res: Response = authMockResponse();
-      Password.prototype.update(req, res).catch((error: CustomError) => {
+      await Password.prototype.update(req, res).catch((error: CustomError) => {
         expect(error.statusCode).toEqual(400);
         expect(error.serializeErrors().message).toEqual('Passwords should match');
       });
     });
 
-    it('should throw error if reset token has expired', () => {
+    it('should throw error if reset token has expired', async () => {
+      expect.assertions(2);
       const req: Request = authMockRequest({}, { password: CORRECT_PASSWORD, confirmPassword: CORRECT_PASSWORD }, null, {
         token: ''
       }) as Request;
       const res: Response = authMockResponse();
       jest.spyOn(authService, 'getAuthUserByPasswordToken').mockResolvedValue(null as any);
-      Password.prototype.update(req, res).catch((error: CustomError) => {
+      await Password.prototype.update(req, res).catch((error: CustomError) => {
         expect(error.statusCode).toEqual(400);
         expect(error.serializeErrors().message).toEqual('Reset token has expired.');
       });

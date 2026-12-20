@@ -64,13 +64,13 @@ describe('Create', () => {
 | Cache calls | `jest.mock('@service/redis/<x>.cache')` + `jest.spyOn(XCache.prototype, 'method').mockResolvedValue(...)` |
 | DB service reads | `jest.spyOn(xService, 'method').mockResolvedValue(...)` (or `jest.mock('@service/db/x.service')`) |
 | Socket emitter | `Object.defineProperties(module, { socketIOXObject: { value: new Server(), writable: true } })` then `jest.spyOn(..., 'emit')` |
-| Validation failures | Call the handler and assert in `.catch((error: CustomError) => { expect(error.statusCode)…; expect(error.serializeErrors().message)… })` |
+| Validation failures | `await expect(Ctl.prototype.m(req, res)).rejects.toMatchObject({ statusCode: 400 })`. Older tests use `expect.assertions(n)` and `await Ctl.prototype.m(req, res).catch((error: CustomError) => { … })`. |
 | Fake request | `authMockRequest(sessionData, body, currentUser?, params?)` or `postMockRequest(body, currentUser, params)` |
 | Fake response | `authMockResponse()` / `postMockResponse()`: `status` and `json` are `jest.fn()` returning `res` |
 | Current user payload | `authUserPayload` from [`auth.mock.ts`](../src/mocks/auth.mock.ts) |
 | User fixtures | `existingUser`, `mergedAuthAndUserData` from [`user.mock.ts`](../src/mocks/user.mock.ts) |
 
-**Pitfall:** many validation tests use `.catch(...)` without `await` or `return`. If the promise resolves, the assertions never run and the test passes anyway. In new tests, use `await expect(Ctl.prototype.m(req, res)).rejects.toMatchObject({ statusCode: 400 })`.
+**Pitfall:** a `.catch(...)` that is not awaited, or has no `expect.assertions(n)`, lets the test pass when nothing is thrown, because the assertions never run. Prefer `rejects`.
 
 ## 9.4 Coverage
 

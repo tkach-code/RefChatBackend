@@ -58,24 +58,26 @@ describe('Create', () => {
   });
 
   describe('postWithImage', () => {
-    it('should throw an error if image is not available', () => {
+    it('should throw an error if image is not available', async () => {
+      expect.assertions(2);
       delete newPost.image;
       const req: Request = postMockRequest(newPost, authUserPayload) as Request;
       const res: Response = postMockResponse();
 
-      Create.prototype.postWithImage(req, res).catch((error: CustomError) => {
+      await Create.prototype.postWithImage(req, res).catch((error: CustomError) => {
         expect(error.statusCode).toEqual(400);
         expect(error.serializeErrors().message).toEqual('Image is a required field');
       });
     });
 
-    it('should throw an upload error', () => {
+    it('should throw an upload error', async () => {
+      expect.assertions(2);
       newPost.image = 'data:text/plain;base64,SGVsbG8sIFdvcmxkIQ==';
       const req: Request = postMockRequest(newPost, authUserPayload) as Request;
       const res: Response = postMockResponse();
       jest.spyOn(mediaUpload, 'uploadImage').mockRejectedValue(new BadRequestError('Upload error'));
 
-      Create.prototype.postWithImage(req, res).catch((error: CustomError) => {
+      await Create.prototype.postWithImage(req, res).catch((error: CustomError) => {
         expect(error.statusCode).toEqual(400);
         expect(error.serializeErrors().message).toEqual('Upload error');
       });

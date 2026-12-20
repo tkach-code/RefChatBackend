@@ -8,7 +8,7 @@
 | Controllers | [`get-profile.ts`](../../src/features/user/controllers/get-profile.ts), [`search-user.ts`](../../src/features/user/controllers/search-user.ts), [`change-password.ts`](../../src/features/user/controllers/change-password.ts), [`update-basic-info.ts`](../../src/features/user/controllers/update-basic-info.ts), [`update-settings.ts`](../../src/features/user/controllers/update-settings.ts) |
 | Schemes | [`info.ts`](../../src/features/user/schemes/info.ts) (`basicInfoSchema`, `socialLinksSchema`, `changePasswordSchema`, `notificationSettingsSchema`) |
 | Model | [`user.schema.ts`](../../src/features/user/models/user.schema.ts) |
-| Interfaces | [`user.interface.ts`](../../src/features/user/interfaces/user.interface.ts) (`IUserDocument`, `IBasicInfo`, `ISocialLinks`, `INotificationSettings`, `IEmailJob`, `IUserJob`, `ISearchUser`, `ILogin`, `ISocketData`) |
+| Interfaces | [`user.interface.ts`](../../src/features/user/interfaces/user.interface.ts) (`IUserDocument`, `IBasicInfo`, `ISocialLinks`, `INotificationSettings`, `IEmailJob`, `IUserJob`, `ISearchUser`, `ISocketData`) |
 | Services | [`user.service.ts`](../../src/shared/services/db/user.service.ts), [`user.cache.ts`](../../src/shared/services/redis/user.cache.ts), [`user.queue.ts`](../../src/shared/services/queues/user.queue.ts), [`user.worker.ts`](../../src/shared/workers/user.worker.ts) |
 | Socket | [`sockets/user.ts`](../../src/shared/sockets/user.ts) (presence, block relays) |
 

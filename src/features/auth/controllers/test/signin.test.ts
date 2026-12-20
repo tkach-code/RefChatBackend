@@ -28,78 +28,86 @@ describe('SignIn', () => {
     jest.clearAllTimers();
   });
 
-  it('should throw an error if username is not available', () => {
+  it('should throw an error if username is not available', async () => {
+    expect.assertions(2);
     const req: Request = authMockRequest({}, { username: '', password: PASSWORD }) as Request;
     const res: Response = authMockResponse();
-    SignIn.prototype.read(req, res).catch((error: CustomError) => {
+    await SignIn.prototype.read(req, res).catch((error: CustomError) => {
       expect(error.statusCode).toEqual(400);
       expect(error.serializeErrors().message).toEqual('Username is a required field');
     });
   });
 
-  it('should throw an error if username length is less than minimum length', () => {
+  it('should throw an error if username length is less than minimum length', async () => {
+    expect.assertions(2);
     const req: Request = authMockRequest({}, { username: WRONG_USERNAME, password: WRONG_PASSWORD }) as Request;
     const res: Response = authMockResponse();
-    SignIn.prototype.read(req, res).catch((error: CustomError) => {
+    await SignIn.prototype.read(req, res).catch((error: CustomError) => {
       expect(error.statusCode).toEqual(400);
       expect(error.serializeErrors().message).toEqual('Invalid username');
     });
   });
 
-  it('should throw an error if username length is greater than maximum length', () => {
+  it('should throw an error if username length is greater than maximum length', async () => {
+    expect.assertions(2);
     const req: Request = authMockRequest({}, { username: LONG_USERNAME, password: WRONG_PASSWORD }) as Request;
     const res: Response = authMockResponse();
-    SignIn.prototype.read(req, res).catch((error: CustomError) => {
+    await SignIn.prototype.read(req, res).catch((error: CustomError) => {
       expect(error.statusCode).toEqual(400);
       expect(error.serializeErrors().message).toEqual('Invalid username');
     });
   });
 
-  it('should throw an error if password is not available', () => {
+  it('should throw an error if password is not available', async () => {
+    expect.assertions(2);
     const req: Request = authMockRequest({}, { username: USERNAME, password: '' }) as Request;
     const res: Response = authMockResponse();
-    SignIn.prototype.read(req, res).catch((error: CustomError) => {
+    await SignIn.prototype.read(req, res).catch((error: CustomError) => {
       expect(error.statusCode).toEqual(400);
       expect(error.serializeErrors().message).toEqual('Password is a required field');
     });
   });
 
-  it('should throw an error if password length is less than minimum length', () => {
+  it('should throw an error if password length is less than minimum length', async () => {
+    expect.assertions(2);
     const req: Request = authMockRequest({}, { username: USERNAME, password: WRONG_PASSWORD }) as Request;
     const res: Response = authMockResponse();
-    SignIn.prototype.read(req, res).catch((error: CustomError) => {
+    await SignIn.prototype.read(req, res).catch((error: CustomError) => {
       expect(error.statusCode).toEqual(400);
       expect(error.serializeErrors().message).toEqual('Invalid password');
     });
   });
 
-  it('should throw an error if password length is greater than maximum length', () => {
+  it('should throw an error if password length is greater than maximum length', async () => {
+    expect.assertions(2);
     const req: Request = authMockRequest({}, { username: USERNAME, password: LONG_PASSWORD }) as Request;
     const res: Response = authMockResponse();
-    SignIn.prototype.read(req, res).catch((error: CustomError) => {
+    await SignIn.prototype.read(req, res).catch((error: CustomError) => {
       expect(error.statusCode).toEqual(400);
       expect(error.serializeErrors().message).toEqual('Invalid password');
     });
   });
 
-  it('should throw "Invalid credentials" if username does not exist', () => {
+  it('should throw "Invalid credentials" if username does not exist', async () => {
+    expect.assertions(3);
     const req: Request = authMockRequest({}, { username: USERNAME, password: PASSWORD }) as Request;
     const res: Response = authMockResponse();
     jest.spyOn(authService, 'getAuthUserByUsername').mockResolvedValueOnce(null as any);
 
-    SignIn.prototype.read(req, res).catch((error: CustomError) => {
+    await SignIn.prototype.read(req, res).catch((error: CustomError) => {
       expect(authService.getAuthUserByUsername).toHaveBeenCalledWith(Helpers.firstLetterUppercase(req.body.username));
       expect(error.statusCode).toEqual(400);
       expect(error.serializeErrors().message).toEqual('Invalid credentials');
     });
   });
 
-  it('should throw "Invalid credentials" if password does not exist', () => {
+  it('should throw "Invalid credentials" if password does not exist', async () => {
+    expect.assertions(3);
     const req: Request = authMockRequest({}, { username: USERNAME, password: PASSWORD }) as Request;
     const res: Response = authMockResponse();
     jest.spyOn(authService, 'getAuthUserByUsername').mockResolvedValueOnce(null as any);
 
-    SignIn.prototype.read(req, res).catch((error: CustomError) => {
+    await SignIn.prototype.read(req, res).catch((error: CustomError) => {
       expect(authService.getAuthUserByUsername).toHaveBeenCalledWith(Helpers.firstLetterUppercase(req.body.username));
       expect(error.statusCode).toEqual(400);
       expect(error.serializeErrors().message).toEqual('Invalid credentials');

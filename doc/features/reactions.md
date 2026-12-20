@@ -6,7 +6,7 @@
 |---|---|
 | Routes | [`reactionRoutes.ts`](../../src/features/reactions/routes/reactionRoutes.ts) |
 | Controllers | [`add-reactions.ts`](../../src/features/reactions/controllers/add-reactions.ts), [`get-reactions.ts`](../../src/features/reactions/controllers/get-reactions.ts), [`remove-reaction.ts`](../../src/features/reactions/controllers/remove-reaction.ts) |
-| Schemes | [`reactions.ts`](../../src/features/reactions/schemes/reactions.ts) (`addReactionSchema`; `removeReactionSchema` is defined but unused) |
+| Schemes | [`reactions.ts`](../../src/features/reactions/schemes/reactions.ts) (`addReactionSchema`) |
 | Model | [`reaction.schema.ts`](../../src/features/reactions/models/reaction.schema.ts) |
 | Interfaces | [`reaction.interface.ts`](../../src/features/reactions/interfaces/reaction.interface.ts) (`IReactionDocument`, `IReactions`, `IReactionJob`, `IQueryReaction`) |
 | Services | [`reaction.service.ts`](../../src/shared/services/db/reaction.service.ts), [`reaction.cache.ts`](../../src/shared/services/redis/reaction.cache.ts), [`reaction.queue.ts`](../../src/shared/services/queues/reaction.queue.ts), [`reaction.worker.ts`](../../src/shared/workers/reaction.worker.ts) |

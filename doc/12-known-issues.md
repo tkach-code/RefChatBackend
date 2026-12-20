@@ -59,8 +59,8 @@ Links point to the line on GitHub (`#Lnn`).
 | 🟡 | Every API process is also a worker. Heavy jobs compete with request handling. There is no way to run workers separately. | [01-architecture.md §1.5](01-architecture.md#15-process-model) |
 | 🟡 | **`hpp` no longer protects the query string.** Express 5 recomputes `req.query` on every read, so hpp's rewrite of duplicated query parameters is lost (bodies are still protected). No handler reads `req.query` today; if one does, validate arrays there or set a custom `query parser`. | [`setupServer.ts`](../src/setupServer.ts) |
 | ✅ | ~~`sameSite: 'none'` must be toggled by hand for local HTTP.~~ Fixed 2026-12-20: `lax` in development, `none` (with `secure`) elsewhere. | [`setupServer.ts`](../src/setupServer.ts) |
-| 🟡 | Several validation tests assert in `.catch` without awaiting, so they pass even if no error is thrown. | [09-testing.md](09-testing.md#rules-of-thumb) |
-| 🟡 | `removeReactionSchema` unused; `healthRoutes` and `authRoutes` mount one shared router several times. | — |
+| ✅ | ~~Several validation tests assert in `.catch` without awaiting, so they pass even if no error is thrown.~~ Fixed 2026-12-20: they await the call and declare `expect.assertions(n)`. | [09-testing.md](09-testing.md#rules-of-thumb) |
+| ✅ | ~~`removeReactionSchema` unused; `healthRoutes` and `authRoutes` mount one shared router several times.~~ Fixed 2026-12-20: the schema (and the unused `ILogin`) are gone, and each router is mounted once. | — |
 | ✅ | ~~Follower lists expand each id through `getUserFromCache`. An id whose `users:*` hash is missing produces a partly-filled object instead of being skipped.~~ Fixed 2026-12-20: such ids are skipped. | [`follower.cache.ts`](../src/shared/services/redis/follower.cache.ts) |
 
 ## Planned work
