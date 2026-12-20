@@ -3,6 +3,7 @@ import { IConversationDocument } from '@chat/interfaces/conversation.interface';
 import { ConversationModel } from '@chat/models/conversation.schema';
 import { MessageModel } from '@chat/models/chat.schema';
 import { ObjectId } from 'mongodb';
+import { isValidObjectId } from 'mongoose';
 
 class ChatService {
   public async addMessageToDB(data: IMessageData): Promise<void> {
@@ -78,6 +79,18 @@ class ChatService {
     };
     const messages: IMessageData[] = await MessageModel.aggregate([{ $match: query }, { $sort: sort }]);
     return messages;
+  }
+
+  // True when the user is one of the two people in the conversation.
+  public async isConversationMember(userId: string, conversationId: string): Promise<boolean> {
+    if (!isValidObjectId(conversationId) || !isValidObjectId(userId)) {
+      return false;
+    }
+    const conversation = await ConversationModel.exists({
+      _id: conversationId,
+      $or: [{ senderId: userId }, { receiverId: userId }]
+    }).exec();
+    return conversation !== null;
   }
 
   public async markMessageAsDeleted(messageId: string, type: string): Promise<void> {

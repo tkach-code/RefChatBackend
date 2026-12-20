@@ -7,6 +7,7 @@ import { socketIOChatObject } from '@socket/chat';
 import { chatQueue } from '@service/queues/chat.queue';
 import { joiValidation } from '@global/decorators/joi-validation.decorators';
 import { markChatSchema } from '@chat/schemes/chat';
+import { assertChatParticipant } from '@chat/controllers/chat-access';
 
 const messageCache: MessageCache = new MessageCache();
 
@@ -14,6 +15,7 @@ export class Update {
   @joiValidation(markChatSchema)
   public async message(req: Request, res: Response): Promise<void> {
     const { senderId, receiverId } = req.body;
+    assertChatParticipant(`${req.currentUser!.userId}`, senderId, receiverId);
     const updatedMessage: IMessageData = await messageCache.updateChatMessages(`${senderId}`, `${receiverId}`);
     socketIOChatObject.emit('message read', updatedMessage);
     socketIOChatObject.emit('chat list', updatedMessage);

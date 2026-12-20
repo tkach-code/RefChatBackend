@@ -32,6 +32,33 @@ describe('Delete', () => {
   });
 
   describe('markMessageAsDeleted', () => {
+    it('should reject deleting in a conversation the user is not part of with 403', async () => {
+      const req: Request = chatMockRequest({}, {}, authUserPayload, {
+        senderId: '60263f14648fed5246e322d7',
+        receiverId: '60263f14648fed5246e322d8',
+        messageId: `${mockMessageId}`,
+        type: 'deleteForMe'
+      }) as Request;
+      jest.spyOn(MessageCache.prototype, 'markMessageAsDeleted');
+      await expect(Delete.prototype.markMessageAsDeleted(req, chatMockResponse())).rejects.toMatchObject({ statusCode: 403 });
+      expect(MessageCache.prototype.markMessageAsDeleted).not.toHaveBeenCalled();
+    });
+
+    it('should reject deleting a received message for everyone with 403', async () => {
+      const req: Request = chatMockRequest({}, {}, authUserPayload, {
+        senderId: `${existingUser._id}`,
+        receiverId: '60263f14648fed5246e322d8',
+        messageId: `${mockMessageId}`,
+        type: 'deleteForEveryone'
+      }) as Request;
+      jest
+        .spyOn(MessageCache.prototype, 'getChatMessageFromCache')
+        .mockResolvedValue({ ...messageDataMock, senderId: '60263f14648fed5246e322d8' });
+      jest.spyOn(MessageCache.prototype, 'markMessageAsDeleted');
+      await expect(Delete.prototype.markMessageAsDeleted(req, chatMockResponse())).rejects.toMatchObject({ statusCode: 403 });
+      expect(MessageCache.prototype.markMessageAsDeleted).not.toHaveBeenCalled();
+    });
+
     it('should send correct json response (deleteForMe)', async () => {
       const req: Request = chatMockRequest({}, {}, authUserPayload, {
         senderId: `${existingUser._id}`,
@@ -66,6 +93,7 @@ describe('Delete', () => {
         type: 'deleteForEveryone'
       }) as Request;
       const res: Response = chatMockResponse();
+      jest.spyOn(MessageCache.prototype, 'getChatMessageFromCache').mockResolvedValue(messageDataMock);
       jest.spyOn(MessageCache.prototype, 'markMessageAsDeleted').mockResolvedValue(messageDataMock);
       jest.spyOn(chatServer.socketIOChatObject, 'emit');
       jest.spyOn(chatQueue, 'addChatJob');

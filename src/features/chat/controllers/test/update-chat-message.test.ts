@@ -31,6 +31,17 @@ describe('Update', () => {
   });
 
   describe('message', () => {
+    it('should reject marking messages between two other users with 403', async () => {
+      const req: Request = chatMockRequest(
+        {},
+        { senderId: '60263f14648fed5246e322d7', receiverId: '60263f14648fed5246e322d8' },
+        authUserPayload
+      ) as Request;
+      jest.spyOn(MessageCache.prototype, 'updateChatMessages');
+      await expect(Update.prototype.message(req, chatMockResponse())).rejects.toMatchObject({ statusCode: 403 });
+      expect(MessageCache.prototype.updateChatMessages).not.toHaveBeenCalled();
+    });
+
     it('should send correct json response from redis cache', async () => {
       const req: Request = chatMockRequest(
         {},

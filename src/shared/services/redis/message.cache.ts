@@ -132,6 +132,38 @@ export class MessageCache extends BaseCache {
     }
   }
 
+  // True when the conversation is in the user's chat list.
+  public async isConversationInChatList(userId: string, conversationId: string): Promise<boolean> {
+    try {
+      if (!this.client.isOpen) {
+        await this.client.connect();
+      }
+      const userChatList: string[] = await this.client.LRANGE(`chatList:${userId}`, 0, -1);
+      return userChatList.some((item: string) => `${(Helpers.parseJson(item) as IChatList).conversationId}` === conversationId);
+    } catch (error) {
+      log.error(error);
+      throw new ServerError('Server error. Try again.');
+    }
+  }
+
+  // A message from the conversation between the two users, or null when it is not in the cache.
+  public async getChatMessageFromCache(senderId: string, receiverId: string, messageId: string): Promise<IMessageData | null> {
+    try {
+      if (!this.client.isOpen) {
+        await this.client.connect();
+      }
+      const userChatList: string[] = await this.client.LRANGE(`chatList:${senderId}`, 0, -1);
+      if (!find(userChatList, (listItem: string) => listItem.includes(receiverId))) {
+        return null;
+      }
+      const { message } = await this.getMessage(senderId, receiverId, messageId);
+      return message ? (Helpers.parseJson(message) as IMessageData) : null;
+    } catch (error) {
+      log.error(error);
+      throw new ServerError('Server error. Try again.');
+    }
+  }
+
   public async markMessageAsDeleted(senderId: string, receiverId: string, messageId: string, type: string): Promise<IMessageData> {
     try {
       if (!this.client.isOpen) {
