@@ -162,7 +162,7 @@ flowchart LR
 
 What this means for development:
 
-- **Socket.IO broadcasts reach all processes** through `@socket.io/redis-adapter`. In-memory socket state, such as `connectedUsersMap` in [`sockets/user.ts`](../src/shared/sockets/user.ts), is **per process**. See [12-known-issues.md](12-known-issues.md).
+- **Socket.IO broadcasts reach all processes** through `@socket.io/redis-adapter`. Online presence is kept in Redis, so it is shared by all processes ([06-realtime-sockets.md §6.5](06-realtime-sockets.md#65-flow-example-online-presence)). The only per-process socket state is the list of this process's own sockets that presence keeps to re-register them.
 - **Any process can run any job.** BullMQ shares out jobs across all processes; each process runs one worker per queue, with up to 5 concurrent jobs per registered job name.
 - The cookie session is stateless (signed cookie holding the JWT), so no sticky sessions are needed for REST.
 

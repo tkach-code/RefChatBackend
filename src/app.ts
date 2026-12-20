@@ -5,6 +5,7 @@ import { config } from '@root/config';
 import Logger from 'bunyan';
 import { closeQueues } from '@service/queues/base.queue';
 import { redisConnection } from '@service/redis/redis.connection';
+import { stopPresence } from '@socket/user';
 
 const SHUTDOWN_TIMEOUT_MS = 10000;
 
@@ -54,10 +55,11 @@ class Application {
   }
 
   private static shutDownProperly(exitCode: number): void {
-    // Let running queue jobs finish, then close the shared cache connection, but don't let a stuck
-    // job block the exit.
+    // Take this process's sockets out of the online list, let running queue jobs finish, then close
+    // the shared cache connection, but don't let a stuck job block the exit.
     const timeout = new Promise<void>((resolve) => setTimeout(resolve, SHUTDOWN_TIMEOUT_MS).unref());
     const close = async (): Promise<void> => {
+      await stopPresence().catch((error: unknown) => log.error(error, 'Could not remove this process from presence'));
       await closeQueues();
       await redisConnection.close();
     };

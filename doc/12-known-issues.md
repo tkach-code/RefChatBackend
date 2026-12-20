@@ -16,12 +16,6 @@ Links point to the line on GitHub (`#Lnn`).
 |---|---|---|
 | 🟠 | Post `privacy` and user `blocked`/`blockedBy` are stored but never enforced on the server. | feeds, chat |
 
-## Correctness
-
-| Sev | Issue | Where |
-|---|---|---|
-| 🟡 | `connectedUsersMap` and the online list are process-local, so presence is wrong under pm2 cluster mode or multiple instances. | [`sockets/user.ts`](../src/shared/sockets/user.ts) |
-
 ## Operations and developer experience
 
 | Sev | Issue | Where |
@@ -41,13 +35,6 @@ Each of these needs a decision before it can be implemented, so here are the opt
 
 - Decide the rules first: the allowed `privacy` values (today any string; the Joi schemas and the model accept anything), who sees each, and whether blocking hides posts, comments, reactions, profiles, follows and chat in both directions.
 - Then filter in the feed and profile reads (the cached feed is one shared ZSET, so filtering is per request against the viewer's following and blocked sets), and reject follow, chat and reaction writes between blocked users.
-
-### Presence across processes (🟡)
-
-`connectedUsersMap` and the online list live in one process, so pm2 cluster mode (5 instances) and multiple hosts each see a different list.
-
-- Keep presence in Redis: a hash `online:<userId>` → connection count (`HINCRBY` on connect and disconnect), or a set per user of socket ids with a TTL refreshed by a heartbeat, so a crashed process does not leave users online forever.
-- Broadcast changes through the Socket.IO Redis adapter, which is already in place.
 
 ### Separate worker process (🟡)
 

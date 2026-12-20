@@ -53,4 +53,4 @@ sequenceDiagram
 
 ## Presence (socket)
 
-`setup {userId}` → `connectedUsersMap` + `user online` broadcast. See [real-time](../06-realtime-sockets.md#64-events-client--server).
+`setup` → the socket is counted in the Redis presence set (shared by all processes) + `user online` broadcast. See [real-time](../06-realtime-sockets.md#64-events-client--server).

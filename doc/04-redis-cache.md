@@ -20,7 +20,15 @@ classDiagram
         +log: Logger
         #constructor(cacheName)
     }
-    class RedisConnection { +connect() }
+    class RedisConnection { +connect() +close() }
+    class PresenceCache {
+        +addConnection(instanceId, socketId, userId)
+        +removeConnection(instanceId, socketId)
+        +getOnlineUsers()
+        +heartbeat(instanceId, ttlSeconds)
+        +sweepDeadInstances(instanceId)
+        +removeInstance(instanceId, force)
+    }
     class UserCache {
         +saveUserToCache(key, uId, user)
         +getUserFromCache(userId)
@@ -70,7 +78,8 @@ classDiagram
         +updateChatMessages(senderId, receiverId)
         +updateMessageReaction(conversationId, messageId, reaction, senderName, type)
     }
-    BaseCache <|-- RedisConnection
+    RedisConnection ..> BaseCache : connects the shared redisClient
+    BaseCache <|-- PresenceCache
     BaseCache <|-- UserCache
     BaseCache <|-- PostCache
     BaseCache <|-- CommentCache
@@ -128,6 +137,10 @@ flowchart LR
 | `chatList:{userId}` | LIST | `addChatListToCache` (RPUSH, one per counterpart) | conversation list, message lookup | JSON `{receiverId, conversationId}` |
 | `messages:{conversationId}` | LIST | `addChatMessageToCache` (RPUSH, chronological) | messages; updates use LSET by index | JSON `IMessageData` |
 | `chatUsers` | LIST | add/remove chat users | — | JSON `IChatUsers` ("who has whose chat window open") |
+| `{presence}:online` | ZSET | `PresenceCache` (socket `setup` / `disconnect`, sweeps) | `user online` broadcasts | member `userId`, score = connected sockets across all processes; removed at 0 |
+| `{presence}:instances` | SET | `PresenceCache.heartbeat` | sweeps | ids (`host:pid:uuid`) of the API processes tracking sockets |
+| `{presence}:sockets:{instanceId}` | HASH | `PresenceCache` | sweeps | socketId → userId for the sockets one process counted |
+| `{presence}:alive:{instanceId}` | STRING, TTL 30 s | `PresenceCache.heartbeat` (every 10 s) | sweeps | Heartbeat; when it expires the process is presumed dead |
 
 ## 4.3 Serialization rules
 

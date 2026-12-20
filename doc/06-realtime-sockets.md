@@ -27,7 +27,7 @@ Each handler module **exports a module-level reference to the `Server`**. Contro
 |---|---|---|
 | `socketIOPostObject` | [`sockets/post.ts`](../src/shared/sockets/post.ts) | post controllers |
 | `socketIOFollowerObject` | [`sockets/follower.ts`](../src/shared/sockets/follower.ts) | follower-user controller |
-| `socketIOUserObject`, `connectedUsersMap` | [`sockets/user.ts`](../src/shared/sockets/user.ts) | online presence only |
+| `socketIOUserObject`, `stopPresence` | [`sockets/user.ts`](../src/shared/sockets/user.ts) | online presence; `stopPresence` on shutdown |
 | `socketIOChatObject`, `chatRooms` | [`sockets/chat.ts`](../src/shared/sockets/chat.ts) | chat controllers |
 | `socketIOImageObject` | [`sockets/image.ts`](../src/shared/sockets/image.ts) | image controllers |
 | `socketIONotificationObject` | [`sockets/notification.ts`](../src/shared/sockets/notification.ts) | notification controllers; comment, reaction and follower **services** |
@@ -47,7 +47,7 @@ Private events go only to the rooms of the users involved: `io.to(userRoom(id))`
 | `update comment` | `ICommentDocument` | everyone | relay of client `comment` |
 | `add follower` | `IFollowerData` (the followee) | everyone | [follower-user](../src/features/followers/controllers/follower-user.ts) |
 | `remove follower` | `IFollowers` | everyone | relay of client `unfollow user` |
-| `user online` | `string[]` of user ids | everyone | on `setup` / `disconnect` |
+| `user online` | `string[]` of user ids online in **any** process | everyone | on `setup` / `disconnect`, and when a dead process's sockets are swept |
 | `blocked user id` / `unblocked user id` | `ISocketData { blockedUser, blockedBy }` | `blockedBy` and `blockedUser` | relays of `block user` / `unblock user` |
 | `update user` | `IUserDocument`, or `{ bgImageId, bgImageVersion, userId }` | everyone | [add-image](../src/features/images/controllers/add-image.ts) |
 | `delete image` | image id | everyone | [delete-image](../src/features/images/controllers/delete-image.ts) |
@@ -66,8 +66,8 @@ Private events go only to the rooms of the users involved: `io.to(userRoom(id))`
 
 | Event | Payload | Handler | Effect |
 |---|---|---|---|
-| `setup` | ignored (was `{ userId }`) | `SocketIOUserHandler` | `connectedUsersMap.set(userId, socket.id)` for the **authenticated** user, add to the online list, broadcast `user online` |
-| `disconnect` | — | `SocketIOUserHandler` | remove from the map and online list, broadcast `user online` |
+| `setup` | ignored (was `{ userId }`) | `SocketIOUserHandler` | count this socket for the **authenticated** user in Redis (once per socket), broadcast `user online` |
+| `disconnect` | — | `SocketIOUserHandler` | if the socket sent `setup`, uncount it, broadcast `user online` |
 | `block user` / `unblock user` | `ISocketData` | `SocketIOUserHandler` | relayed as `blocked user id` / `unblocked user id` to the two users; ignored unless `blockedBy` is the sender |
 | `reaction` | `IReactionDocument` | `SocketIOPostHandler` | rebroadcast as `update like` |
 | `comment` | `ICommentDocument` | `SocketIOPostHandler` | rebroadcast as `update comment` |
@@ -82,15 +82,23 @@ sequenceDiagram
     participant R as Redis adapter
     participant P2 as Process 2
     participant B as Client B
-    A->>P1: connect + emit('setup', {userId: A})
-    P1->>P1: connectedUsersMap[A] = socketId (process-local)
-    P1->>R: io.emit('user online', [A])
+    A->>P1: connect + emit('setup')
+    P1->>R: addConnection: HSETNX {presence}:sockets:P1 socket A, ZINCRBY {presence}:online A +1 (Lua)
+    P1->>R: ZRANGE {presence}:online 1 +inf BYSCORE → [A, B]
+    P1->>R: io.emit('user online', [A, B]) via the adapter
     R->>P2: fan-out
-    P1-->>A: user online [A]
-    P2-->>B: user online [A]
+    P1-->>A: user online [A, B]
+    P2-->>B: user online [A, B]
 ```
 
-Note that `users` and `connectedUsersMap` are **process-local**. With pm2 `-i 5`, the "online" list each process broadcasts contains only users connected to that process. See [12-known-issues.md](12-known-issues.md).
+Presence is kept in Redis by [`PresenceCache`](../src/shared/services/redis/presence.cache.ts), so every process broadcasts the same list (keys in [04-redis-cache.md](04-redis-cache.md#42-key-schema)):
+
+- A user is online while at least one of their sockets has sent `setup`, in any process. Closing one of two tabs keeps them online.
+- Each change is one Lua script, so a socket's count, its removal and a sweep of its process are atomic and a count never drops below zero.
+- **Heartbeat:** every 10 s each process refreshes `{presence}:alive:<instanceId>` (TTL 30 s) and checks the other registered processes. When a process's heartbeat has expired (it crashed or was killed), the first process to notice takes its sockets out of the counts and broadcasts the new list. So a crashed process's users go offline within about 30–40 s.
+- **Recovery:** if a process finds on its heartbeat that it is no longer registered (it was swept after a long pause, or Redis lost its data), it counts its own sockets again.
+- **Shutdown:** `stopPresence()` in the shutdown handler removes the process's sockets before the queues and Redis close.
+- Broadcasts from two processes can cross, so a client can briefly hold a list one change behind; the next change corrects it.
 
 ## 6.6 Adding a socket event
 
