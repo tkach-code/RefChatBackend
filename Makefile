@@ -71,6 +71,10 @@ test-file: ## Run one test file: make test-file FILE=path [T="test name"]
 	$(if $(FILE),,$(error Usage: make test-file FILE=path/to/file.test.ts [T="test name"]))
 	npx cross-env NODE_OPTIONS=--experimental-vm-modules jest $(FILE) $(if $(T),-t "$(T)",) --forceExit
 
+.PHONY: typecheck
+typecheck: ## Type-check with TypeScript 7 (tests only transpile)
+	$(NPM) run typecheck
+
 .PHONY: lint
 lint: ## Check lint
 	$(NPM) run lint:check
@@ -88,7 +92,7 @@ format-check: ## Check formatting with prettier
 	$(NPM) run prettier:check
 
 .PHONY: check
-check: lint format-check test ## Lint, format check and tests
+check: lint format-check typecheck test ## Lint, format check, type check and tests
 
 ##@ Docker (MongoDB, Redis, Mailpit, Openinary)
 

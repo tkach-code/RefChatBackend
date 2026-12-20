@@ -76,7 +76,7 @@ Done 2026-12-20 on Node 26.15 / npm 12: every dependency is on its latest major 
 
 | Task | Notes |
 |---|---|
-| TypeScript 7 | Pinned to 6.0.x: ts-jest needs `typescript <7` and typescript-eslint `<6.1`. The tsconfig already avoids every option TS 7 removes (`baseUrl`, `moduleResolution node10`), so the bump is a version change once those tools support it. |
+| Drop the TypeScript 6 compatibility package | Since 2026-12-20 `tsc` (build and `typecheck`) is TypeScript 7.1 via the `@typescript/native` alias, and its output is byte-identical to TS 6. The `typescript` dependency is still `@typescript/typescript6` because typescript-eslint (throws on TS ≥ 7; its tsgo backend is experimental), ts-jest (`<7`) and ts-node use the classic compiler API. Once they support the TS 7.1 API, make `typescript` plain `typescript@7` and drop the alias. ts-node → tsx and ts-jest → @swc/jest would remove two of the three earlier. |
 | `npm audit` (33 findings, 2 high) | All transitive: swagger-stats (pulls old fastify/find-my-way, send, uuid; unmaintained since 2023), bull 4 (uuid 8), and Jest/nodemon dev tooling (glob, minimatch). npm's suggested fixes are downgrades. Real fixes: replace swagger-stats, migrate `bull` → `bullmq`. |
 | npm install scripts | npm 12 blocks install scripts by default. `allowScripts` in `package.json` allows `canvas` (prebuilt binary for the seeder) and denies the optional native add-ons `@parcel/watcher`, `msgpackr-extract` and `dtrace-provider`, which all have JS fallbacks. |
 

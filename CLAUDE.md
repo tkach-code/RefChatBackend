@@ -11,7 +11,8 @@ A real-time social network backend built with Node.js, TypeScript, Express, Mong
 ```bash
 npm install
 npm run dev            # nodemon + tsconfig-paths, piped through bunyan; port 5000
-npm run build          # tsc + tsc-alias (rewrites path aliases) -> ./build
+npm run build          # tsc (TypeScript 7) + tsc-alias (rewrites path aliases) -> ./build
+npm run typecheck      # tsc --noEmit (TypeScript 7); tests only transpile, so this is the type check
 npm start              # production: pm2 cluster (5 instances) from ./build/src/app.js
 npm test               # jest with coverage, single worker (-w=1)
 npm run lint:check     # / lint:fix
@@ -19,9 +20,11 @@ npm run prettier:check # / prettier:fix
 npm run seeds:dev      # seed fake users via src/seeds.ts
 ```
 
-A `Makefile` wraps these (`make help` lists targets): `make setup` (install + `.env` + `docker compose up -d`), `make dev`, `make check` (lint + prettier + tests), `make up`/`down`/`up-tools`/`docker-clean`, `make test-file FILE=... T="..."`.
+A `Makefile` wraps these (`make help` lists targets): `make setup` (install + `.env` + `docker compose up -d`), `make dev`, `make check` (lint + prettier + typecheck + tests), `make up`/`down`/`up-tools`/`docker-clean`, `make test-file FILE=... T="..."`.
 
 Run a single test file or test: `make test-file FILE=src/features/auth/controllers/test/signin.test.ts T="should throw"` (or `npx cross-env NODE_OPTIONS=--experimental-vm-modules jest <file> -t "..."`: Jest needs that flag to load ESM-only packages such as `jose`).
+
+TypeScript runs side by side: `@typescript/native` (an alias of `typescript@7`) provides `tsc` for build and typecheck, while the `typescript` dependency is the alias `@typescript/typescript6` because typescript-eslint, ts-jest and ts-node need the classic compiler API that TypeScript 7 no longer ships. Don't replace the alias with plain `typescript@7`: lint, tests and `npm run dev` would break.
 
 npm scripts and Makefile recipes must run under both `sh` and `cmd.exe` (npm on Windows always uses `cmd.exe`; `make` from PowerShell does too): use `cross-env` for env vars, double-quoted globs (`\"src/**/*.ts\"` in package.json), bare bin names (`bunyan`, not `./node_modules/.bin/bunyan`), and in the Makefile make functions or `node -e` instead of shell syntax (`[ ]`, `if`, `rm`).
 

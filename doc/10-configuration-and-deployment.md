@@ -49,7 +49,8 @@ npm run dev                           # nodemon + ts paths, logs piped through b
 | Script | What it does |
 |---|---|
 | `dev` | `nodemon -r tsconfig-paths/register src/app.ts \| bunyan` |
-| `build` | `tsc` → `build/`, then `tsc-alias` rewrites aliases to relative paths |
+| `build` | `tsc` (TypeScript 7) → `build/`, then `tsc-alias` rewrites aliases to relative paths |
+| `typecheck` | `tsc --noEmit` with TypeScript 7. Part of `make check`; tests transpile per file (`isolatedModules`) and don't type-check |
 | `start` | `NODE_ENV=production pm2 start ./build/src/app.js -i 5 --attach --watch \| bunyan` |
 | `stop` / `delete` | `pm2 stop all` / `pm2 delete all` |
 | `test` | jest with coverage, `-w=1 --forceExit --detectOpenHandles`, run with `NODE_OPTIONS=--experimental-vm-modules` so Jest can load ESM-only packages (`jose`) |
