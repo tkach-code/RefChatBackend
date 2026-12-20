@@ -7,6 +7,7 @@ import { Helpers } from '@global/helpers/helpers';
 import { authService } from '@service/db/auth.service';
 import { userService } from '@service/db/user.service';
 import { mergedAuthAndUserData } from '@root/mocks/user.mock';
+import { ownUser } from '@global/helpers/user-view';
 
 const USERNAME = 'Manny';
 const PASSWORD = 'manny1';
@@ -126,7 +127,7 @@ describe('SignIn', () => {
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({
       message: 'User login successfully',
-      user: mergedAuthAndUserData,
+      user: ownUser(mergedAuthAndUserData),
       token: req.session?.jwt
     });
   });

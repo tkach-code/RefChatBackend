@@ -5,6 +5,7 @@ import { existingUser } from '@root/mocks/user.mock';
 import { UserCache } from '@service/redis/user.cache';
 import { IUserDocument } from '@user/interfaces/user.interface';
 import { userService } from '@service/db/user.service';
+import { ownUser } from '@global/helpers/user-view';
 
 jest.mock('@service/queues/base.queue');
 jest.mock('@service/redis/user.cache');
@@ -46,7 +47,7 @@ describe('CurrentUser', () => {
 
       await CurrentUser.prototype.read(req, res);
       expect(userService.getUserById).toHaveBeenCalledWith(`${authUserPayload.userId}`);
-      expect(res.json).toHaveBeenCalledWith({ token: req.session?.jwt, isUser: true, user: existingUser });
+      expect(res.json).toHaveBeenCalledWith({ token: req.session?.jwt, isUser: true, user: ownUser(existingUser) });
     });
 
     it('should set session token and send correct json response', async () => {
@@ -59,7 +60,7 @@ describe('CurrentUser', () => {
       expect(res.json).toHaveBeenCalledWith({
         token: req.session?.jwt,
         isUser: true,
-        user: existingUser
+        user: ownUser(existingUser)
       });
     });
   });

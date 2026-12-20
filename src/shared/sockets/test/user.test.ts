@@ -132,6 +132,22 @@ describe('SocketIOUserHandler presence', () => {
     expect(emit).not.toHaveBeenCalled();
   });
 
+  it('should relay a block only to the blocker, so the blocked user is not told', async () => {
+    const { io, emit, connect } = fakeIo();
+    new SocketIOUserHandler(io).listen();
+    await flush();
+    const socket = connect('s1', 'u1');
+
+    socket['block user']({ blockedBy: 'u1', blockedUser: 'u2' });
+    socket['unblock user']({ blockedBy: 'u1', blockedUser: 'u2' });
+    socket['block user']({ blockedBy: 'u2', blockedUser: 'u3' });
+    expect(io.to).toHaveBeenCalledTimes(2);
+    expect(io.to).toHaveBeenNthCalledWith(1, 'user:u1');
+    expect(io.to).toHaveBeenNthCalledWith(2, 'user:u1');
+    expect(emit).toHaveBeenCalledWith('blocked user id', { blockedBy: 'u1', blockedUser: 'u2' });
+    expect(emit).toHaveBeenCalledWith('unblocked user id', { blockedBy: 'u1', blockedUser: 'u2' });
+  });
+
   it('should remove its own sockets on shutdown', async () => {
     const { io } = fakeIo();
     new SocketIOUserHandler(io).listen();

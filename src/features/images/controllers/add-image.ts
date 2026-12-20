@@ -9,11 +9,27 @@ import { BadRequestError } from '@global/helpers/error-handler';
 import { IUserDocument } from '@user/interfaces/user.interface';
 import { socketIOImageObject } from '@socket/image';
 import { emitToAudience, userAudience } from '@global/helpers/visibility';
+import { ownUser, publicUser } from '@global/helpers/user-view';
+import { userRoom } from '@socket/auth';
 import { imageQueue } from '@service/queues/image.queue';
 import { IBgUploadResponse } from '@image/interfaces/image.interface';
 import { Helpers } from '@global/helpers/helpers';
 
 const userCache: UserCache = new UserCache();
+
+/**
+ * Sends `update user` with the user as they see themself to their own sockets, and with the public view
+ * to everyone else except users in a block with them, who may not see the profile.
+ */
+async function emitUserUpdate(userId: string, user: IUserDocument, payload: (user: Partial<IUserDocument>) => unknown): Promise<void> {
+  if (!user) {
+    return;
+  }
+  const audience = await userAudience(userId);
+  const others = 'allExcept' in audience ? { allExcept: [...audience.allExcept, userId] } : audience;
+  emitToAudience(socketIOImageObject, others, 'update user', payload(publicUser(user)));
+  socketIOImageObject.to(userRoom(userId)).emit('update user', payload(ownUser(user)));
+}
 
 export class Add {
   @joiValidation(addImageSchema)
@@ -25,8 +41,7 @@ export class Add {
       'profilePicture',
       url
     )) as IUserDocument;
-    // Not to users in a block with this user, who may not see the profile.
-    emitToAudience(socketIOImageObject, await userAudience(`${req.currentUser!.userId}`), 'update user', cachedUser);
+    await emitUserUpdate(`${req.currentUser!.userId}`, cachedUser, (user) => user);
     imageQueue.addImageJob('addUserProfileImageToDB', {
       key: `${req.currentUser!.userId}`,
       value: url,
@@ -50,11 +65,11 @@ export class Add {
       version
     ) as Promise<IUserDocument>;
     const response: [IUserDocument, IUserDocument] = (await Promise.all([bgImageId, bgImageVersion])) as [IUserDocument, IUserDocument];
-    emitToAudience(socketIOImageObject, await userAudience(`${req.currentUser!.userId}`), 'update user', {
+    await emitUserUpdate(`${req.currentUser!.userId}`, response[0], (user) => ({
       bgImageId: publicId,
       bgImageVersion: version,
-      userId: response[0]
-    });
+      userId: user
+    }));
     imageQueue.addImageJob('updateBGImageInDB', {
       key: `${req.currentUser!.userId}`,
       imgId: publicId,

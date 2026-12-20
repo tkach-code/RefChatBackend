@@ -12,6 +12,7 @@ import { followerService } from '@service/db/follower.service';
 import { userService } from '@service/db/user.service';
 import { postService } from '@service/db/post.service';
 import { Helpers } from '@global/helpers/helpers';
+import { ownUser, publicUser } from '@global/helpers/user-view';
 
 jest.useFakeTimers();
 jest.mock('@service/queues/base.queue');
@@ -44,7 +45,7 @@ describe('Get', () => {
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({
         message: 'Get users',
-        users: [existingUser],
+        users: [publicUser(existingUser)],
         followers: [mockFollowerData],
         totalUsers: 1
       });
@@ -65,7 +66,7 @@ describe('Get', () => {
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({
         message: 'Get users',
-        users: [existingUser],
+        users: [publicUser(existingUser)],
         followers: [mockFollowerData],
         totalUsers: 1
       });
@@ -82,7 +83,7 @@ describe('Get', () => {
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({
         message: 'Get user profile',
-        user: existingUser
+        user: ownUser(existingUser)
       });
     });
 
@@ -97,7 +98,7 @@ describe('Get', () => {
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({
         message: 'Get user profile',
-        user: existingUser
+        user: ownUser(existingUser)
       });
     });
   });
@@ -119,7 +120,7 @@ describe('Get', () => {
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({
         message: 'Get user profile and posts',
-        user: existingUser,
+        user: ownUser(existingUser),
         posts: [postMockData]
       });
     });
@@ -144,7 +145,7 @@ describe('Get', () => {
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({
         message: 'Get user profile and posts',
-        user: existingUser,
+        user: ownUser(existingUser),
         posts: [postMockData]
       });
     });
@@ -163,7 +164,7 @@ describe('Get', () => {
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({
         message: 'Get user profile by id',
-        user: existingUser
+        user: ownUser(existingUser)
       });
     });
 
@@ -180,7 +181,7 @@ describe('Get', () => {
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({
         message: 'Get user profile by id',
-        user: existingUser
+        user: ownUser(existingUser)
       });
     });
   });
@@ -199,7 +200,7 @@ describe('Get', () => {
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({
         message: 'User suggestions',
-        users: [existingUser]
+        users: [publicUser(existingUser)]
       });
     });
 
@@ -214,7 +215,7 @@ describe('Get', () => {
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({
         message: 'User suggestions',
-        users: [existingUser]
+        users: [publicUser(existingUser)]
       });
     });
   });

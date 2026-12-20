@@ -25,6 +25,8 @@
 
 Users across a block with the current user are left out of all, suggestions and search, and their profiles answer 404 ([13-privacy-and-blocking.md](../13-privacy-and-blocking.md)). Pages of `/user/all` can therefore hold a few fewer than 12.
 
+Every other user in these responses is `publicUser(user)`: no email, block lists or notification settings. `GET /user/profile` (and `/user/profile/:userId` with your own id) returns `ownUser(user)`, which drops only `blockedBy`. See [13.4](../13-privacy-and-blocking.md#134-what-users-see-of-each-other).
+
 `getUserFromCache` returns a parsed object (see [Redis serialization](../04-redis-cache.md#43-serialization-rules)), or `null` when the `users:<id>` hash does not exist (`HGETALL` of a missing key is `{}`). Callers fall back to `userService.getUserById` on `null`; follower lists skip ids whose hash is gone.
 
 ## Writes

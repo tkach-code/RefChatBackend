@@ -13,6 +13,7 @@ import { Helpers } from '@global/helpers/helpers';
 import { BadRequestError, NotFoundError } from '@global/helpers/error-handler';
 import { isBlockedBetween } from '@global/helpers/visibility';
 import { followerService } from '@service/db/follower.service';
+import { publicUser } from '@global/helpers/user-view';
 
 const followerCache: FollowerCache = new FollowerCache();
 const userCache: UserCache = new UserCache();
@@ -71,7 +72,7 @@ export class Add {
       followingCount: user.followingCount,
       profilePicture: user.profilePicture,
       uId: user.uId!,
-      userProfile: user
+      userProfile: publicUser(user)
     };
   }
 }

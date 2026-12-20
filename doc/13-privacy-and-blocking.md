@@ -28,7 +28,7 @@ The rules live in one module, [`visibility.ts`](../src/shared/globals/helpers/vi
 | Chat | sending a message, reading the messages (`GET /chat/message/user/:receiverId`) and reacting to a message answer **403** (`You cannot message this user`). The conversation is left out of both chat lists. |
 | Live events | `add post`, `update post`, the `update like`/`update comment` relays and `update user` do not reach the other user |
 
-The blocked user gets no notification, and unblocking restores visibility. If both users blocked each other, both must unblock.
+The blocked user gets no notification and never sees `blockedBy` (§13.4), and unblocking restores visibility. If both users blocked each other, both must unblock.
 
 ## 13.2 How it works
 
@@ -72,9 +72,25 @@ Anything that shows one user's content or profile to another must apply the rule
 3. For a post or anything addressed by post id: `await assertCanSeePost(viewer, postId)` (404). Filter post lists with `canSeePost`.
 4. For comments, reactions and anything else that names its author by username: `withoutHiddenUsernames(viewer, items)`.
 5. For a socket event about a post: `emitToAudience(io, await postAudience(post), event, ...)`. Never use `io.emit`.
+6. For a user in a response or event: `publicUser(user)` when someone else sees it, `ownUser(user)` when the user does (§13.4). Never send a user document as it comes from the cache or Mongo.
 
-In controller tests, replace the module with [`src/mocks/visibility.mock.ts`](../src/mocks/visibility.mock.ts) (see its header). Its lookups default to "no blocks, a Public post", and the rule functions are the real ones. [`privacy-and-blocking.test.ts`](../src/test/privacy-and-blocking.test.ts) covers each enforcement point, and [`visibility.test.ts`](../src/shared/globals/helpers/test/visibility.test.ts) covers the module.
+In controller tests, replace the module with [`src/mocks/visibility.mock.ts`](../src/mocks/visibility.mock.ts) (see its header). Its lookups default to "no blocks, a Public post", and the rule functions are the real ones. [`privacy-and-blocking.test.ts`](../src/test/privacy-and-blocking.test.ts) covers each enforcement point, [`user-privacy.test.ts`](../src/test/user-privacy.test.ts) covers the user views, and [`visibility.test.ts`](../src/shared/globals/helpers/test/visibility.test.ts) covers the module.
 
-## 13.4 Not covered
+## 13.4 What users see of each other
 
-See [12-known-issues.md](12-known-issues.md#privacy-and-blocking-gaps) for what the rules do not reach yet: post counters, profile fields, online presence and a few broadcasts.
+The cached user hash and the Mongo user hold private fields: the email, the block lists and the notification settings. [`user-view.ts`](../src/shared/globals/helpers/user-view.ts) has the two views that leave the server:
+
+| View | Used for | Fields |
+|---|---|---|
+| `publicUser(user)` | any user shown to someone else: profiles, `/user/all`, suggestions, search, the `userProfile` of follow-list entries, `add follower`, `update user` to others | an allowlist (`PUBLIC_USER_FIELDS`): `_id`, `uId`, `username`, `avatarColor`, `profilePicture`, the three counters, `work`, `school`, `quote`, `location`, `social`, `bgImageId`, `bgImageVersion`, `createdAt` |
+| `ownUser(user)` | the user's own profile, `/currentuser`, sign-in, `update user` to their own sockets | everything except `blockedBy` (and a password, if one were present) |
+
+- `userViewFor(viewerId, user)` picks between them, for endpoints that take any user id.
+- The public view is an allowlist, so a field added to the user later stays private until it is added there.
+- `blockedBy` is never sent, not even to its owner, so a blocked user is not told. For the same reason the `blocked user id` / `unblocked user id` relays go only to the blocker's own sockets.
+- Posts do not store the author's email. Comments, reactions and messages never did.
+- Search projects only `_id`, `username`, `avatarColor` and `profilePicture`.
+
+## 13.5 Not covered
+
+See [12-known-issues.md](12-known-issues.md#privacy-and-blocking-gaps) for what the rules do not reach yet: post counters, online presence and a few broadcasts.

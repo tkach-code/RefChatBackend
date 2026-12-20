@@ -11,6 +11,7 @@ import { existingUser } from '@root/mocks/user.mock';
 import { imageQueue } from '@service/queues/image.queue';
 import * as mediaUpload from '@global/helpers/media-upload';
 import { mediaUrl } from '@global/helpers/media-url';
+import { ownUser, publicUser } from '@global/helpers/user-view';
 
 jest.useFakeTimers();
 jest.mock('@service/queues/base.queue');
@@ -21,6 +22,15 @@ jest.mock('@global/helpers/visibility', () => jest.requireActual('@root/mocks/vi
 
 // Set the module's socket object the way the server does at startup.
 new imageServer.SocketIOImageHandler().listen(new Server());
+
+// `update user` goes to the user's own room (to) and to everyone else (except).
+const spyUserUpdate = () => {
+  const toEmit = jest.fn();
+  const exceptEmit = jest.fn();
+  jest.spyOn(imageServer.socketIOImageObject, 'to').mockReturnValue({ emit: toEmit } as any);
+  jest.spyOn(imageServer.socketIOImageObject, 'except').mockReturnValue({ emit: exceptEmit } as any);
+  return { toEmit, exceptEmit };
+};
 
 describe('Add', () => {
   beforeEach(() => {
@@ -52,7 +62,7 @@ describe('Add', () => {
       const req: Request = imagesMockRequest({}, { image: 'testing' }, authUserPayload) as Request;
       const res: Response = imagesMockResponse();
       jest.spyOn(UserCache.prototype, 'updateSingleUserItemInCache').mockResolvedValue(existingUser);
-      jest.spyOn(imageServer.socketIOImageObject, 'emit');
+      const { toEmit, exceptEmit } = spyUserUpdate();
       jest
         .spyOn(mediaUpload, 'uploadImage')
         .mockImplementation((): any => Promise.resolve({ version: '1234', publicId: '123456', url: 'https://media.test/t/123456' }));
@@ -61,7 +71,8 @@ describe('Add', () => {
 
       await Add.prototype.profileImage(req, res);
       expect(UserCache.prototype.updateSingleUserItemInCache).toHaveBeenCalledWith(`${req.currentUser?.userId}`, 'profilePicture', url);
-      expect(imageServer.socketIOImageObject.emit).toHaveBeenCalledWith('update user', existingUser);
+      expect(exceptEmit).toHaveBeenCalledWith('update user', publicUser(existingUser));
+      expect(toEmit).toHaveBeenCalledWith('update user', ownUser(existingUser));
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({
         message: 'Image added successfully'
@@ -150,7 +161,7 @@ describe('Add', () => {
       const req: Request = imagesMockRequest({}, { image: 'data:text/plain;base64,SGVsbG8sIFdvcmxkIQ==' }, authUserPayload) as Request;
       const res: Response = imagesMockResponse();
       jest.spyOn(UserCache.prototype, 'updateSingleUserItemInCache').mockResolvedValue(existingUser);
-      jest.spyOn(imageServer.socketIOImageObject, 'emit');
+      const { toEmit, exceptEmit } = spyUserUpdate();
       jest
         .spyOn(mediaUpload, 'uploadImage')
         .mockImplementation((): any => Promise.resolve({ version: '1234', publicId: '123456', url: 'https://media.test/t/123456' }));
@@ -158,10 +169,15 @@ describe('Add', () => {
       await Add.prototype.backgroundImage(req, res);
       expect(UserCache.prototype.updateSingleUserItemInCache).toHaveBeenCalledWith(`${req.currentUser!.userId}`, 'bgImageId', '123456');
       expect(UserCache.prototype.updateSingleUserItemInCache).toHaveBeenCalledWith(`${req.currentUser!.userId}`, 'bgImageVersion', '1234');
-      expect(imageServer.socketIOImageObject.emit).toHaveBeenCalledWith('update user', {
+      expect(exceptEmit).toHaveBeenCalledWith('update user', {
         bgImageId: '123456',
         bgImageVersion: '1234',
-        userId: existingUser
+        userId: publicUser(existingUser)
+      });
+      expect(toEmit).toHaveBeenCalledWith('update user', {
+        bgImageId: '123456',
+        bgImageVersion: '1234',
+        userId: ownUser(existingUser)
       });
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({

@@ -43,16 +43,17 @@ export class SocketIOUserHandler {
       // The payload ({ userId }) is ignored: the user comes from the handshake token.
       socket.on('setup', () => this.addSocket(socket.id, userId));
 
-      // Relayed only to the two users, and only when the sender is the one blocking.
+      // Relayed only to the blocker's own sockets (their other tabs), and only when the sender is the one
+      // blocking: the blocked user is not told.
       socket.on('block user', (data: ISocketData) => {
         if (`${data?.blockedBy}` === userId) {
-          this.io.to([userRoom(userId), userRoom(`${data.blockedUser}`)]).emit('blocked user id', data);
+          this.io.to(userRoom(userId)).emit('blocked user id', data);
         }
       });
 
       socket.on('unblock user', (data: ISocketData) => {
         if (`${data?.blockedBy}` === userId) {
-          this.io.to([userRoom(userId), userRoom(`${data.blockedUser}`)]).emit('unblocked user id', data);
+          this.io.to(userRoom(userId)).emit('unblocked user id', data);
         }
       });
 

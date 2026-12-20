@@ -53,7 +53,6 @@ erDiagram
         ObjectId _id
         ObjectId userId
         string username "denormalized"
-        string email "denormalized"
         string avatarColor "denormalized"
         string profilePicture "denormalized"
         string post
@@ -182,7 +181,7 @@ erDiagram
 
 | Data | Copied into | Kept in sync? |
 |---|---|---|
-| username, email, avatarColor, profilePicture | `Post` | No. Profile picture changes do not update old posts. |
+| username, avatarColor, profilePicture | `Post` | No. Profile picture changes do not update old posts. The author's email is not copied (since 2026-12-20). |
 | username, avatarColor, profilePicture | `Comment`, `Reaction` | No |
 | sender/receiver username, avatarColor, profilePicture | `Message` | No |
 | `postsCount`, `followersCount`, `followingCount` | `User` | Yes, by `$inc` in workers (and `HINCRBY`/`HSET` in Redis) |

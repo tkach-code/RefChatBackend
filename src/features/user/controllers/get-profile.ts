@@ -12,6 +12,7 @@ import { Helpers } from '@global/helpers/helpers';
 import { IPostDocument } from '@post/interfaces/post.interface';
 import { postService } from '@service/db/post.service';
 import { assertCanSeeUser, canSeePost, canSeeUser, getViewer, IViewer } from '@global/helpers/visibility';
+import { ownUser, publicUser, userViewFor } from '@global/helpers/user-view';
 
 const PAGE_SIZE = 12;
 
@@ -39,7 +40,7 @@ export class Get {
     });
     const viewer: IViewer = await getViewer(`${req.currentUser!.userId}`);
     // Users in a block with the viewer are left out, so a page can hold a few fewer than PAGE_SIZE.
-    const users = allUsers.users.filter((user: IUserDocument) => canSeeUser(viewer, `${user._id}`));
+    const users = allUsers.users.filter((user: IUserDocument) => canSeeUser(viewer, `${user._id}`)).map(publicUser);
     const followers: IFollowerData[] = (await Get.prototype.followers(`${req.currentUser!.userId}`)).filter((follower) =>
       canSeeUser(viewer, `${follower._id}`)
     );
@@ -49,7 +50,7 @@ export class Get {
   public async profile(req: Request, res: Response): Promise<void> {
     const cachedUser: IUserDocument = (await userCache.getUserFromCache(`${req.currentUser!.userId}`)) as IUserDocument;
     const existingUser: IUserDocument = cachedUser ? cachedUser : await userService.getUserById(`${req.currentUser!.userId}`);
-    res.status(HTTP_STATUS.OK).json({ message: 'Get user profile', user: existingUser });
+    res.status(HTTP_STATUS.OK).json({ message: 'Get user profile', user: ownUser(existingUser) });
   }
 
   public async profileByUserId(req: Request, res: Response): Promise<void> {
@@ -57,7 +58,7 @@ export class Get {
     assertCanSeeUser(await getViewer(`${req.currentUser!.userId}`), userId);
     const cachedUser: IUserDocument = (await userCache.getUserFromCache(userId)) as IUserDocument;
     const existingUser: IUserDocument = cachedUser ? cachedUser : await userService.getUserById(userId);
-    res.status(HTTP_STATUS.OK).json({ message: 'Get user profile by id', user: existingUser });
+    res.status(HTTP_STATUS.OK).json({ message: 'Get user profile by id', user: userViewFor(req.currentUser!.userId, existingUser) });
   }
 
   public async profileAndPosts(req: Request, res: Response): Promise<void> {
@@ -75,7 +76,9 @@ export class Get {
 
     // Checked per post: the posts come from uId and username, which need not match userId.
     const posts: IPostDocument[] = userPosts.filter((post) => canSeePost(viewer, { userId: `${post.userId}`, privacy: `${post.privacy}` }));
-    res.status(HTTP_STATUS.OK).json({ message: 'Get user profile and posts', user: existingUser, posts });
+    res
+      .status(HTTP_STATUS.OK)
+      .json({ message: 'Get user profile and posts', user: userViewFor(req.currentUser!.userId, existingUser), posts });
   }
 
   public async randomUserSuggestions(req: Request, res: Response): Promise<void> {
@@ -88,7 +91,7 @@ export class Get {
       randomUsers = [...users];
     }
     const viewer: IViewer = await getViewer(`${req.currentUser!.userId}`);
-    const users: IUserDocument[] = randomUsers.filter((user) => canSeeUser(viewer, `${user._id}`));
+    const users = randomUsers.filter((user) => canSeeUser(viewer, `${user._id}`)).map(publicUser);
     res.status(HTTP_STATUS.OK).json({ message: 'User suggestions', users });
   }
 

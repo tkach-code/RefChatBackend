@@ -27,7 +27,7 @@ sequenceDiagram
     C->>A: POST /images/profile {image: dataURL}
     A->>CL: uploadImage(image, 'profile') → {publicId: profile/{uuid}.png, version, url}
     A->>UC: users:{me}.profilePicture = {OPENINARY_PUBLIC_URL}/t/{publicId}
-    A->>IO: emit('update user', user) to everyone except users across a block
+    A->>IO: emit('update user'): ownUser to own sockets, publicUser to others except users across a block
     A->>IQ: addUserProfileImageToDB {key, value: url, imgId, imgVersion}
     A-->>C: 200
     IQ-->>IQ: User.profilePicture = url, then Image.create
@@ -42,7 +42,7 @@ Every upload gets a new path, so earlier profile pictures stay available and the
 - a **data URL**, which is uploaded to the `background` folder and gives `publicId` (the Openinary path) and `version`, or
 - an **existing Openinary URL** (picking a gallery image), `{OPENINARY_PUBLIC_URL}/t/[transformations/]{path}`. `publicId` is the path from the URL and `version` is the current time in seconds. Any other URL is rejected with 400 `Invalid image URL`.
 
-It updates `bgImageId` and `bgImageVersion` in the cache, emits `update user` with `{bgImageId, bgImageVersion, userId}`, and queues `updateBGImageInDB`. That job sets the User fields and creates an `Image` document with `bgImageId`/`bgImageVersion` filled in.
+It updates `bgImageId` and `bgImageVersion` in the cache, emits `update user` with `{bgImageId, bgImageVersion, userId}` (`userId` holds the user: the own view for the user's sockets, the public view for others), and queues `updateBGImageInDB`. That job sets the User fields and creates an `Image` document with `bgImageId`/`bgImageVersion` filled in.
 
 ## Delete
 

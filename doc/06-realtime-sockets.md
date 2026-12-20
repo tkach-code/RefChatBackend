@@ -45,11 +45,11 @@ Private events go only to the rooms of the users involved: `io.to(userRoom(id))`
 | `delete post` | `postId` | everyone | [delete-post](../src/features/post/controllers/delete-post.ts) |
 | `update like` | `IReactionDocument` | who may see the post, minus users in a block with the sender | relay of client `reaction` (dropped if the sender may not see the post) |
 | `update comment` | `ICommentDocument` | as `update like` | relay of client `comment` |
-| `add follower` | `IFollowerData` (the followee) | everyone | [follower-user](../src/features/followers/controllers/follower-user.ts) |
+| `add follower` | `IFollowerData` (the followee; `userProfile` is the public view) | everyone | [follower-user](../src/features/followers/controllers/follower-user.ts) |
 | `remove follower` | `IFollowers` | everyone | relay of client `unfollow user` |
 | `user online` | `string[]` of user ids online in **any** process | everyone | on `setup` / `disconnect`, and when a dead process's sockets are swept |
-| `blocked user id` / `unblocked user id` | `ISocketData { blockedUser, blockedBy }` | `blockedBy` and `blockedUser` | relays of `block user` / `unblock user` |
-| `update user` | `IUserDocument`, or `{ bgImageId, bgImageVersion, userId }` | everyone except users in a block with the user | [add-image](../src/features/images/controllers/add-image.ts) |
+| `blocked user id` / `unblocked user id` | `ISocketData { blockedUser, blockedBy }` | `blockedBy` only (the blocker's other tabs); the blocked user is not told | relays of `block user` / `unblock user` |
+| `update user` | the user, or `{ bgImageId, bgImageVersion, userId: user }` | the user's own sockets get `ownUser`; everyone else except users in a block with the user gets `publicUser` ([13.4](13-privacy-and-blocking.md#134-what-users-see-of-each-other)) | [add-image](../src/features/images/controllers/add-image.ts) |
 | `delete image` | image id | everyone | [delete-image](../src/features/images/controllers/delete-image.ts) |
 | `insert notification` | `INotificationDocument[]`, `{ userTo }` | `userTo` | comment, reaction and follower services |
 | `update notification` | `notificationId` | the recipient | [update-notification](../src/features/notifications/controllers/update-notification.ts) |
@@ -68,7 +68,7 @@ Private events go only to the rooms of the users involved: `io.to(userRoom(id))`
 |---|---|---|---|
 | `setup` | ignored (was `{ userId }`) | `SocketIOUserHandler` | count this socket for the **authenticated** user in Redis (once per socket), broadcast `user online` |
 | `disconnect` | — | `SocketIOUserHandler` | if the socket sent `setup`, uncount it, broadcast `user online` |
-| `block user` / `unblock user` | `ISocketData` | `SocketIOUserHandler` | relayed as `blocked user id` / `unblocked user id` to the two users; ignored unless `blockedBy` is the sender |
+| `block user` / `unblock user` | `ISocketData` | `SocketIOUserHandler` | relayed as `blocked user id` / `unblocked user id` to the sender's own sockets only; ignored unless `blockedBy` is the sender |
 | `reaction` | `IReactionDocument` (needs `postId`) | `SocketIOPostHandler` | relayed as `update like` to the post's audience |
 | `comment` | `ICommentDocument` (needs `postId`) | `SocketIOPostHandler` | relayed as `update comment` to the post's audience |
 | `unfollow user` | `IFollowers` | `SocketIOFollowerHandler` | rebroadcast as `remove follower` |

@@ -12,6 +12,16 @@ import { notificationTemplate } from '@service/emails/templates/notifications/no
 import { emailQueue } from '@service/queues/email.queue';
 import { UserCache } from '@service/redis/user.cache';
 import { map } from 'lodash';
+import { publicUser } from '@global/helpers/user-view';
+
+// The aggregate's userProfile is the raw User document: keep only what others may see, with the Auth
+// fields it lacks.
+function withPublicProfile(list: IFollowerData[]): IFollowerData[] {
+  return list.map((data) => ({
+    ...data,
+    userProfile: publicUser({ ...data.userProfile, username: data.username, uId: data.uId, avatarColor: data.avatarColor })
+  }));
+}
 
 const userCache: UserCache = new UserCache();
 
@@ -137,7 +147,7 @@ class FollowerService {
         }
       }
     ]);
-    return followee;
+    return withPublicProfile(followee);
   }
 
   public async getFollowerData(userObjectId: ObjectId): Promise<IFollowerData[]> {
@@ -170,7 +180,7 @@ class FollowerService {
         }
       }
     ]);
-    return follower;
+    return withPublicProfile(follower);
   }
 
   public async getFolloweesIds(userId: string): Promise<string[]> {

@@ -7,6 +7,7 @@
 - Sample requests: [`endpoints/*.http`](../endpoints), numbered in the order to run them. They use VS Code REST Client request variables (`# @name`) to pass ids between requests, and the second test user created at the end of `02-auth.http`.
 - Ownership: endpoints that change or delete a post, notification, image or chat message answer **403** when it belongs to another user and **404** when it does not exist. A chat message can be deleted for everyone only by its author, and a message reaction needs the user to be part of the conversation.
 - Privacy and blocks ([13-privacy-and-blocking.md](13-privacy-and-blocking.md)): a user, post, or a post's comments and reactions that the current user may not see answer **404**, as if missing; lists leave them out. Chat with a user across a block answers **403**.
+- Users in responses: another user is always the public view (no email, block lists or notification settings), and the current user's own profile is everything except `blockedBy` ([13.4](13-privacy-and-blocking.md#134-what-users-see-of-each-other)).
 - **Side effects** legend: **M** = MongoDB write in the request · **C** = Redis cache write · **Q** = queue job · **S** = socket emit · **E** = email · **U** = Openinary upload.
 
 ## Ops and health (root, no prefix)

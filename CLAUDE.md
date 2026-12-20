@@ -52,7 +52,7 @@ Each queue registers job processors by name (`processJob`) in its constructor; `
 
 **Read path**: controllers read from Redis cache first and fall back to the DB service when the cache is empty.
 
-**Privacy and blocking** (`doc/13-privacy-and-blocking.md`): post `privacy` is `Public`/`Followers`/`Private`, and a block hides two users from each other both ways. Every path that shows one user's content or profile to another must go through `@global/helpers/visibility` (`getViewer`, `assertCanSeePost`, `assertCanSeeUser`, `withoutHiddenUsernames`), and post socket events go through `emitToAudience(io, await postAudience(post), ...)`, never `io.emit`. Controller tests replace that module with `src/mocks/visibility.mock.ts`.
+**Privacy and blocking** (`doc/13-privacy-and-blocking.md`): post `privacy` is `Public`/`Followers`/`Private`, and a block hides two users from each other both ways. Every path that shows one user's content or profile to another must go through `@global/helpers/visibility` (`getViewer`, `assertCanSeePost`, `assertCanSeeUser`, `withoutHiddenUsernames`), and post socket events go through `emitToAudience(io, await postAudience(post), ...)`, never `io.emit`. A user sent to anyone else is `publicUser(user)` and a user's own profile `ownUser(user)` (`@global/helpers/user-view`), never the raw cache or Mongo user. Controller tests replace that module with `src/mocks/visibility.mock.ts`.
 
 **Email**: `email.queue` → `email.worker` → `mail.transport.ts` (nodemailer to Mailpit at `SMTP_HOST`/`SMTP_PORT` in every environment) with EJS templates under `src/shared/services/emails/templates/`.
 

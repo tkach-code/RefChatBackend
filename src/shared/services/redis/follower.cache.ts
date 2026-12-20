@@ -6,6 +6,7 @@ import { ServerError } from '@global/helpers/error-handler';
 import { IFollowerData } from '@follower/interfaces/follower.interface';
 import { UserCache } from '@service/redis/user.cache';
 import { IUserDocument } from '@user/interfaces/user.interface';
+import { publicUser } from '@global/helpers/user-view';
 
 const log: Logger = config.createLogger('followersCache');
 const userCache: UserCache = new UserCache();
@@ -106,7 +107,7 @@ export class FollowerCache extends BaseCache {
           followingCount: user.followingCount,
           profilePicture: user.profilePicture,
           uId: user.uId!,
-          userProfile: user
+          userProfile: publicUser(user)
         };
         list.push(data);
       }

@@ -50,7 +50,6 @@ export const postMockData: IPostDocument = {
   _id: new mongoose.Types.ObjectId('6027f77087c9d9ccb1555268'),
   userId: existingUser._id,
   username: existingUser.username,
-  email: existingUser.email,
   avatarColor: existingUser.avatarColor,
   profilePicture: existingUser.profilePicture,
   post: 'how are you?',

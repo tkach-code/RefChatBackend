@@ -6,7 +6,6 @@ export interface IPostDocument extends Document<string | mongoose.Types.ObjectId
   _id: string | mongoose.Types.ObjectId;
   userId: string;
   username: string;
-  email: string;
   avatarColor: string;
   profilePicture: string;
   post: string;

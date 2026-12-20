@@ -12,9 +12,7 @@ Links point to the line on GitHub (`#Lnn`).
 
 ## Security and privacy
 
-| Sev | Issue | Where |
-|---|---|---|
-| 🔴 | **Other users' profiles include private fields.** `GET /user/profile/:userId`, `/user/all`, suggestions, both follow lists (`userProfile`), and the `update user` and `add follower` socket events carry the whole cached user, including `email`, `blocked` and `blockedBy`. Anyone can read anyone's email and see whom they blocked; a blocked user can see the block in their own `blockedBy`. Fix idea: a public projection of the user for everyone but the user themself. | [`user.cache.ts`](../src/shared/services/redis/user.cache.ts), [`get-profile.ts`](../src/features/user/controllers/get-profile.ts) |
+None open beyond the [privacy and blocking gaps](#privacy-and-blocking-gaps) below.
 
 ## Correctness
 
@@ -29,7 +27,7 @@ The rules in [13-privacy-and-blocking.md](13-privacy-and-blocking.md) cover the 
 | Sev | Issue | Where |
 |---|---|---|
 | 🟠 | **Post counters include hidden users.** A post's `commentsCount` and `reactions` counts still count comments and reactions by users in a block with the viewer, though the lists leave them out. | [`post.cache.ts`](../src/shared/services/redis/post.cache.ts) |
-| 🟠 | **Some broadcasts still reach everyone.** `user online` lists users in a block with the receiver; `add follower` (with the followee's whole user), the client relay `remove follower`, `delete image` and `add/remove chat users` go to every socket. | [`sockets/user.ts`](../src/shared/sockets/user.ts), [`follower-user.ts`](../src/features/followers/controllers/follower-user.ts) |
+| 🟠 | **Some broadcasts still reach everyone.** `user online` lists users in a block with the receiver; `add follower` (the followee's public profile), the client relay `remove follower`, `delete image` and `add/remove chat users` go to every socket. | [`sockets/user.ts`](../src/shared/sockets/user.ts), [`follower-user.ts`](../src/features/followers/controllers/follower-user.ts) |
 | 🟡 | **A block of a user who is not in the Redis cache waits for its job.** The Lua update skips a missing user hash, so the block takes effect once the queued Mongo job has run (seconds). Users are cached at signup, so this needs an evicted hash. | [`follower.cache.ts`](../src/shared/services/redis/follower.cache.ts) |
 | 🟡 | **Notifications from before a block stay**, with the other user's name and picture. New ones can't be created. | [`notification.service.ts`](../src/shared/services/db/notification.service.ts) |
 | 🟡 | **`/user/all` pages can be short**, by the number of users in a block with the viewer on that page, and `totalUsers` counts them. Feeds don't have this problem (they walk the feed), but a deep feed page reads every post id before it: fine at this scale, a per-viewer index if feeds grow large. | [`get-profile.ts`](../src/features/user/controllers/get-profile.ts), [`post.cache.ts`](../src/shared/services/redis/post.cache.ts) |

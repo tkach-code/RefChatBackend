@@ -57,7 +57,7 @@ The follower is always the current user (the `:followerId` segment is ignored). 
 
 ## Lists
 
-`GET /user/following` and `GET /user/followers/:userId` read the Redis list of ids and expand each one through `userCache.getUserFromCache` (skipping ids whose user hash is missing) into `IFollowerData` (`_id`, `username`, `avatarColor`, `postCount`, `followersCount`, `followingCount`, `profilePicture`, `uId`, `userProfile`). The DB fallback runs an aggregate on `Follower` with `$lookup` to `User` and `Auth`.
+`GET /user/following` and `GET /user/followers/:userId` read the Redis list of ids and expand each one through `userCache.getUserFromCache` (skipping ids whose user hash is missing) into `IFollowerData` (`_id`, `username`, `avatarColor`, `postCount`, `followersCount`, `followingCount`, `profilePicture`, `uId`, `userProfile`, the public view of the user: see [13.4](../13-privacy-and-blocking.md#134-what-users-see-of-each-other)). The DB fallback runs an aggregate on `Follower` with `$lookup` to `User` and `Auth`.
 
 ## Block / unblock
 
@@ -65,5 +65,5 @@ The follower is always the current user (the `:followerId` segment is ignored). 
 - Cache: `updateBlockedUserPropInCache` updates the JSON arrays `users:{me}.blocked` and `users:{other}.blockedBy` with a Lua script: atomic, no duplicates, and nothing for a user hash that is not cached.
 - A block ends the follows between the two users in both directions (`removeFollow` twice).
 - Queue `blockedUsers`: both job names are handled by `blockedUserWorker.addBlockedUserToDB`, which branches on `type`. `blockUserService` uses `UserModel.bulkWrite` with `$push`, guarded by `$ne`, to block, and `$pull` to unblock.
-- Real-time: clients emit `block user` / `unblock user`, which are rebroadcast as `blocked user id` / `unblocked user id`.
+- Real-time: clients emit `block user` / `unblock user`, which are relayed as `blocked user id` / `unblocked user id` to the blocker's own sockets only. The blocked user is not told.
 - **The server enforces blocks both ways**: profiles, posts, comments, reactions, follows and chat. See [13-privacy-and-blocking.md](../13-privacy-and-blocking.md).

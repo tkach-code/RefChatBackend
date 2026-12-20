@@ -1,6 +1,6 @@
 import { ObjectId } from 'mongodb';
 import mongoose, { Document } from 'mongoose';
-import { IUserDocument } from '@user/interfaces/user.interface';
+import type { IPublicUser } from '@global/helpers/user-view';
 
 export interface IFollowers {
   userId: string;
@@ -29,7 +29,7 @@ export interface IFollowerData {
   username: string;
   uId: string;
   _id?: mongoose.Types.ObjectId;
-  userProfile?: IUserDocument;
+  userProfile?: IPublicUser;
 }
 
 export interface IFollowerJobData {

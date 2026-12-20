@@ -231,6 +231,6 @@ describe('Add.bookmark', () => {
 - [ ] `npm run build` succeeds: `tsc` is strict, with `noImplicitAny`.
 - [ ] New job names registered with `processJob`. New payload types added to `IBaseJobData`.
 - [ ] Redis writes awaited (including `multi.exec()`).
-- [ ] Content shown to other users goes through `@global/helpers/visibility`, and post events through `emitToAudience` ([13-privacy-and-blocking.md](13-privacy-and-blocking.md)).
+- [ ] Content shown to other users goes through `@global/helpers/visibility`, post events through `emitToAudience`, and users sent to others through `publicUser` ([13-privacy-and-blocking.md](13-privacy-and-blocking.md)).
 - [ ] New socket events, keys, jobs and endpoints documented in `doc/`.
 - [ ] `endpoints/*.http` sample added.
