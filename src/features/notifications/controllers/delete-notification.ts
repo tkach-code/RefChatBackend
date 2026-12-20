@@ -3,10 +3,14 @@ import { socketIONotificationObject } from '@socket/notification';
 import { Request, Response } from 'express';
 import HTTP_STATUS from 'http-status-codes';
 import { Helpers } from '@global/helpers/helpers';
+import { notificationService } from '@service/db/notification.service';
+import { assertOwner } from '@global/helpers/ownership';
 
 export class Delete {
   public async notification(req: Request, res: Response): Promise<void> {
     const { notificationId } = Helpers.params(req);
+    const recipientId: string | null = await notificationService.getNotificationRecipient(notificationId);
+    assertOwner(recipientId, `${req.currentUser!.userId}`, 'Notification');
     socketIONotificationObject.emit('delete notification', notificationId);
     notificationQueue.addNotificationJob('deleteNotification', { key: notificationId });
     res.status(HTTP_STATUS.OK).json({ message: 'Notification deleted successfully' });

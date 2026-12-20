@@ -4,10 +4,12 @@ import { authUserPayload } from '@root/mocks/auth.mock';
 import * as notificationServer from '@socket/notification';
 import { notificationMockRequest, notificationMockResponse } from '@root/mocks/notification.mock';
 import { notificationQueue } from '@service/queues/notification.queue';
+import { notificationService } from '@service/db/notification.service';
 import { Update } from '@notification/controllers/update-notification';
 
 jest.useFakeTimers();
 jest.mock('@service/queues/base.queue');
+jest.mock('@service/db/notification.service');
 
 Object.defineProperties(notificationServer, {
   socketIONotificationObject: {
@@ -19,11 +21,26 @@ Object.defineProperties(notificationServer, {
 describe('Update', () => {
   beforeEach(() => {
     jest.restoreAllMocks();
+    jest.spyOn(notificationService, 'getNotificationRecipient').mockResolvedValue(`${authUserPayload.userId}`);
   });
 
   afterEach(() => {
     jest.clearAllMocks();
     jest.clearAllTimers();
+  });
+
+  it('should reject a notification sent to another user with 403', async () => {
+    jest.spyOn(notificationService, 'getNotificationRecipient').mockResolvedValue('someone-else');
+    const req: Request = notificationMockRequest({}, authUserPayload, { notificationId: '12345' }) as Request;
+    jest.spyOn(notificationQueue, 'addNotificationJob');
+    await expect(Update.prototype.notification(req, notificationMockResponse())).rejects.toMatchObject({ statusCode: 403 });
+    expect(notificationQueue.addNotificationJob).not.toHaveBeenCalled();
+  });
+
+  it('should return 404 when the notification does not exist', async () => {
+    jest.spyOn(notificationService, 'getNotificationRecipient').mockResolvedValue(null);
+    const req: Request = notificationMockRequest({}, authUserPayload, { notificationId: '12345' }) as Request;
+    await expect(Update.prototype.notification(req, notificationMockResponse())).rejects.toMatchObject({ statusCode: 404 });
   });
 
   it('should send correct json response', async () => {

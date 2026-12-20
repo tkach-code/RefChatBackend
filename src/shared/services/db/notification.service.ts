@@ -38,6 +38,15 @@ class NotificationService {
     return notifications;
   }
 
+  // The id of the user the notification was sent to, or null when there is no such notification.
+  public async getNotificationRecipient(notificationId: string): Promise<string | null> {
+    if (!mongoose.isValidObjectId(notificationId)) {
+      return null;
+    }
+    const notification = await NotificationModel.findById(notificationId, { userTo: 1 }).lean().exec();
+    return notification?.userTo ? `${notification.userTo}` : null;
+  }
+
   public async updateNotification(notificationId: string): Promise<void> {
     await NotificationModel.updateOne({ _id: notificationId }, { $set: { read: true } }).exec();
   }
