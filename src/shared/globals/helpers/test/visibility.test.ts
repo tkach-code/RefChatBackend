@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import mongoose from 'mongoose';
 import { Server } from 'socket.io';
 import { redisClient } from '@service/redis/base.cache';
 import { followerService } from '@service/db/follower.service';
@@ -13,8 +14,12 @@ import {
   hiddenUserIds,
   IViewer,
   postAudience,
-  withoutHiddenUsernames
+  withoutHiddenUsernames,
+  withVisibleCounts
 } from '@global/helpers/visibility';
+import { CommentsModel } from '@comment/models/comment.schema';
+import { ReactionModel } from '@reaction/models/reaction.schema';
+import { IPostDocument } from '@post/interfaces/post.interface';
 
 jest.mock('@service/queues/base.queue');
 jest.mock('@service/redis/base.cache', () => ({
@@ -183,6 +188,53 @@ describe('visibility', () => {
       expect(raw.to).toHaveBeenCalledWith([`user:${BLOCKED}`]);
       emitOutsideAudience(io, { allExcept: [] }, 'delete post', 'id');
       expect(emit).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('withVisibleCounts', () => {
+    const POST_A = '6064861bc25eaa5a5d2f9ba1';
+    const POST_B = '6064861bc25eaa5a5d2f9ba2';
+    const reactions = { like: 2, love: 1, happy: 0, wow: 0, sad: 0, angry: 0 };
+    const post = (id: string): IPostDocument => ({ _id: id, commentsCount: 3, reactions: { ...reactions } }) as unknown as IPostDocument;
+    const oid = (id: string) => new mongoose.Types.ObjectId(id);
+
+    it('should not query when the viewer hides nobody', async () => {
+      const comments = jest.spyOn(CommentsModel, 'aggregate');
+      const posts = [post(POST_A)];
+      expect(await withVisibleCounts(viewer(), posts)).toBe(posts);
+      expect(comments).not.toHaveBeenCalled();
+    });
+
+    it('should leave out the comments and counted reactions of hidden users', async () => {
+      const comments = jest.spyOn(CommentsModel, 'aggregate').mockResolvedValue([{ _id: oid(POST_A), count: 2 }] as any);
+      const reactionRows = [
+        { _id: { postId: oid(POST_A), type: 'like' }, count: 1 },
+        { _id: { postId: oid(POST_A), type: 'love' }, count: 3 },
+        // Saved but not yet counted by its job: the counters do not include it.
+        { _id: { postId: oid(POST_B), type: '' }, count: 1 }
+      ];
+      jest.spyOn(ReactionModel, 'aggregate').mockResolvedValue(reactionRows as any);
+      const original = [post(POST_A), post(POST_B)];
+
+      const [a, b] = await withVisibleCounts(viewer({ hiddenUsernames: new Set(['Blocked']) }), original);
+      expect(a.commentsCount).toBe(1);
+      // Never below zero, whatever the order the cache and Mongo saw the changes in.
+      expect(a.reactions).toEqual({ ...reactions, like: 1, love: 0 });
+      expect(b).toBe(original[1]);
+      // The cached objects are not changed.
+      expect(original[0].commentsCount).toBe(3);
+      expect(original[0].reactions).toEqual(reactions);
+      const match = (comments.mock.calls[0][0] as any[])[0].$match;
+      expect(match.username).toEqual({ $in: ['Blocked'] });
+      expect(match.postId.$in.map(String)).toEqual([POST_A, POST_B]);
+    });
+
+    it('should count a reaction saved before countedType existed under its type', async () => {
+      jest.spyOn(CommentsModel, 'aggregate').mockResolvedValue([] as any);
+      const aggregate = jest.spyOn(ReactionModel, 'aggregate').mockResolvedValue([] as any);
+      await withVisibleCounts(viewer({ hiddenUsernames: new Set(['Blocked']) }), [post(POST_A)]);
+      const group = (aggregate.mock.calls[0][0] as any[])[1].$group;
+      expect(group._id.type).toEqual({ $ifNull: ['$countedType', '$type'] });
     });
   });
 });

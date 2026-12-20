@@ -23,7 +23,7 @@ The rules live in one module, [`visibility.ts`](../src/shared/globals/helpers/vi
 |---|---|
 | Profile | `GET /user/profile/:userId`, `/user/profile/posts/...`, `/user/followers/:userId` and `/images/:userId` answer **404** (`User not found`). The users are left out of `/user/all`, suggestions, search and both follow lists. |
 | Posts | each other's posts are left out of every feed and profile, and **404** for anything addressed by post id |
-| Comments, reactions | commenting or reacting on the other's posts answers **404** (`Post not found`). Their comments and reactions on *any* post are hidden from each other, including from `/post/commentsnames`, the reaction count and `/post/reactions/username/:username`. |
+| Comments, reactions | commenting or reacting on the other's posts answers **404** (`Post not found`). Their comments and reactions on *any* post are hidden from each other, including from `/post/commentsnames`, the reaction count and `/post/reactions/username/:username`. A post's `commentsCount` and `reactions` counters leave them out too. |
 | Following | `PUT /user/follow/:id` answers **404**. Blocking ends any follow between the two, in both directions, with the counts. |
 | Chat | sending a message, reading the messages (`GET /chat/message/user/:receiverId`) and reacting to a message answer **403** (`You cannot message this user`). The conversation is left out of both chat lists. |
 | Live events | `add post`, `update post`, the `update like`/`update comment` relays and `update user` do not reach the other user |
@@ -58,6 +58,7 @@ flowchart LR
   - `emitToAudience` sends to the matching `user:<id>` rooms. An empty `only` sends nothing, because `io.to([])` would reach every socket.
   - When an update narrows a post, `emitOutsideAudience` sends `delete post` to everyone outside the new audience, so their clients drop it.
   - The client-driven `reaction`/`comment` relays are dropped when the sender may not see the post. Otherwise they go to the post's audience minus the users in a block with the sender.
+- **Counters.** A post's `commentsCount` and `reactions` are stored once for everyone. `withVisibleCounts(viewer, posts)` lowers them on the way out for a viewer who hides someone: two Mongo aggregates count the hidden users' comments, and their reactions by `countedType`, on the page's posts. They never go below zero. Feeds and profile posts apply it. Viewers who hide nobody skip it, at no cost. Mongo trails the cache by the seconds a queued job takes, so a comment or reaction that a hidden user has just added can show in the count for those seconds.
 - **Notifications.** Comment and reaction notifications go to the post's author from `getPostAccess`. The `userTo` the client sends is ignored, so a blocked user can't aim a notification at the blocker through someone else's post.
 - **Block writes.**
   - `updateBlockedUserPropInCache` is one Lua script per user hash. It is atomic, never duplicates an id, and skips a user who is not cached, so it can't create a half-filled hash.
@@ -93,4 +94,4 @@ The cached user hash and the Mongo user hold private fields: the email, the bloc
 
 ## 13.5 Not covered
 
-See [12-known-issues.md](12-known-issues.md#privacy-and-blocking-gaps) for what the rules do not reach yet: post counters, online presence and a few broadcasts.
+See [12-known-issues.md](12-known-issues.md#privacy-and-blocking-gaps) for what the rules do not reach yet: online presence, a few broadcasts, and the counters inside `update post` events.

@@ -11,7 +11,7 @@ import mongoose from 'mongoose';
 import { Helpers } from '@global/helpers/helpers';
 import { IPostDocument } from '@post/interfaces/post.interface';
 import { postService } from '@service/db/post.service';
-import { assertCanSeeUser, canSeePost, canSeeUser, getViewer, IViewer } from '@global/helpers/visibility';
+import { assertCanSeeUser, canSeePost, canSeeUser, getViewer, IViewer, withVisibleCounts } from '@global/helpers/visibility';
 import { ownUser, publicUser, userViewFor } from '@global/helpers/user-view';
 
 const PAGE_SIZE = 12;
@@ -75,7 +75,10 @@ export class Get {
       : await postService.getPosts({ username: userName }, 0, 100, { createdAt: -1 });
 
     // Checked per post: the posts come from uId and username, which need not match userId.
-    const posts: IPostDocument[] = userPosts.filter((post) => canSeePost(viewer, { userId: `${post.userId}`, privacy: `${post.privacy}` }));
+    const posts: IPostDocument[] = await withVisibleCounts(
+      viewer,
+      userPosts.filter((post) => canSeePost(viewer, { userId: `${post.userId}`, privacy: `${post.privacy}` }))
+    );
     res
       .status(HTTP_STATUS.OK)
       .json({ message: 'Get user profile and posts', user: userViewFor(req.currentUser!.userId, existingUser), posts });

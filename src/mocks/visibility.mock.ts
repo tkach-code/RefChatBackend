@@ -6,7 +6,8 @@ import { Audience, IPostAccess, IViewer } from '@global/helpers/visibility';
 //   jest.mock('@global/helpers/visibility', () => jest.requireActual('@root/mocks/visibility.mock').visibilityMock());
 //
 // The rules (canSeePost, canSeeUser, withoutHiddenUsernames, the emit helpers) are the real ones. The
-// lookups default to "no blocks, follows nobody, a Public post by POST_AUTHOR_ID"; a test changes them
+// lookups default to "no blocks, follows nobody, a Public post by POST_AUTHOR_ID", and withVisibleCounts
+// returns the posts unchanged; a test changes them
 // with e.g. jest.mocked(getViewer).mockResolvedValueOnce(testViewer(...)).
 
 export const POST_AUTHOR_ID = '60263f14648fed5246e322d9';
@@ -34,6 +35,7 @@ export function visibilityMock(): Record<string, unknown> {
     getPostsAccess: jest.fn(async (ids: string[]) => new Map(ids.map((id) => [`${id}`, publicPost]))),
     assertCanSeePost: jest.fn(async () => publicPost),
     postAudience: jest.fn(async () => everyone),
-    userAudience: jest.fn(async () => everyone)
+    userAudience: jest.fn(async () => everyone),
+    withVisibleCounts: jest.fn(async (_viewer: IViewer, posts: unknown[]) => posts)
   } as any;
 }

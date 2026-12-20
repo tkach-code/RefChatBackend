@@ -3,6 +3,10 @@ import { Server } from 'socket.io';
 import { redisClient } from '@service/redis/base.cache';
 import { followerService } from '@service/db/follower.service';
 import { PostModel } from '@post/models/post.schema';
+import { CommentsModel } from '@comment/models/comment.schema';
+import { ReactionModel } from '@reaction/models/reaction.schema';
+import type { IPostDocument } from '@post/interfaces/post.interface';
+import type { IReactions } from '@reaction/interfaces/reaction.interface';
 import { UserModel } from '@user/models/user.schema';
 import { NotFoundError } from '@global/helpers/error-handler';
 import { Helpers } from '@global/helpers/helpers';
@@ -118,6 +122,68 @@ export function assertCanSeeUser(viewer: IViewer, userId: string): void {
 /** Removes items whose author is hidden from the viewer (comments, reactions: by username). */
 export function withoutHiddenUsernames<T extends { username?: string }>(viewer: IViewer, items: T[]): T[] {
   return viewer.hiddenUsernames.size ? items.filter((item) => !viewer.hiddenUsernames.has(`${item.username}`)) : items;
+}
+
+/**
+ * The posts with their `commentsCount` and `reactions` counters lowered by what users hidden from the
+ * viewer contributed, so the counts match the comments and reactions the viewer can list.
+ *
+ * Counted in Mongo, which holds what the counters include: a comment or reaction counts from the
+ * moment its queued job has run (seconds after the cache), and a reaction under its `countedType`.
+ * Viewers who hide nobody, nearly all of them, cost nothing.
+ */
+export async function withVisibleCounts<T extends IPostDocument>(viewer: IViewer, posts: T[]): Promise<T[]> {
+  if (!viewer.hiddenUsernames.size || !posts.length) {
+    return posts;
+  }
+  const match = {
+    postId: {
+      $in: posts.filter((post) => mongoose.isValidObjectId(`${post._id}`)).map((post) => new mongoose.Types.ObjectId(`${post._id}`))
+    },
+    username: { $in: [...viewer.hiddenUsernames] }
+  };
+  const [comments, reactions] = await Promise.all([
+    CommentsModel.aggregate<{ _id: mongoose.Types.ObjectId; count: number }>([
+      { $match: match },
+      { $group: { _id: '$postId', count: { $sum: 1 } } }
+    ]),
+    ReactionModel.aggregate<{ _id: { postId: mongoose.Types.ObjectId; type: string }; count: number }>([
+      { $match: match },
+      { $group: { _id: { postId: '$postId', type: { $ifNull: ['$countedType', '$type'] } }, count: { $sum: 1 } } }
+    ])
+  ]);
+  if (!comments.length && !reactions.length) {
+    return posts;
+  }
+
+  const hiddenComments = new Map(comments.map((row) => [`${row._id}`, row.count]));
+  const hiddenReactions = new Map<string, Partial<Record<keyof IReactions, number>>>();
+  for (const { _id, count } of reactions) {
+    // '' is a reaction whose job has not counted it yet.
+    if (_id.type) {
+      const byType = hiddenReactions.get(`${_id.postId}`) ?? {};
+      byType[_id.type as keyof IReactions] = count;
+      hiddenReactions.set(`${_id.postId}`, byType);
+    }
+  }
+  return posts.map((post) => {
+    const commentsLess = hiddenComments.get(`${post._id}`) ?? 0;
+    const reactionsLess = hiddenReactions.get(`${post._id}`);
+    if (!commentsLess && !reactionsLess) {
+      return post;
+    }
+    const adjusted: T = { ...post, commentsCount: Math.max(0, Number(post.commentsCount ?? 0) - commentsLess) };
+    if (reactionsLess && post.reactions) {
+      const counts = { ...post.reactions };
+      for (const [type, count] of Object.entries(reactionsLess) as [keyof IReactions, number][]) {
+        if (type in counts) {
+          counts[type] = Math.max(0, Number(counts[type] ?? 0) - count);
+        }
+      }
+      adjusted.reactions = counts;
+    }
+    return adjusted;
+  });
 }
 
 /** The author and privacy of a post: the Redis post hash, else Mongo. Null when there is no such post. */

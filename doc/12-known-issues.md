@@ -26,7 +26,7 @@ The rules in [13-privacy-and-blocking.md](13-privacy-and-blocking.md) cover the 
 
 | Sev | Issue | Where |
 |---|---|---|
-| 🟠 | **Post counters include hidden users.** A post's `commentsCount` and `reactions` counts still count comments and reactions by users in a block with the viewer, though the lists leave them out. | [`post.cache.ts`](../src/shared/services/redis/post.cache.ts) |
+| 🟡 | **`update post` events carry the stored counters.** One payload goes to the whole audience, so a viewer who hides some commenters sees the full `commentsCount` and `reactions` after a live edit until the next fetch, which leaves those users out ([13.2](13-privacy-and-blocking.md#132-how-it-works)). | [`post-events.ts`](../src/features/post/controllers/post-events.ts) |
 | 🟠 | **Some broadcasts still reach everyone.** `user online` lists users in a block with the receiver; `add follower` (the followee's public profile), the client relay `remove follower`, `delete image` and `add/remove chat users` go to every socket. | [`sockets/user.ts`](../src/shared/sockets/user.ts), [`follower-user.ts`](../src/features/followers/controllers/follower-user.ts) |
 | 🟡 | **A block of a user who is not in the Redis cache waits for its job.** The Lua update skips a missing user hash, so the block takes effect once the queued Mongo job has run (seconds). Users are cached at signup, so this needs an evicted hash. | [`follower.cache.ts`](../src/shared/services/redis/follower.cache.ts) |
 | 🟡 | **Notifications from before a block stay**, with the other user's name and picture. New ones can't be created. | [`notification.service.ts`](../src/shared/services/db/notification.service.ts) |

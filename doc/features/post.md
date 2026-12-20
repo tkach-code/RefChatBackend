@@ -55,6 +55,7 @@ sequenceDiagram
 - Images: (`imgId` and `imgVersion`) or `gifUrl` in the cache; `imgId` or `gifUrl` not empty in Mongo.
 - Videos: `videoId` (and `videoVersion` in the cache).
 - Only `/post/all` returns `totalPosts`: `postService.countFeed`, counted in Mongo (it can trail the cache by a few seconds).
+- `commentsCount` and `reactions` leave out the comments and reactions of users in a block with the viewer (`withVisibleCounts`, see [13.2](../13-privacy-and-blocking.md#132-how-it-works)). Profile posts do the same.
 
 ## Privacy
 

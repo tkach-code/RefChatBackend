@@ -4,7 +4,7 @@ import { Server, Socket } from 'socket.io';
 import { authUserPayload } from '@root/mocks/auth.mock';
 import { testViewer } from '@root/mocks/visibility.mock';
 import { chatMessage } from '@root/mocks/chat.mock';
-import { assertCanSeePost, getViewer, hiddenUserIds, isBlockedBetween, postAudience } from '@global/helpers/visibility';
+import { assertCanSeePost, getViewer, hiddenUserIds, isBlockedBetween, postAudience, withVisibleCounts } from '@global/helpers/visibility';
 import { NotFoundError } from '@global/helpers/error-handler';
 import { Add as AddFollower } from '@follower/controllers/follower-user';
 import { AddUser } from '@follower/controllers/block-user';
@@ -14,6 +14,9 @@ import { Add as AddReaction } from '@reaction/controllers/add-reactions';
 import { Add as AddMessage } from '@chat/controllers/add-chat-message';
 import { Get as GetMessages } from '@chat/controllers/get-chat-message';
 import { Get as GetProfile } from '@user/controllers/get-profile';
+import { Get as GetPosts } from '@post/controllers/get-posts';
+import { postService } from '@service/db/post.service';
+import { UserCache } from '@service/redis/user.cache';
 import { Create } from '@post/controllers/create-post';
 import { Update } from '@post/controllers/update-post';
 import { FollowerCache } from '@service/redis/follower.cache';
@@ -46,6 +49,7 @@ new postServer.SocketIOPostHandler(new Server());
 const ME = `${authUserPayload.userId}`;
 const OTHER = '6064861bc25eaa5a5d2f9bf4';
 const POST_ID = '6027f77087c9d9ccb1555268';
+const BLOCKED_ID = '6064861bc25eaa5a5d2f9bf5';
 
 const request = (fields: { body?: unknown; params?: Record<string, string> }): Request =>
   ({ body: fields.body ?? {}, params: fields.params ?? {}, currentUser: authUserPayload }) as unknown as Request;
@@ -230,6 +234,34 @@ describe('privacy and blocking', () => {
       expect(toEmit).toHaveBeenCalledWith('update post', expect.objectContaining({ privacy: 'Followers' }), 'posts');
       expect(postServer.socketIOPostObject.except).toHaveBeenCalledWith([`user:${ME}`]);
       expect(exceptEmit).toHaveBeenCalledWith('delete post', POST_ID);
+    });
+  });
+
+  describe('comment and reaction counts', () => {
+    const post = { _id: POST_ID, userId: OTHER, privacy: 'Public', commentsCount: 3 } as unknown as IPostDocument;
+    const adjusted = { ...post, commentsCount: 1 } as IPostDocument;
+    const hiding = testViewer(ME, { hidden: [BLOCKED_ID], hiddenUsernames: ['Blocked'] });
+
+    it('should return feed posts with the counts the viewer may see', async () => {
+      jest.mocked(getViewer).mockResolvedValueOnce(hiding);
+      jest.spyOn(PostCache.prototype, 'getFeedFromCache').mockResolvedValue([post]);
+      jest.spyOn(postService, 'countFeed').mockResolvedValue(1);
+      jest.mocked(withVisibleCounts).mockResolvedValueOnce([adjusted]);
+      const res = response();
+      await GetPosts.prototype.posts(request({ params: { page: '1' } }), res);
+      expect(withVisibleCounts).toHaveBeenCalledWith(hiding, [post]);
+      expect(res.json).toHaveBeenCalledWith({ message: 'All posts', posts: [adjusted], totalPosts: 1 });
+    });
+
+    it('should return profile posts with the counts the viewer may see', async () => {
+      jest.mocked(getViewer).mockResolvedValueOnce(hiding);
+      jest.spyOn(UserCache.prototype, 'getUserFromCache').mockResolvedValue({ _id: OTHER, username: 'Other' } as any);
+      jest.spyOn(PostCache.prototype, 'getUserPostsFromCache').mockResolvedValue([post]);
+      jest.mocked(withVisibleCounts).mockResolvedValueOnce([adjusted]);
+      const res = response();
+      await GetProfile.prototype.profileAndPosts(request({ params: { userId: OTHER, username: 'Other', uId: '1' } }), res);
+      expect(withVisibleCounts).toHaveBeenCalledWith(hiding, [post]);
+      expect((res.json as jest.Mock).mock.calls[0][0].posts).toEqual([adjusted]);
     });
   });
 

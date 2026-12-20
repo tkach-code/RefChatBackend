@@ -4,7 +4,7 @@ import { IPostDocument } from '@post/interfaces/post.interface';
 import { PostCache } from '@service/redis/post.cache';
 import { FeedKind, postService } from '@service/db/post.service';
 import { Helpers } from '@global/helpers/helpers';
-import { canSeePost, getViewer, IViewer } from '@global/helpers/visibility';
+import { canSeePost, getViewer, IViewer, withVisibleCounts } from '@global/helpers/visibility';
 
 const postCache: PostCache = new PostCache();
 const PAGE_SIZE = 10;
@@ -13,7 +13,8 @@ const hasImage = (post: IPostDocument): boolean => !!((post.imgId && post.imgVer
 const hasVideo = (post: IPostDocument): boolean => !!(post.videoId && post.videoVersion);
 const kindFilter: Record<FeedKind, (post: IPostDocument) => boolean> = { all: () => true, images: hasImage, videos: hasVideo };
 
-// A page of the posts the current user may see (privacy and blocks), from the cached feed or Mongo.
+// A page of the posts the current user may see (privacy and blocks), from the cached feed or Mongo,
+// with counters that leave out the comments and reactions of users hidden from them.
 async function feedPage(req: Request, kind: FeedKind): Promise<{ viewer: IViewer; posts: IPostDocument[] }> {
   const { skip, limit } = Helpers.page(Helpers.params(req).page, PAGE_SIZE);
   const viewer: IViewer = await getViewer(`${req.currentUser!.userId}`);
@@ -21,7 +22,7 @@ async function feedPage(req: Request, kind: FeedKind): Promise<{ viewer: IViewer
     kindFilter[kind](post) && canSeePost(viewer, { userId: `${post.userId}`, privacy: `${post.privacy}` });
   const cached: IPostDocument[] | null = await postCache.getFeedFromCache(keep, skip, limit);
   const posts: IPostDocument[] = cached ?? (await postService.getFeed(viewer, kind, skip, limit));
-  return { viewer, posts };
+  return { viewer, posts: await withVisibleCounts(viewer, posts) };
 }
 
 export class Get {
