@@ -155,7 +155,7 @@ Notes:
 
 In production, `npm start` runs `pm2 start ./build/src/app.js -i 5`: a **cluster of 5 processes** per host. Several hosts can run behind a load balancer. No deployment is defined yet (see [10-configuration-and-deployment.md](10-configuration-and-deployment.md#103-deployment)).
 
-The queue workers run either **inside every API process** (the default) or in **separate worker processes**: start the API with `RUN_WORKERS=false` and run [`src/worker.ts`](../src/worker.ts) (`npm run start:worker`, or `make dev-worker` locally) as many times as needed. A worker process connects MongoDB and Redis, imports every queue and starts its workers, but has no HTTP or Socket.IO server; notifications that jobs emit go through the Socket.IO Redis emitter to the API processes ([05-queues-and-workers.md §5.5](05-queues-and-workers.md#55-notification-fan-out-from-workers)). Heavy jobs (image uploads, emails) then don't compete with request handling.
+The queue workers run either **inside every API process** (the default) or in **separate worker processes**: start the API with `RUN_WORKERS=false` and run [`src/worker.ts`](../src/worker.ts) (`npm run start:worker`, or locally `make dev-worker`, or the `worker` container of `make app-up-split`) as many times as needed. A worker process connects MongoDB and Redis, imports every queue and starts its workers, but has no HTTP or Socket.IO server; notifications that jobs emit go through the Socket.IO Redis emitter to the API processes ([05-queues-and-workers.md §5.5](05-queues-and-workers.md#55-notification-fan-out-from-workers)). Heavy jobs (image uploads, emails) then don't compete with request handling.
 
 ```mermaid
 flowchart LR

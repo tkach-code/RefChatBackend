@@ -162,4 +162,4 @@ The recipient's settings are read from **Redis** (`users:{userTo}.notifications`
 - Dashboard: `http://localhost:5000/queues`. It lists every queue with failed, active and completed jobs, and lets you retry.
 - Raw keys: `redis-cli --scan --pattern 'bullmq:*'`. Keys under `bull:*` are leftovers from the old Bull queues; BullMQ never reads them and they can be deleted.
 - Failed jobs are not alerted on. Check Bull Board after changing a service.
-- Separate workers: `RUN_WORKERS=false npm run dev` for the API and `make dev-worker` (`npm run dev:worker`) for the jobs. With the API alone, jobs wait in `bullmq:<queue>:wait` until a worker starts.
+- Separate workers: `RUN_WORKERS=false npm run dev` for the API and `make dev-worker` (`npm run dev:worker`) for the jobs. In Docker, `make app-up-split` does the same with an api and a worker container ([10-configuration-and-deployment.md](10-configuration-and-deployment.md#running-the-backend-in-docker)). With the API alone, jobs wait in `bullmq:<queue>:wait` until a worker starts.

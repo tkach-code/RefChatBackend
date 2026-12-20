@@ -57,18 +57,24 @@ Instead of `npm run dev`, the backend can run in a container: `make app-up` buil
 | Command | Does |
 |---|---|
 | `make app-up` | Build the image, start the backend and every service, and restart Kong so it proxies to the container. Clients use `http://localhost:8000`; `http://localhost:5000` reaches the container directly, from this machine only |
-| `make app-logs` | Follow the backend's logs (bunyan JSON) |
+| `make app-up-split` | Like `make app-up`, but the queue workers run in a `worker` container of their own (compose profile `workers`, `node build/src/worker.js`, same image) and the API container only enqueues jobs |
+| `make app-logs` | Follow the backend's logs (bunyan JSON), the worker's included |
 | `make app-restart` | Recreate the container without rebuilding, so it reads `.env` again (after `make openinary-key`, for example) |
 | `make app-build` | Build the image only |
-| `make app-down` | Stop and remove the backend container, and restart Kong so it goes back to the API on the host; the other services keep running |
+| `make app-down` | Stop and remove the backend containers (api and worker), and restart Kong so it goes back to the API on the host; the other services keep running |
 
 - The container reads `.env`, but compose sets the service addresses to the containers: `DATABASE_URL` (`mongodb:27017`, database `chat-backend`), `REDIS_HOST` (`redis:6379`), `SMTP_HOST`/`SMTP_PORT` (`mailpit:1025`) and `OPENINARY_URL` (`http://openinary:3000`). `OPENINARY_PUBLIC_URL` stays what browsers can reach.
 - Kong reaches the container directly over the compose network (`http://api:5000`). `make app-up` and `make app-down` restart Kong, which picks the container when it runs and the API on the host (`npm run dev`) otherwise. Removing the container another way (`docker compose stop api`) leaves Kong answering 502 until `make gateway-reload`.
 - Port 5000 is published on `127.0.0.1` only, for the ops pages (`/queues`, `/metrics`) and the seeder. It is the port `npm run dev` uses, so run one or the other.
-- On fresh data, Openinary prints a new API key: run `make openinary-key`, then `make app-restart`.
+- On fresh data, Openinary prints a new API key: run `make openinary-key`, then `make app-restart` (after `make app-up-split`, run that again instead).
+- **Split mode** (`make app-up-split`):
+  - It runs the API container with `RUN_WORKERS=false`: compose takes the API's `RUN_WORKERS` from `API_RUN_WORKERS`, which the target sets, else from `.env`.
+  - `make app-up` goes back to one container: it recreates the API with its workers and removes the worker containers. `make app-restart` also brings the API's workers back, so after it the API and the worker share the jobs; that is harmless, as BullMQ gives each job to one worker.
+  - Jobs notify users through the Socket.IO Redis emitter, the path a deployment with separate workers uses ([05-queues-and-workers.md §5.5](05-queues-and-workers.md#55-notification-fan-out-from-workers)). Use it to check that path locally.
+  - More workers: `npx cross-env API_RUN_WORKERS=false docker compose --profile app --profile workers up -d --no-deps --scale worker=3 worker`.
 - Code changes need `make app-up` again, which rebuilds the image. There is no watch mode: use `npm run dev` while coding.
 - The image installs packages without install scripts, so `canvas` has no native binary there and the seeder doesn't run in it. `make seed` on the host works against the container (`API_URL=http://localhost:5000/api/v1`).
-- `make down`, `make ps` and `make logs` cover the backend container too.
+- `make down`, `make ps` and `make logs` cover the backend containers too.
 
 ### Scripts
 

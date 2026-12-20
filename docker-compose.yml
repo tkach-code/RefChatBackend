@@ -3,6 +3,7 @@
 #   docker compose up -d                    # MongoDB + Redis + Mailpit + Openinary + Kong gateway
 #   docker compose --profile tools up -d    # + Mongo Express and Redis Commander UIs
 #   docker compose --profile app up -d --build   # + the backend itself, built from ./Dockerfile (make app-up)
+#   make app-up-split                       # + the backend, with its queue workers in a container of their own
 #   docker compose down                     # stop; data stays in ./.data
 #   make docker-clean                       # stop and DELETE ./.data
 #
@@ -30,6 +31,27 @@
 #   OPENINARY_PUBLIC_URL=http://localhost:8000/media   (media through the gateway)
 
 name: refchat
+
+# Settings shared by the backend containers (api, worker): .env, with the service addresses
+# switched to the containers.
+x-backend-environment: &backend-environment
+  DATABASE_URL: mongodb://admin:YH2xFchzgufv@mongodb:27017/chat-backend?authSource=admin
+  REDIS_HOST: redis://admin:YH2xFchzgufv@redis:6379
+  SMTP_HOST: mailpit
+  SMTP_PORT: 1025
+  OPENINARY_URL: http://openinary:3000
+  # What browsers load media from: never the container address above.
+  OPENINARY_PUBLIC_URL: ${OPENINARY_PUBLIC_URL:-http://localhost:8000/media}
+
+x-backend-depends-on: &backend-depends-on
+  mongodb:
+    condition: service_healthy
+  redis:
+    condition: service_healthy
+  openinary:
+    condition: service_healthy
+  mailpit:
+    condition: service_started
 
 services:
   mongodb:
@@ -177,7 +199,9 @@ services:
         set -e
         api_url="$$REFCHAT_API_URL"
         if [ -z "$$api_url" ]; then
-          if getent hosts api > /dev/null; then api_url=http://api:5000; else api_url=http://host.docker.internal:5000; fi
+          # Docker's DNS answers at once for a running container; a missing name goes on to the outside
+          # resolvers and can take 15 s or more, hence the timeout.
+          if timeout 2 getent hosts api > /dev/null; then api_url=http://api:5000; else api_url=http://host.docker.internal:5000; fi
         fi
         echo "gateway: the API is at $$api_url"
         sed -e "s|{{API_URL}}|$$api_url|g" -e "s|{{CLIENT_URL}}|$$REFCHAT_CLIENT_URL|g" /gateway/kong.yml > /tmp/kong.yml
@@ -206,28 +230,31 @@ services:
       - '127.0.0.1:5000:5000'
     env_file: .env
     environment:
-      DATABASE_URL: mongodb://admin:YH2xFchzgufv@mongodb:27017/chat-backend?authSource=admin
-      REDIS_HOST: redis://admin:YH2xFchzgufv@redis:6379
-      SMTP_HOST: mailpit
-      SMTP_PORT: 1025
-      OPENINARY_URL: http://openinary:3000
-      # What browsers load media from: never the container address above.
-      OPENINARY_PUBLIC_URL: ${OPENINARY_PUBLIC_URL:-http://localhost:8000/media}
-    depends_on:
-      mongodb:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      openinary:
-        condition: service_healthy
-      mailpit:
-        condition: service_started
+      <<: *backend-environment
+      # Run the queue workers in this process: RUN_WORKERS from .env (default true). `make app-up-split`
+      # sets API_RUN_WORKERS=false, so that the worker container runs them alone.
+      RUN_WORKERS: ${API_RUN_WORKERS:-${RUN_WORKERS:-true}}
+    depends_on: *backend-depends-on
     healthcheck:
       test: ['CMD', 'node', '-e', "fetch('http://localhost:5000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 60s
+
+  # The queue workers alone (src/worker.ts), from the api image: `make app-up-split` starts it with an
+  # api container that only enqueues jobs. No HTTP or Socket.IO server: jobs notify users through Redis.
+  # Several can run (docker compose --profile workers up -d --scale worker=3); BullMQ gives each job to one.
+  worker:
+    build: .
+    image: refchat-api:local
+    profiles: ['workers']
+    init: true
+    restart: unless-stopped
+    command: ['node', 'build/src/worker.js']
+    env_file: .env
+    environment: *backend-environment
+    depends_on: *backend-depends-on
 
   # Optional admin UIs: start with --profile tools
   mongo-express:

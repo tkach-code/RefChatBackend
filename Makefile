@@ -9,7 +9,7 @@
 COMPOSE ?= docker compose
 NPM     ?= npm
 # Every compose profile, so that down/ps/logs cover the optional services too
-ALL_PROFILES := --profile tools --profile app
+ALL_PROFILES := --profile tools --profile app --profile workers
 
 # Single-test helpers: make test-file FILE=src/features/auth/controllers/test/signin.test.ts T="should throw"
 FILE ?=
@@ -144,6 +144,12 @@ docker-clean: ## Stop services and DELETE their data in ./.data
 .PHONY: app-up
 app-up: ## Build the backend image and start it with all services; Kong (:8000) then proxies to it
 	$(COMPOSE) --profile app up -d --build
+	$(COMPOSE) --profile workers rm --stop --force worker
+	$(COMPOSE) restart kong
+
+.PHONY: app-up-split
+app-up-split: ## Like app-up, but the queue workers run in a worker container of their own
+	npx cross-env API_RUN_WORKERS=false $(COMPOSE) --profile app --profile workers up -d --build
 	$(COMPOSE) restart kong
 
 .PHONY: app-build
@@ -151,16 +157,16 @@ app-build: ## Build the backend image only
 	$(COMPOSE) --profile app build api
 
 .PHONY: app-restart
-app-restart: ## Recreate the backend container without rebuilding (picks up .env changes)
+app-restart: ## Recreate the backend container without rebuilding (rereads .env; in split mode, rerun app-up-split instead)
 	$(COMPOSE) --profile app up -d --force-recreate --no-deps api
 
 .PHONY: app-logs
-app-logs: ## Follow the backend's logs
-	$(COMPOSE) --profile app logs -f api
+app-logs: ## Follow the backend's logs (api, and worker after app-up-split)
+	$(COMPOSE) --profile app --profile workers logs -f api worker
 
 .PHONY: app-down
-app-down: ## Remove the backend container; Kong goes back to the API on the host (npm run dev)
-	$(COMPOSE) --profile app rm --stop --force api
+app-down: ## Remove the backend containers; Kong goes back to the API on the host (npm run dev)
+	$(COMPOSE) --profile app --profile workers rm --stop --force api worker
 	$(COMPOSE) restart kong
 
 ##@ Cleanup
