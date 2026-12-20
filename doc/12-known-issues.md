@@ -27,7 +27,6 @@ Links point to the line on GitHub (`#Lnn`).
 
 | Sev | Issue | Where |
 |---|---|---|
-| 🔴 | **Email errors are swallowed and can crash the process.** `sendEmail` calls `developmentEmailSender` / `productionEmailSender` without `await`. The job always "succeeds", and a send failure becomes an unhandled rejection. | [`mail.transport.ts#L21`](../src/shared/services/emails/mail.transport.ts#L21) |
 | 🔴 | `process.on('unhandleRejection')` is misspelled (should be `unhandledRejection`), so the handler never runs. On Node ≥ 15 an unhandled rejection is raised as an uncaught exception, and the `uncaughtException` handler then **exits the process**. | [`app.ts#L30`](../src/app.ts#L30) |
 | 🔴 | **Email templates are missing from the build.** `tsc` does not copy `*.ejs` to `build/`, but templates are read from `__dirname` at runtime. Production email rendering throws unless the files are copied some other way. | [08-email-and-media.md](08-email-and-media.md#templates) |
 | 🔴 | **Chat image messages cannot pass validation.** The controller uses `req.body.image`, but `image` is not in `addChatSchema`, and Joi rejects unknown keys. | [features/chat.md](features/chat.md#send-a-message) |
@@ -91,7 +90,7 @@ Versions from `npm outdated` on 2026-12-19 (Node v26.7.0, npm 12.0.2).
 | Redis | redis 4.6 → 6.x | Used by every cache class and the socket adapter. |
 | Web | express 4.18 → 5.x (+ `@types/express` 5), helmet 6 → 9 | Express 5 changes routing and error handling; recheck `express-async-errors` and the global error handler in `setupServer.ts`. |
 | Queues | `@bull-board/express` 4 → 9; remove unused `bullmq` | Optionally plan a migration from `bull` to `bullmq` as its own task. |
-| Email / media | nodemailer 6 → 10 (+ `@types/nodemailer`), `@sendgrid/mail` 7 → 8, ejs 3 → 7, cloudinary 1 → 2, canvas 2 → 3 | canvas is a native module; check build requirements on the EC2 AMI. |
+| Email / media | nodemailer 6 → 10 (+ `@types/nodemailer`), ejs 3 → 7, cloudinary 1 → 2, canvas 2 → 3 | canvas is a native module; check build requirements on the EC2 AMI. |
 | Validation / auth | joi 17 → 18, bcryptjs 2 → 3, ip 1 → 2 | Check that existing password hashes still verify after the bcryptjs upgrade. |
 | Config / misc | dotenv 16 → 18, `@faker-js/faker` 7 → 10 | faker is used only by `src/seeds.ts`; move it to devDependencies. |
 | TypeScript toolchain | typescript 4.9 → latest, typescript-transform-paths 3 → 4, tsconfig-paths 3 → 4 | Check that `tsc-alias` and the path aliases in `tsconfig.json` and `jest.config.ts` still work. Move typescript and `@jest/types` to devDependencies. |
@@ -99,3 +98,5 @@ Versions from `npm outdated` on 2026-12-19 (Node v26.7.0, npm 12.0.2).
 | Lint / format | eslint 8 → 10, `@typescript-eslint/*` 5 → 8, eslint-config-prettier 8 → 10, prettier 2 → 3 | eslint 9+ uses flat config: replace `.eslintrc.json` with `eslint.config.*`. Prettier 3 may reformat files; commit that separately. |
 
 **Step 3.** Set `engines.node` in `package.json` and pin the Node version in `deploy/userdata/user-data.sh` (it currently installs whatever NodeSource `setup_lts.x` gives) to the version the upgraded stack is tested on. Run `npm audit` after each step.
+
+**Step 4.** Update Terraform to latest version.

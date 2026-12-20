@@ -10,14 +10,14 @@ flowchart LR
     ctl -- "emailQueue.addEmailJob(name, {receiverEmail, template, subject})" --> q[(emails queue)]
     q --> w["emailWorker.addNotificationEmail"]
     w --> mt["mailTransport.sendEmail"]
-    mt -- "NODE_ENV = development | test" --> eth["nodemailer → SMTP_HOST:SMTP_PORT<br/>(Mailpit locally, Ethereal by default)"]
-    mt -- otherwise --> sg["@sendgrid/mail<br/>SENDGRID_API_KEY"]
+    mt --> mp["nodemailer → Mailpit<br/>SMTP_HOST:SMTP_PORT"]
 ```
 
 - Transport: [`src/shared/services/emails/mail.transport.ts`](../src/shared/services/emails/mail.transport.ts). The sender name is `RefChatBackend App <SENDER_EMAIL>`.
 - The template is rendered **before** enqueueing. The job carries the final HTML.
-- Development emails go to the SMTP server in `SMTP_HOST`/`SMTP_PORT` (default `smtp.ethereal.email:587`). Auth with `SENDER_EMAIL`/`SENDER_EMAIL_PASSWORD` is sent only when the password is set.
-- Locally, `docker compose up -d` starts [Mailpit](https://mailpit.axllent.org/): set `SMTP_HOST=localhost`, `SMTP_PORT=1025` and open http://localhost:8025 to see the emails.
+- Every environment sends email to [Mailpit](https://mailpit.axllent.org/) over plain SMTP (no auth, no TLS) at `SMTP_HOST`/`SMTP_PORT` (default `localhost:1025`). No email reaches a real inbox.
+- Locally, `docker compose up -d` starts Mailpit; open http://localhost:8025 to see the emails. On a deployed server, point `SMTP_HOST` at a Mailpit instance it can reach.
+- `sendEmail` awaits the send and throws `BadRequestError` on failure, so the Bull job fails and is retried.
 
 ### Templates
 

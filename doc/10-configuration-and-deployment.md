@@ -10,14 +10,13 @@ Loaded by `dotenv` in [`src/config.ts`](../src/config.ts) into the `config` sing
 |---|---|---|
 | `DATABASE_URL` | Mongo connection string | `mongodb://localhost:27017/chat-backend` |
 | `JWT_TOKEN` | JWT signing secret | `'1234'` ⚠ |
-| `NODE_ENV` | `development`/`test` → Ethereal email and non-secure cookies | `''` |
+| `NODE_ENV` | `development`/`test` → non-secure cookies | `''` |
 | `SECRET_KEY_ONE`, `SECRET_KEY_TWO` | cookie-session signing keys | `''` |
 | `CLIENT_URL` | CORS origin (HTTP + Socket.IO), reset-password link | `''` |
 | `REDIS_HOST` | Redis URL (`redis://host:6379`) for cache, Bull and the Socket.IO adapter | `''` |
 | `CLOUD_NAME`, `CLOUD_API_KEY`, `CLOUD_API_SECRET` | Cloudinary | `''` |
-| `SENDER_EMAIL`, `SENDER_EMAIL_PASSWORD` | From address; SMTP credentials (auth is skipped when the password is empty) | `''` |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE` | Development SMTP server (`localhost`/`1025` for the Mailpit container) | `smtp.ethereal.email`, `587`, `false` |
-| `SENDGRID_API_KEY`, `SENDGRID_SENDER` | SendGrid (production email) | `''` |
+| `SENDER_EMAIL` | From address | `no-reply@refchat.local` |
+| `SMTP_HOST`, `SMTP_PORT` | Mailpit SMTP server (all environments) | `localhost`, `1025` |
 | `EC2_URL` | Instance-metadata URL for `/instance` and `/fibo` | `''` |
 | `API_URL` | Used only by [`seeds.ts`](../src/seeds.ts) | — |
 
@@ -76,7 +75,7 @@ flowchart TB
     alb -- "target group → :5000 /health" --> asg
     asg --> redis
     asg -- via NAT --> mongo[("MongoDB Atlas")]
-    asg -- via NAT --> cloud[Cloudinary / SendGrid]
+    asg -- via NAT --> cloud[Cloudinary]
     cw["CloudWatch alarms<br/>scale-out / scale-in policies"] --> asg
     s3env[("S3 env bucket<br/>backend/develop/env-file.zip")] --> asg
     cd["CodeDeploy app + deployment group"] --> asg
@@ -99,7 +98,7 @@ flowchart TB
 ### Provisioning steps (summary of the project README)
 
 1. Create the S3 state bucket and put its name and region in `3-main.tf`. Create an EC2 key pair and reference it in `20-ec2_launch_config.tf` and `23-bastion_hosts.tf`. Fill in `1-variables.tf`.
-2. Create an env bucket. Put production values in `.env.develop` (`NODE_ENV=production`, Atlas `DATABASE_URL`, `API_URL=https://api.dev.<domain>`, SendGrid keys …), then `zip env-file.zip .env.develop` and upload it to `s3://<bucket>/backend/develop/`.
+2. Create an env bucket. Put production values in `.env.develop` (`NODE_ENV=production`, Atlas `DATABASE_URL`, `API_URL=https://api.dev.<domain>`, `SMTP_HOST` of a reachable Mailpit …), then `zip env-file.zip .env.develop` and upload it to `s3://<bucket>/backend/develop/`.
 3. Update the bucket names and repository URL in [`deploy/userdata/user-data.sh`](../deploy/userdata/user-data.sh) and [`update-env-file.sh`](../deploy/userdata/update-env-file.sh).
 4. In `deploy/`, run `terraform init && terraform validate && terraform fmt && terraform plan && terraform apply -auto-approve`.
 

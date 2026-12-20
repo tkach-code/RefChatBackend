@@ -20,7 +20,7 @@ Then read whatever you need:
 | Background jobs: Bull queues, job names, workers, retries | [05-queues-and-workers.md](05-queues-and-workers.md) |
 | Real-time: Socket.IO handlers and every event emitted | [06-realtime-sockets.md](06-realtime-sockets.md) |
 | Every HTTP endpoint with its controller and side effects | [07-api-reference.md](07-api-reference.md) |
-| Email (Ethereal/SendGrid, EJS templates) and media (Cloudinary) | [08-email-and-media.md](08-email-and-media.md) |
+| Email (Mailpit, EJS templates) and media (Cloudinary) | [08-email-and-media.md](08-email-and-media.md) |
 | Unit-test conventions, mocks and running tests | [09-testing.md](09-testing.md) |
 | Environment variables, local setup, AWS/Terraform and CodeDeploy | [10-configuration-and-deployment.md](10-configuration-and-deployment.md) |
 | **How-to recipes for extending the project** | [11-extending.md](11-extending.md) |

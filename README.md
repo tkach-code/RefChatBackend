@@ -27,8 +27,7 @@ RefChatBackend App backend server is an interesting real-time social network app
 - PM2
 - AWS
 - Terraform
-- Nodemailer
-- Sendgrid mail
+- Nodemailer (with Mailpit)
 - Cloudinary
 - Jest
 - Lodash
@@ -41,7 +40,7 @@ RefChatBackend App backend server is an interesting real-time social network app
 - MongoDB ([https://www.mongodb.com/docs/manual/administration/install-community/](https://www.mongodb.com/docs/manual/administration/install-community/))
 - Typescript
 - API key, secret and cloud name from cloudinary [https://cloudinary.com/](https://cloudinary.com/)
-- Local email sender and password [https://ethereal.email/](https://ethereal.email/)
+- Mailpit for email [https://mailpit.axllent.org/](https://mailpit.axllent.org/) (started by `docker compose up -d`)
 
 You'll need to copy the contents of `.env.development.example`, add to `.env` file and update with the necessary information.
 
@@ -137,7 +136,7 @@ Make sure mongodb and redis are both running on your local machine.
     - `NODE_ENV` can be set to production
     - `CLIENT_URL` can be set to the frontend application local url or actual domain
     - `API_URL` should be `https://api.dev.<your-backend-domain>` that you specified inside your terraform `variables.tf` file.
-    - `SENDGRID_API_KEY` and `SENDGRID_SENDER` should be created from sendgrid dashboard. Create an account.
+    - `SMTP_HOST` and `SMTP_PORT` should point at a Mailpit instance the server can reach.
   - after updating the `.env.develop` file, you can zip it and upload it to the new s3 bucket you created to store env files. Upload using aws cli
     - `zip env-file.zip .env.develop`. The file must be called `env-file.zip`.
     - `aws --region <your-region> s3 cp env-file.zip s3://<your-s3-bucket>/backend/develop/`
@@ -151,3 +150,11 @@ Make sure mongodb and redis are both running on your local machine.
 - It will take sometime to create the resources. If everything works well, you should be able to access the backend dev api endpoints.
 - To destroy all created resources, run
   - `terraform destroy`
+
+## Makefile commands
+
+```bash
+make install
+make up
+make dev
+```

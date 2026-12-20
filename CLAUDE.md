@@ -47,7 +47,7 @@ Each queue registers named job processors in its constructor that call a worker 
 
 **Read path**: controllers read from Redis cache first and fall back to the DB service when the cache is empty.
 
-**Email**: `email.queue` → `email.worker` → `mail.transport.ts` (nodemailer/Ethereal when `NODE_ENV` is `development` or `test`, SendGrid otherwise) with EJS templates under `src/shared/services/emails/templates/`.
+**Email**: `email.queue` → `email.worker` → `mail.transport.ts` (nodemailer to Mailpit at `SMTP_HOST`/`SMTP_PORT` in every environment) with EJS templates under `src/shared/services/emails/templates/`.
 
 ## Tests
 

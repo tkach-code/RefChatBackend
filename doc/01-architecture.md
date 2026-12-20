@@ -12,7 +12,7 @@ RefChatBackend is a single Node.js/TypeScript service, a modular monolith, that 
 - **MongoDB** (Mongoose 7) as the system of record,
 - **Redis** as both a read-through cache and the primary store for "hot" data (feed, comments, reactions, chat),
 - **Cloudinary** for image and video storage,
-- **Nodemailer/Ethereal** (dev) or **SendGrid** (prod) for email.
+- **Nodemailer → Mailpit** (local SMTP catcher) for email.
 
 ## 1.2 System context
 
@@ -27,7 +27,7 @@ flowchart LR
     redis[("Redis<br/>cache · Bull queues · socket.io adapter")]
     mongo[("MongoDB")]
     cloud["Cloudinary<br/>images / video"]
-    mail["Ethereal SMTP (dev)<br/>SendGrid (prod)"]
+    mail["Mailpit SMTP"]
 
     client -- HTTPS JSON --> api
     client <-->|WebSocket| io
@@ -197,7 +197,7 @@ Imports use aliases, not relative paths. They are defined **twice**, and both mu
 | Queues | bull 4, @bull-board/express | `shared/services/queues` (`bullmq` is listed in package.json but not used) |
 | Real-time | socket.io 4, @socket.io/redis-adapter | `shared/sockets`, [`setupServer.ts`](../src/setupServer.ts) |
 | Media | cloudinary | [`cloudinary-upload.ts`](../src/shared/globals/helpers/cloudinary-upload.ts) |
-| Email | nodemailer, @sendgrid/mail, ejs | `shared/services/emails` |
+| Email | nodemailer, ejs | `shared/services/emails` |
 | Logging | bunyan (`config.createLogger(name)`) | everywhere |
 | Monitoring | swagger-stats | `/api-monitoring` |
 | Tests | jest, ts-jest | `features/*/controllers/test`, `src/mocks` |

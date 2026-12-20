@@ -1,7 +1,6 @@
 import nodemailer from 'nodemailer';
 import Mail from 'nodemailer/lib/mailer';
 import Logger from 'bunyan';
-import sendGridMail from '@sendgrid/mail';
 import { config } from '@root/config';
 import { BadRequestError } from '@global/helpers/error-handler';
 
@@ -13,32 +12,16 @@ interface IMailOptions {
 }
 
 const log: Logger = config.createLogger('mailOptions');
-sendGridMail.setApiKey(config.SENDGRID_API_KEY!);
+
+// All email goes to Mailpit over plain SMTP (no auth, no TLS); the inbox UI is on port 8025.
+const transporter: Mail = nodemailer.createTransport({
+  host: config.SMTP_HOST!,
+  port: config.SMTP_PORT!,
+  secure: false
+});
 
 class MailTransport {
   public async sendEmail(receiverEmail: string, subject: string, body: string): Promise<void> {
-    if (config.NODE_ENV === 'test' || config.NODE_ENV === 'development') {
-      this.developmentEmailSender(receiverEmail, subject, body);
-    } else {
-      this.productionEmailSender(receiverEmail, subject, body);
-    }
-  }
-
-  private async developmentEmailSender(receiverEmail: string, subject: string, body: string): Promise<void> {
-    // Ethereal by default; point SMTP_HOST/SMTP_PORT at the local Mailpit container instead.
-    // Auth is sent only when a password is set, so Mailpit works without credentials.
-    const transporter: Mail = nodemailer.createTransport({
-      host: config.SMTP_HOST!,
-      port: config.SMTP_PORT!,
-      secure: config.SMTP_SECURE!,
-      ...(config.SENDER_EMAIL_PASSWORD && {
-        auth: {
-          user: config.SENDER_EMAIL!,
-          pass: config.SENDER_EMAIL_PASSWORD!
-        }
-      })
-    });
-
     const mailOptions: IMailOptions = {
       from: `RefChatBackend App <${config.SENDER_EMAIL!}>`,
       to: receiverEmail,
@@ -48,24 +31,7 @@ class MailTransport {
 
     try {
       await transporter.sendMail(mailOptions);
-      log.info('Development email sent successfully.');
-    } catch (error) {
-      log.error('Error sending email', error);
-      throw new BadRequestError('Error sending email');
-    }
-  }
-
-  private async productionEmailSender(receiverEmail: string, subject: string, body: string): Promise<void> {
-    const mailOptions: IMailOptions = {
-      from: `RefChatBackend App <${config.SENDER_EMAIL!}>`,
-      to: receiverEmail,
-      subject,
-      html: body
-    };
-
-    try {
-      await sendGridMail.send(mailOptions);
-      log.info('Production email sent successfully.');
+      log.info('Email sent successfully.');
     } catch (error) {
       log.error('Error sending email', error);
       throw new BadRequestError('Error sending email');
