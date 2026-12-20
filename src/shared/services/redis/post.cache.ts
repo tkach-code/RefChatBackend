@@ -9,12 +9,12 @@ import { IReactions } from '@reaction/interfaces/reaction.interface';
 const log: Logger = config.createLogger('postCache');
 
 // The feed ZSET 'post' and each author's 'userPosts:<uId>' ZSET are scored by the post's createdAt (ms).
-const FEED_KEY = 'post';
-const userPostsKey = (uId: string | number): string => `userPosts:${uId}`;
+export const FEED_KEY = 'post';
+export const userPostsKey = (uId: string | number): string => `userPosts:${uId}`;
 // Set once the feed has been re-scored from author uId to createdAt (see reindexPostFeed).
-const FEED_REINDEXED_KEY = 'post:feed:createdAt';
+export const FEED_REINDEXED_KEY = 'post:feed:createdAt';
 
-const postScore = (createdAt: unknown): number => {
+export const postScore = (createdAt: unknown): number => {
   const time: number = new Date(`${createdAt}`).getTime();
   return Number.isNaN(time) ? Date.now() : time;
 };
@@ -32,6 +32,52 @@ const parseCachedPost = (post: IPostDocument): IPostDocument => {
 
 export type PostCacheMultiType = string | number | Buffer | unknown[] | IPostDocument | IPostDocument[];
 
+/**
+ * The posts:{postId} hash fields of a post, with its author's uId: the same when a post is created and
+ * when the cache is rebuilt from Mongo (cache-rebuild.ts).
+ */
+export function postCacheFields(createdPost: Partial<IPostDocument>, uId: string): Record<string, string> {
+  const {
+    _id,
+    userId,
+    username,
+    avatarColor,
+    profilePicture,
+    post,
+    bgColor,
+    feelings,
+    privacy,
+    gifUrl,
+    commentsCount,
+    imgVersion,
+    imgId,
+    videoId,
+    videoVersion,
+    reactions,
+    createdAt
+  } = createdPost;
+  return {
+    _id: `${_id}`,
+    userId: `${userId}`,
+    username: `${username}`,
+    avatarColor: `${avatarColor}`,
+    profilePicture: `${profilePicture}`,
+    post: `${post}`,
+    bgColor: `${bgColor}`,
+    feelings: `${feelings}`,
+    privacy: `${privacy}`,
+    gifUrl: `${gifUrl}`,
+    commentsCount: `${commentsCount}`,
+    reactions: JSON.stringify(reactions),
+    imgVersion: `${imgVersion}`,
+    imgId: `${imgId}`,
+    videoId: `${videoId}`,
+    videoVersion: `${videoVersion}`,
+    uId: `${uId}`,
+    createdAt: `${createdAt}`
+  };
+}
+
 export class PostCache extends BaseCache {
   constructor() {
     super('postCache');
@@ -39,46 +85,8 @@ export class PostCache extends BaseCache {
 
   public async savePostToCache(data: ISavePostToCache): Promise<void> {
     const { key, currentUserId, uId, createdPost } = data;
-    const {
-      _id,
-      userId,
-      username,
-      avatarColor,
-      profilePicture,
-      post,
-      bgColor,
-      feelings,
-      privacy,
-      gifUrl,
-      commentsCount,
-      imgVersion,
-      imgId,
-      videoId,
-      videoVersion,
-      reactions,
-      createdAt
-    } = createdPost;
-
-    const dataToSave = {
-      _id: `${_id}`,
-      userId: `${userId}`,
-      username: `${username}`,
-      avatarColor: `${avatarColor}`,
-      profilePicture: `${profilePicture}`,
-      post: `${post}`,
-      bgColor: `${bgColor}`,
-      feelings: `${feelings}`,
-      privacy: `${privacy}`,
-      gifUrl: `${gifUrl}`,
-      commentsCount: `${commentsCount}`,
-      reactions: JSON.stringify(reactions),
-      imgVersion: `${imgVersion}`,
-      imgId: `${imgId}`,
-      videoId: `${videoId}`,
-      videoVersion: `${videoVersion}`,
-      uId: `${uId}`,
-      createdAt: `${createdAt}`
-    };
+    const { createdAt } = createdPost;
+    const dataToSave: Record<string, string> = postCacheFields(createdPost, uId);
 
     try {
       const postCount: (string | null)[] = await this.client.HMGET(`users:${currentUserId}`, 'postsCount');

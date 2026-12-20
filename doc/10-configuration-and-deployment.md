@@ -21,6 +21,7 @@ Loaded by `dotenv` in [`src/config.ts`](../src/config.ts) into the `config` sing
 | `SMTP_HOST`, `SMTP_PORT` | Mailpit SMTP server (all environments) | `localhost`, `1025` |
 | `OPS_USERNAME`, `OPS_PASSWORD` | HTTP Basic auth for `/queues`, `/metrics` and `/env`. With no password those pages are open in development and return 404 elsewhere | `admin`, `''` |
 | `RUN_WORKERS` | `false`: the API process only enqueues jobs, and [`src/worker.ts`](../src/worker.ts) (`dev:worker` / `start:worker`) runs them. Anything else: the API runs the workers too | `true` |
+| `REDIS_PERSISTENCE_CHECK` | `require`: refuse to start when Redis has neither AOF nor RDB snapshots on, or evicts keys ([04-redis-cache.md §4.5](04-redis-cache.md#45-consistency-model)). `warn`: log it and start, for a Redis that persists in a way the check can't see | `warn` when `NODE_ENV=development`, else `require` |
 | `API_URL` | Used only by [`seeds.ts`](../src/seeds.ts) | — |
 
 `config.validateConfig()` runs at startup and throws, listing every missing value, when a **required** variable is unset or empty. The other variables fall back to the defaults above.
@@ -69,7 +70,8 @@ No production deployment is defined in this repository. The AWS setup (Terraform
 Whatever the target, the server needs:
 
 - `npm run build`, then `npm start` (pm2, 5 processes; see [01-architecture.md §1.5](01-architecture.md#15-process-model)). To keep jobs off the API processes, set `RUN_WORKERS=false` for them and run `npm run start:worker` (one or more worker processes, on the same or another host).
-- MongoDB, Redis with persistence (Redis holds data that is not in Mongo, see [04-redis-cache.md §4.5](04-redis-cache.md#45-consistency-model)), an SMTP server and Openinary.
+- MongoDB, Redis with persistence (AOF or RDB snapshots) and `maxmemory-policy noeviction`, an SMTP server and Openinary. Queued jobs hold writes that are not in Mongo yet, so the API refuses to start without them ([04-redis-cache.md §4.5](04-redis-cache.md#45-consistency-model)). A lost cache is rebuilt from Mongo when the API starts.
+- A process manager that restarts the API when it exits: pm2 does. An API process shuts down when Redis loses the cache, so that its restart rebuilds it.
 - The required variables from §10.1, plus `NODE_ENV=production`, `OPS_PASSWORD` and the `OPENINARY_*` values.
 - HTTPS in front: in production the session cookie is `SameSite=None; Secure`, and `trust proxy` is set for one proxy hop.
 - A health check on `GET /health`.

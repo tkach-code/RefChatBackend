@@ -2,7 +2,8 @@ import mongoose from 'mongoose';
 import Logger from 'bunyan';
 import { config } from '@root/config';
 import { redisConnection } from '@service/redis/redis.connection';
-import { PostCache } from '@service/redis/post.cache';
+import { redisClient } from '@service/redis/base.cache';
+import { checkRedisPersistence } from '@service/redis/redis-persistence';
 
 const log: Logger = config.createLogger('setupDatabase');
 
@@ -17,13 +18,10 @@ const connectMongo = async (): Promise<void> => {
 };
 
 // Resolves once MongoDB and Redis are both connected, so the server starts only after that: the
-// cache classes share one Redis client and no longer connect it on demand.
+// cache classes share one Redis client and no longer connect it on demand. Rejects when Redis does not
+// persist its data and REDIS_PERSISTENCE_CHECK is 'require' (redis-persistence.ts).
 export default async (): Promise<void> => {
   await Promise.all([connectMongo(), redisConnection.connect()]);
   mongoose.connection.on('disconnected', connectMongo);
-
-  new PostCache()
-    .reindexPostFeed()
-    .then((count: number) => count && log.info(`Re-indexed ${count} cached posts by createdAt.`))
-    .catch((error) => log.error('Error re-indexing the cached post feed', error));
+  await checkRedisPersistence(redisClient);
 };

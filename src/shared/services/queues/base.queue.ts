@@ -130,3 +130,14 @@ export async function closeQueues(): Promise<void> {
   await Promise.all(workers.map((worker: Worker) => worker.close()));
   await Promise.all(queues.map((queue: Queue) => queue.close()));
 }
+
+/** Jobs not yet finished in any queue: waiting (paused ones included), running or delayed. */
+export async function pendingJobCount(): Promise<number> {
+  const counts = await Promise.all(
+    queues.map((queue: Queue) => queue.getJobCounts('waiting', 'active', 'delayed', 'prioritized', 'waiting-children'))
+  );
+  return counts.reduce(
+    (total: number, byState) => total + Object.values(byState).reduce((sum: number, count: number) => sum + count, 0),
+    0
+  );
+}

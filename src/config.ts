@@ -23,6 +23,7 @@ export class Config {
   public OPS_USERNAME: string | undefined;
   public OPS_PASSWORD: string | undefined;
   public RUN_WORKERS: boolean;
+  public REDIS_PERSISTENCE_CHECK: 'require' | 'warn';
 
   private readonly DEFAULT_DATABASE_URL = 'mongodb://admin:YH2xFchzgufv@localhost:27017/chat-backend?authSource=admin';
 
@@ -47,6 +48,11 @@ export class Config {
     // Whether the API process also runs the BullMQ workers. Set to false when they run in their own
     // process (src/worker.ts, `npm run start:worker`); the API then only enqueues jobs.
     this.RUN_WORKERS = process.env.RUN_WORKERS !== 'false';
+    // Redis holds queued jobs that are not in Mongo yet, so it must persist its data (redis-persistence.ts).
+    // 'require' (the default outside development) refuses to start without it; 'warn' only logs, for a
+    // host that persists Redis in a way the server can't see (CONFIG disabled).
+    const persistenceCheck: string = process.env.REDIS_PERSISTENCE_CHECK || (this.NODE_ENV === 'development' ? 'warn' : 'require');
+    this.REDIS_PERSISTENCE_CHECK = persistenceCheck === 'warn' ? 'warn' : 'require';
   }
 
   public createLogger(name: string): bunyan {

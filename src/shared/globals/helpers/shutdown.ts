@@ -5,9 +5,11 @@ const SHUTDOWN_TIMEOUT_MS = 10000;
 /**
  * Exits on SIGTERM, SIGINT, an uncaught exception or an unhandled rejection, after running cleanup
  * (closing queues and connections), but no later than SHUTDOWN_TIMEOUT_MS. Used by the API
- * (app.ts) and the worker process (worker.ts); pm2 restarts the process after a crash.
+ * (app.ts) and the worker process (worker.ts); pm2 restarts the process after a crash. Returns the
+ * shutdown, for a process that decides to stop itself (it runs the same cleanup on every platform,
+ * where a signal to itself would end a Windows process at once).
  */
-export function handleShutdown(log: Logger, cleanup: () => Promise<void>): void {
+export function handleShutdown(log: Logger, cleanup: () => Promise<void>): (exitCode: number) => void {
   let shuttingDown = false;
 
   const shutDown = (exitCode: number): void => {
@@ -50,4 +52,6 @@ export function handleShutdown(log: Logger, cleanup: () => Promise<void>): void 
   process.on('exit', () => {
     log.error('Exiting');
   });
+
+  return shutDown;
 }

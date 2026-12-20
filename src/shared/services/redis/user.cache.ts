@@ -10,56 +10,63 @@ const log: Logger = config.createLogger('userCache');
 type UserItem = string | ISocialLinks | INotificationSettings;
 type UserCacheMultiType = string | number | Buffer | unknown[] | IUserDocument | IUserDocument[];
 
+/**
+ * The users:{userId} hash fields of a user: the same at signup and when the cache is rebuilt from
+ * Mongo (cache-rebuild.ts). createdAt is stored as Date#toString().
+ */
+export function userCacheFields(user: Partial<IUserDocument>, createdAt: Date | string): Record<string, string> {
+  const {
+    _id,
+    uId,
+    username,
+    email,
+    avatarColor,
+    blocked,
+    blockedBy,
+    postsCount,
+    profilePicture,
+    followersCount,
+    followingCount,
+    notifications,
+    work,
+    location,
+    school,
+    quote,
+    bgImageId,
+    bgImageVersion,
+    social
+  } = user;
+  return {
+    _id: `${_id}`,
+    uId: `${uId}`,
+    username: `${username}`,
+    email: `${email}`,
+    avatarColor: `${avatarColor}`,
+    createdAt: `${createdAt}`,
+    postsCount: `${postsCount}`,
+    blocked: JSON.stringify(blocked),
+    blockedBy: JSON.stringify(blockedBy),
+    profilePicture: `${profilePicture}`,
+    followersCount: `${followersCount}`,
+    followingCount: `${followingCount}`,
+    notifications: JSON.stringify(notifications),
+    social: JSON.stringify(social),
+    work: `${work}`,
+    location: `${location}`,
+    school: `${school}`,
+    quote: `${quote}`,
+    bgImageVersion: `${bgImageVersion}`,
+    bgImageId: `${bgImageId}`
+  };
+}
+
 export class UserCache extends BaseCache {
   constructor() {
     super('userCache');
   }
 
   public async saveUserToCache(key: string, userUId: string, createdUser: IUserDocument): Promise<void> {
-    const createdAt = new Date();
-    const {
-      _id,
-      uId,
-      username,
-      email,
-      avatarColor,
-      blocked,
-      blockedBy,
-      postsCount,
-      profilePicture,
-      followersCount,
-      followingCount,
-      notifications,
-      work,
-      location,
-      school,
-      quote,
-      bgImageId,
-      bgImageVersion,
-      social
-    } = createdUser;
-    const dataToSave = {
-      _id: `${_id}`,
-      uId: `${uId}`,
-      username: `${username}`,
-      email: `${email}`,
-      avatarColor: `${avatarColor}`,
-      createdAt: `${createdAt}`,
-      postsCount: `${postsCount}`,
-      blocked: JSON.stringify(blocked),
-      blockedBy: JSON.stringify(blockedBy),
-      profilePicture: `${profilePicture}`,
-      followersCount: `${followersCount}`,
-      followingCount: `${followingCount}`,
-      notifications: JSON.stringify(notifications),
-      social: JSON.stringify(social),
-      work: `${work}`,
-      location: `${location}`,
-      school: `${school}`,
-      quote: `${quote}`,
-      bgImageVersion: `${bgImageVersion}`,
-      bgImageId: `${bgImageId}`
-    };
+    const dataToSave: Record<string, string> = userCacheFields(createdUser, new Date());
 
     try {
       await this.client.ZADD('user', { score: parseInt(userUId, 10), value: `${key}` });

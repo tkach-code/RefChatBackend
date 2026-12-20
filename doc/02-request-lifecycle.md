@@ -127,7 +127,7 @@ sequenceDiagram
 What follows from this pattern:
 
 - **The client gets success before the data is in MongoDB.** For a short time the data exists only in Redis.
-- **Redis must be treated as a primary store.** Reads come from Redis first, and many caches are never re-hydrated from MongoDB. See [04-redis-cache.md](04-redis-cache.md).
+- **Redis must persist its data.** Reads trust a non-empty cache, and queued jobs hold writes that are not in MongoDB yet. A lost cache is rebuilt from MongoDB at startup, but queued jobs lost with it are gone. See [04-redis-cache.md §4.5](04-redis-cache.md#45-consistency-model).
 - **Failed jobs** are retried 3 times with a fixed 5 s delay. After that they stay failed in Bull; inspect them at `/queues` (Bull Board).
 
 ## 2.6 Core pattern: read path (cache, then DB)

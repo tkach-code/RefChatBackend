@@ -125,7 +125,7 @@ flowchart LR
 | `users:{userId}` | HASH | signup; profile, settings and image updates; follow counts; block lists; `postsCount` | nearly everything | All user + auth fields. `blocked`, `blockedBy`, `notifications` and `social` are JSON strings. Other values are stringified. `blocked`/`blockedBy` are changed only by a Lua script (atomic, no duplicates, skips a missing hash). |
 | `post` | ZSET | `savePostToCache` | feed, counts | member `postId`, score = post `createdAt` in ms |
 | `userPosts:{uId}` | ZSET | `savePostToCache` | one author's posts and count | member `postId`, score = post `createdAt` in ms |
-| `post:feed:createdAt` | STRING | `reindexPostFeed` | `reindexPostFeed` | Marker: set once the feed was re-scored from `uId` to `createdAt` |
+| `post:feed:createdAt` | STRING | `reindexPostFeed`, the cache rebuild | `reindexPostFeed` | Marker: set once the feed was re-scored from `uId` to `createdAt` |
 | `posts:{postId}` | HASH | create/update post; `commentsCount`; `reactions` | feed | Post fields, plus the author's `uId`. `reactions` is a JSON string. |
 | `comments:{postId}` | LIST | `savePostCommentToCache` (LPUSH, newest first) | comments endpoints | JSON `ICommentDocument` |
 | `reactions:{postId}` | LIST | `savePostReactionToCache` (LPUSH) | reaction endpoints | JSON `IReactionDocument`. Changed with `posts:{postId}.reactions` and `reactionVersions:{postId}` by one Lua script, so concurrent reactions don't lose counter changes. |
@@ -136,6 +136,8 @@ flowchart LR
 | `messages:{conversationId}` | LIST | `addChatMessageToCache` (RPUSH, chronological) | messages; updates use LSET by index | JSON `IMessageData` |
 | `chatUsers` | LIST | add/remove chat users | — | JSON `IChatUsers` ("who has whose chat window open"); each change is sent only to the pair's two users |
 | `users:inBlocks` | SET | block (`updateBlockedUserPropInCache`, in its Lua script) | `user online` broadcasts and `update post` events (`usersInBlocks`, `SMISMEMBER`) | ids of users who are or were in a block; never pruned |
+| `cache:complete` | STRING | the cache rebuild ([`cache-rebuild.ts`](../src/shared/services/redis/cache-rebuild.ts)) | API startup, and every 15 s | Marker: the cache holds everything in Mongo (time of the last rebuild). Missing → rebuild ([§4.5](#45-consistency-model)) |
+| `cache:rebuild:lock` | STRING, TTL 30 min | the cache rebuild | other API processes at startup | The process rebuilding the cache (`SET NX`); the others wait |
 | `{presence}:online` | ZSET | `PresenceCache` (socket `setup` / `disconnect`, sweeps) | `user online` broadcasts | member `userId`, score = connected sockets across all processes; removed at 0 |
 | `{presence}:instances` | SET | `PresenceCache.heartbeat` | sweeps | ids (`host:pid:uuid`) of the API processes tracking sockets |
 | `{presence}:sockets:{instanceId}` | HASH | `PresenceCache` | sweeps | socketId → userId for the sockets one process counted |
@@ -166,7 +168,11 @@ Both paths return at most `PAGE_SIZE` items per page (10 posts, 12 users), and p
 ## 4.5 Consistency model
 
 - Redis is written **synchronously** during the request; Mongo is written **asynchronously** by workers.
-- Redis is **never re-filled** from Mongo. After a Redis flush, reads fall back to Mongo, but writes such as new comments go only into fresh Redis lists. Endpoints that return a cache hit when the list is non-empty will then show only the new items. Treat Redis data as durable. Whatever runs Redis in production needs persistence (AOF or RDB snapshots).
+- Reads trust a non-empty cache list, so a cache that lost data would serve only what was written after the loss. The marker key `cache:complete` says the cache is whole. [`cache-rebuild.ts`](../src/shared/services/redis/cache-rebuild.ts) handles a lost cache:
+  - **At startup** an API process runs `ensureCacheComplete` after starting its workers and before it serves. With no marker (a new or flushed Redis), one process takes `cache:rebuild:lock` and the others wait for it. It waits up to 2 minutes for queued jobs to reach Mongo, deletes the cache keys (never `bullmq:*`, `{presence}:*` or the markers), and rebuilds them from Mongo in the formats of the cache classes (`userCacheFields`, `postCacheFields`). The rebuild covers users, the feed and posts, comments, reactions (not removal markers), follows, chat lists and messages, and `users:inBlocks`. It then sets the marker. Not rebuilt: `chatUsers` (open chat windows, only in Redis) and `reactionVersions:*` (a new change gets a newer version anyway). Counters come from the Mongo documents.
+  - **While running**, each API process checks the marker every 15 s. If it is gone, the process shuts down outside development, and its restart rebuilds the cache; in development it logs an error. Writes made in those seconds can be missing from the rebuilt lists or appear twice there until the next rebuild.
+  - To rebuild on purpose, delete `cache:complete` and restart the API.
+- The rebuild cannot bring back queued jobs that Redis lost, and an evicting Redis drops keys without notice. So Redis must persist its data (AOF or RDB snapshots) and use `maxmemory-policy noeviction`. At startup `checkRedisPersistence` ([`redis-persistence.ts`](../src/shared/services/redis/redis-persistence.ts)) reads `INFO` and `CONFIG GET save`, and refuses to start when neither is on or keys are evicted. When `CONFIG` is not allowed (many managed services), AOF must show in `INFO`, or `REDIS_PERSISTENCE_CHECK=warn` turns the refusal into a warning ([10-configuration-and-deployment.md §10.1](10-configuration-and-deployment.md#101-environment-variables)). In development it only warns.
 - Counters (`postsCount`, `followersCount`, `commentsCount`, `reactions`) are maintained separately in Redis and Mongo and can drift.
 - Reaction counters are computed on the server in both stores: Redis adjusts the stored counts by the user's old and new reaction, Mongo uses `$inc` with the type found in the `Reaction` collection.
 

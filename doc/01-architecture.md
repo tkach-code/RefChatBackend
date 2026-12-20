@@ -121,8 +121,11 @@ sequenceDiagram
         DB->>Redis: redisConnection.connect() (shared cache client; retries until Redis answers)
     end
     Note over DB,Mongo: on 'disconnected' → mongoose.connect again
-    DB-)Redis: reindexPostFeed() (background)
+    DB->>Redis: checkRedisPersistence() (AOF or RDB, noeviction; refuses to start unless REDIS_PERSISTENCE_CHECK=warn)
     App->>App: startWorkers() (only when RUN_WORKERS is not false)
+    App->>Redis: ensureCacheComplete() (no cache:complete → wait for queued jobs, rebuild the cache from Mongo)
+    App-)Redis: reindexPostFeed() (background)
+    App->>App: watchForCacheLoss() (every 15 s; cache:complete gone → shut down outside development)
     App->>Srv: new ChatServer(express()).start()
     Srv->>Srv: securityMiddleware (query parser, cookie-session, helmet, cors)
     Srv->>Srv: standardMiddleware (compression, json 50mb, urlencoded, hpp)
@@ -135,7 +138,7 @@ sequenceDiagram
     Srv->>Srv: register socket handlers (post, follower, user, chat, notification, image)
 ```
 
-The server starts listening only after MongoDB and Redis are connected: the cache classes share one Redis client and do not connect it on demand. While Redis is unreachable at startup, the process waits and logs a `redisClient` error for each retry.
+The server starts listening only after MongoDB and Redis are connected: the cache classes share one Redis client and do not connect it on demand. While Redis is unreachable at startup, the process waits and logs a `redisClient` error for each retry. It also waits until the cache is complete, rebuilding it from MongoDB when Redis lost it ([04-redis-cache.md §4.5](04-redis-cache.md#45-consistency-model)). The worker process ([`src/worker.ts`](../src/worker.ts)) runs the persistence check but not the rebuild: the rebuild waits for its jobs.
 
 Notes:
 
