@@ -6,6 +6,7 @@ import { followerService } from '@service/db/follower.service';
 import { UserModel } from '@user/models/user.schema';
 import { PostModel } from '@post/models/post.schema';
 import {
+  audienceWithout,
   canSeePost,
   emitOutsideAudience,
   emitToAudience,
@@ -13,6 +14,7 @@ import {
   getViewer,
   hiddenUserIds,
   IViewer,
+  onlineViewersInBlocks,
   postAudience,
   withoutHiddenUsernames,
   withVisibleCounts
@@ -20,6 +22,8 @@ import {
 import { CommentsModel } from '@comment/models/comment.schema';
 import { ReactionModel } from '@reaction/models/reaction.schema';
 import { IPostDocument } from '@post/interfaces/post.interface';
+import { PresenceCache } from '@service/redis/presence.cache';
+import { FollowerCache } from '@service/redis/follower.cache';
 
 jest.mock('@service/queues/base.queue');
 jest.mock('@service/redis/base.cache', () => ({
@@ -148,6 +152,23 @@ describe('visibility', () => {
 
     it('Private: the author', async () => {
       expect(await postAudience({ userId: AUTHOR, privacy: 'Private' })).toEqual({ only: [AUTHOR] });
+    });
+  });
+
+  describe('narrowing an audience', () => {
+    it('should take users out of either kind of audience', () => {
+      expect(audienceWithout({ only: [ME, AUTHOR] }, [AUTHOR])).toEqual({ only: [ME] });
+      expect(audienceWithout({ allExcept: [BLOCKED] }, [ME, BLOCKED])).toEqual({ allExcept: [BLOCKED, ME] });
+    });
+
+    it('should find the online audience members who are or were in a block', async () => {
+      jest.spyOn(PresenceCache.prototype, 'getOnlineUsers').mockResolvedValue([ME, AUTHOR, BLOCKED]);
+      const inBlocks = jest.spyOn(FollowerCache.prototype, 'usersInBlocks').mockResolvedValue([ME]);
+
+      expect(await onlineViewersInBlocks({ allExcept: [BLOCKED] })).toEqual([ME]);
+      expect(inBlocks).toHaveBeenCalledWith([ME, AUTHOR]);
+      await onlineViewersInBlocks({ only: [AUTHOR, FOLLOWER] });
+      expect(inBlocks).toHaveBeenLastCalledWith([AUTHOR]);
     });
   });
 

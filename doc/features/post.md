@@ -69,7 +69,7 @@ sequenceDiagram
 | `PUT /post/image/:postId` | If the body has `imgId` and `imgVersion`, the update keeps that image. Otherwise it uploads `image` and replaces it. |
 | `PUT /post/video/:postId` | Same, for `videoId`/`videoVersion` vs `video`. |
 
-All three call `postCache.updatePostInCache` (HSET fields, then `HGETALL`), emit `update post` with `(post, 'posts')` and queue `updatePostInDB` (`$set`). A new image also queues `addImageToDB`.
+All three call `postCache.updatePostInCache` (HSET fields, then `HGETALL`), emit `update post` with `(post, 'posts')` (viewers who hide someone get their own counts, see [privacy](../13-privacy-and-blocking.md)) and queue `updatePostInDB` (`$set`). A new image also queues `addImageToDB`.
 
 ## Delete
 

@@ -58,7 +58,7 @@ flowchart LR
   - `emitToAudience` sends to the matching `user:<id>` rooms. An empty `only` sends nothing, because `io.to([])` would reach every socket.
   - When an update narrows a post, `emitOutsideAudience` sends `delete post` to everyone outside the new audience, so their clients drop it.
   - The client-driven `reaction`/`comment` relays are dropped when the sender may not see the post. Otherwise they go to the post's audience minus the users in a block with the sender.
-- **Counters.** A post's `commentsCount` and `reactions` are stored once for everyone. `withVisibleCounts(viewer, posts)` lowers them on the way out for a viewer who hides someone: two Mongo aggregates count the hidden users' comments, and their reactions by `countedType`, on the page's posts. They never go below zero. Feeds and profile posts apply it. Viewers who hide nobody skip it, at no cost. Mongo trails the cache by the seconds a queued job takes, so a comment or reaction that a hidden user has just added can show in the count for those seconds.
+- **Counters.** A post's `commentsCount` and `reactions` are stored once for everyone. `withVisibleCounts(viewer, posts)` lowers them on the way out for a viewer who hides someone: two Mongo aggregates count the hidden users' comments, and their reactions by `countedType`, on the page's posts. They never go below zero. Feeds and profile posts apply it. Viewers who hide nobody skip it, at no cost. Mongo trails the cache by the seconds a queued job takes, so a comment or reaction that a hidden user has just added can show in the count for those seconds. An edited post's `update post` event follows the same rule: `onlineViewersInBlocks(audience)` finds the online audience members in `users:inBlocks`, each of them gets a copy with `withVisibleCounts` in their `user:<id>` room, and the rest of the audience gets the post as stored.
 - **Notifications.** Comment and reaction notifications go to the post's author from `getPostAccess`. The `userTo` the client sends is ignored, so a blocked user can't aim a notification at the blocker through someone else's post.
 - **Block writes.**
   - `updateBlockedUserPropInCache` is one Lua script per user hash. It is atomic, never duplicates an id, and skips a user who is not cached, so it can't create a half-filled hash.
@@ -94,4 +94,4 @@ The cached user hash and the Mongo user hold private fields: the email, the bloc
 
 ## 13.5 Not covered
 
-See [12-known-issues.md](12-known-issues.md#privacy-and-blocking-gaps) for what the rules do not reach yet: old notifications, and the counters inside `update post` events.
+See [12-known-issues.md](12-known-issues.md#privacy-and-blocking-gaps) for what the rules do not reach yet, such as old notifications.

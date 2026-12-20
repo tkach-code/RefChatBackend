@@ -25,7 +25,6 @@ The rules in [13-privacy-and-blocking.md](13-privacy-and-blocking.md) cover the 
 
 | Sev | Issue | Where |
 |---|---|---|
-| 🟡 | **`update post` events carry the stored counters.** One payload goes to the whole audience, so a viewer who hides some commenters sees the full `commentsCount` and `reactions` after a live edit until the next fetch, which leaves those users out ([13.2](13-privacy-and-blocking.md#132-how-it-works)). | [`post-events.ts`](../src/features/post/controllers/post-events.ts) |
 | 🟡 | **A block of a user who is not in the Redis cache waits for its job.** The Lua update skips a missing user hash, so the block takes effect once the queued Mongo job has run (seconds). Users are cached at signup, so this needs an evicted hash. | [`follower.cache.ts`](../src/shared/services/redis/follower.cache.ts) |
 | 🟡 | **Notifications from before a block stay**, with the other user's name and picture. New ones can't be created. | [`notification.service.ts`](../src/shared/services/db/notification.service.ts) |
 | 🟡 | **`/user/all` pages can be short**, by the number of users in a block with the viewer on that page, and `totalUsers` counts them. Feeds don't have this problem (they walk the feed), but a deep feed page reads every post id before it: fine at this scale, a per-viewer index if feeds grow large. | [`get-profile.ts`](../src/features/user/controllers/get-profile.ts), [`post.cache.ts`](../src/shared/services/redis/post.cache.ts) |

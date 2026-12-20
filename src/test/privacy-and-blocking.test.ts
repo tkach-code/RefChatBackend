@@ -9,6 +9,7 @@ import {
   getViewer,
   hiddenUserIds,
   isBlockedBetween,
+  onlineViewersInBlocks,
   postAudience,
   userAudience,
   withVisibleCounts
@@ -276,6 +277,28 @@ describe('privacy and blocking', () => {
       await GetProfile.prototype.profileAndPosts(request({ params: { userId: OTHER, username: 'Other', uId: '1' } }), res);
       expect(withVisibleCounts).toHaveBeenCalledWith(hiding, [post]);
       expect((res.json as jest.Mock).mock.calls[0][0].posts).toEqual([adjusted]);
+    });
+
+    it('should send an edited post with their own counts to viewers in a block, and as stored to everyone else', async () => {
+      jest.spyOn(PostCache.prototype, 'getPostOwnerFromCache').mockResolvedValue(ME);
+      jest.spyOn(PostCache.prototype, 'updatePostInCache').mockResolvedValue(post);
+      jest.mocked(postAudience).mockResolvedValueOnce({ allExcept: [BLOCKED_ID] });
+      jest.mocked(onlineViewersInBlocks).mockResolvedValueOnce([ME]);
+      jest.mocked(getViewer).mockResolvedValueOnce(hiding);
+      jest.mocked(withVisibleCounts).mockResolvedValueOnce([adjusted]);
+      const toEmit = jest.fn();
+      const exceptEmit = jest.fn();
+      jest.spyOn(postServer.socketIOPostObject, 'to').mockReturnValue({ emit: toEmit } as never);
+      jest.spyOn(postServer.socketIOPostObject, 'except').mockReturnValue({ emit: exceptEmit } as never);
+
+      await Update.prototype.posts(request({ body: { post: 'edited' }, params: { postId: POST_ID } }), response());
+
+      expect(onlineViewersInBlocks).toHaveBeenCalledWith({ allExcept: [BLOCKED_ID] });
+      expect(postServer.socketIOPostObject.except).toHaveBeenCalledWith([`user:${BLOCKED_ID}`, `user:${ME}`]);
+      expect(exceptEmit).toHaveBeenCalledWith('update post', post, 'posts');
+      expect(withVisibleCounts).toHaveBeenCalledWith(hiding, [post]);
+      expect(postServer.socketIOPostObject.to).toHaveBeenCalledWith(`user:${ME}`);
+      expect(toEmit).toHaveBeenCalledWith('update post', adjusted, 'posts');
     });
   });
 

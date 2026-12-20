@@ -11,6 +11,11 @@ import { UserModel } from '@user/models/user.schema';
 import { NotFoundError } from '@global/helpers/error-handler';
 import { Helpers } from '@global/helpers/helpers';
 import { userRoom } from '@socket/auth';
+import { PresenceCache } from '@service/redis/presence.cache';
+import { FollowerCache } from '@service/redis/follower.cache';
+
+const presenceCache: PresenceCache = new PresenceCache();
+const followerCache: FollowerCache = new FollowerCache();
 
 // Who may see what (doc/13-privacy-and-blocking.md):
 // - A post is seen by its author, and otherwise by: everyone (Public), the author's followers
@@ -240,6 +245,30 @@ export async function postAudience(post: IPostAccess): Promise<Audience> {
 /** The users who may see userId's profile: everyone except those in a block with them. */
 export async function userAudience(userId: string): Promise<Audience> {
   return { allExcept: [...(await hiddenUserIds(userId))] };
+}
+
+/** Whether userId is in the audience. */
+export function audienceIncludes(audience: Audience, userId: string): boolean {
+  return 'only' in audience ? audience.only.includes(`${userId}`) : !audience.allExcept.includes(`${userId}`);
+}
+
+/** The audience without the given users. */
+export function audienceWithout(audience: Audience, userIds: string[]): Audience {
+  if ('only' in audience) {
+    const left = new Set(userIds.map(String));
+    return { only: audience.only.filter((id) => !left.has(id)) };
+  }
+  return { allExcept: [...new Set([...audience.allExcept, ...userIds.map(String)])] };
+}
+
+/**
+ * The online users of an audience who are or were in a block (users:inBlocks): only they can hide
+ * someone, so only they may need counts other than the stored ones (withVisibleCounts). A user who
+ * is offline gets no event anyway.
+ */
+export async function onlineViewersInBlocks(audience: Audience): Promise<string[]> {
+  const online: string[] = (await presenceCache.getOnlineUsers()).filter((id) => audienceIncludes(audience, id));
+  return followerCache.usersInBlocks(online);
 }
 
 const rooms = (userIds: string[]): string[] => userIds.map((id) => userRoom(id));

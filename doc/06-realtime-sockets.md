@@ -41,7 +41,7 @@ Private events go only to the rooms of the users involved: `io.to(userRoom(id))`
 | Event | Payload | Delivered to | Emitted from |
 |---|---|---|---|
 | `add post` | `IPostDocument` | who may see the post (author; followers for `Followers`; everyone but users in a block with the author for `Public`) | [create-post](../src/features/post/controllers/create-post.ts) |
-| `update post` | `IPostDocument`, `'posts'` | who may see the post. Everyone else gets `delete post` with its id, so a post that became less visible disappears | [update-post](../src/features/post/controllers/update-post.ts) |
+| `update post` | `IPostDocument`, `'posts'` | who may see the post. Online viewers who are or were in a block get their own copy, with `commentsCount` and `reactions` leaving out the users they hide ([13.2](13-privacy-and-blocking.md#132-how-it-works)). Everyone else gets `delete post` with its id, so a post that became less visible disappears | [update-post](../src/features/post/controllers/update-post.ts) |
 | `delete post` | `postId` | everyone | [delete-post](../src/features/post/controllers/delete-post.ts) |
 | `update like` | `IReactionDocument` | who may see the post, minus users in a block with the sender | relay of client `reaction` (dropped if the sender may not see the post) |
 | `update comment` | `ICommentDocument` | as `update like` | relay of client `comment` |
