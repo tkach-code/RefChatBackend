@@ -27,7 +27,7 @@ sequenceDiagram
     participant C as Client
     participant SU as SignUp.create
     participant AS as authService
-    participant CL as Cloudinary
+    participant CL as Openinary
     participant UC as UserCache
     participant AQ as authQueue
     participant UQ as userQueue
@@ -37,7 +37,7 @@ sequenceDiagram
         SU-->>C: 400 Invalid credentials
     end
     SU->>SU: authObjectId, userObjectId = new ObjectId(), uId = random 12 digits
-    SU->>CL: uploads(avatarImage, public_id=userObjectId, overwrite, invalidate)
+    SU->>CL: uploadImage(avatarImage, 'profile') → profilePicture = url
     SU->>UC: saveUserToCache(userObjectId, uId, userData)<br/>ZADD user + HSET users:{id}
     SU->>AQ: addAuthUserToDB {value: authData}
     SU->>UQ: addUserToDB {value: userData}

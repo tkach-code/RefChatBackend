@@ -7,13 +7,13 @@ import { newPost, postMockRequest, postMockResponse } from '@root/mocks/post.moc
 import { postQueue } from '@service/queues/post.queue';
 import { Create } from '@post/controllers/create-post';
 import { PostCache } from '@service/redis/post.cache';
-import { CustomError } from '@global/helpers/error-handler';
-import * as cloudinaryUploads from '@global/helpers/cloudinary-upload';
+import { BadRequestError, CustomError } from '@global/helpers/error-handler';
+import * as mediaUpload from '@global/helpers/media-upload';
 
 jest.useFakeTimers();
 jest.mock('@service/queues/base.queue');
 jest.mock('@service/redis/post.cache');
-jest.mock('@global/helpers/cloudinary-upload');
+jest.mock('@global/helpers/media-upload');
 
 Object.defineProperties(postServer, {
   socketIOPostObject: {
@@ -73,9 +73,7 @@ describe('Create', () => {
       newPost.image = 'data:text/plain;base64,SGVsbG8sIFdvcmxkIQ==';
       const req: Request = postMockRequest(newPost, authUserPayload) as Request;
       const res: Response = postMockResponse();
-      jest
-        .spyOn(cloudinaryUploads, 'uploads')
-        .mockImplementation((): any => Promise.resolve({ version: '', public_id: '', message: 'Upload error' }));
+      jest.spyOn(mediaUpload, 'uploadImage').mockRejectedValue(new BadRequestError('Upload error'));
 
       Create.prototype.postWithImage(req, res).catch((error: CustomError) => {
         expect(error.statusCode).toEqual(400);
@@ -90,7 +88,9 @@ describe('Create', () => {
       jest.spyOn(postServer.socketIOPostObject, 'emit');
       const spy = jest.spyOn(PostCache.prototype, 'savePostToCache');
       jest.spyOn(postQueue, 'addPostJob');
-      jest.spyOn(cloudinaryUploads, 'uploads').mockImplementation((): any => Promise.resolve({ version: '1234', public_id: '123456' }));
+      jest
+        .spyOn(mediaUpload, 'uploadImage')
+        .mockImplementation((): any => Promise.resolve({ version: '1234', publicId: '123456', url: 'https://media.test/t/123456' }));
 
       await Create.prototype.postWithImage(req, res);
       const createdPost = spy.mock.calls[0][0].createdPost;

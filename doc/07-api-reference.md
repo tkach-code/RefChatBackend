@@ -5,7 +5,7 @@
 - Base path: `/api/v1` (the root-level health and ops routes are the exception).
 - Auth: 🔓 public · 🔒 requires the `session` cookie holding a valid JWT (see [02-request-lifecycle.md](02-request-lifecycle.md#22-authentication)).
 - Sample requests: [`endpoints/*.http`](../endpoints) (VS Code REST Client / JetBrains HTTP client format).
-- **Side effects** legend: **C** = Redis cache write · **Q** = queue job · **S** = socket emit · **E** = email · **U** = Cloudinary upload.
+- **Side effects** legend: **C** = Redis cache write · **Q** = queue job · **S** = socket emit · **E** = email · **U** = Openinary upload.
 
 ## Ops and health (root, no prefix)
 
@@ -109,7 +109,7 @@ Feature guide: [features/images.md](features/images.md)
 |---|---|---|---|---|
 | GET | `/images/:userId` | [`Get.images`](../src/features/images/controllers/get-images.ts) | — | Mongo only |
 | POST | `/images/profile` | [`Add.profileImage`](../src/features/images/controllers/add-image.ts) | `addImageSchema` {image} | U (public_id = userId, overwrite), C `profilePicture`, S `update user`, Q `addUserProfileImageToDB` |
-| POST | `/images/background` | `Add.backgroundImage` | `addImageSchema` {image: data URL **or** an existing Cloudinary URL} | U (if data URL), C, S, Q `updateBGImageInDB` |
+| POST | `/images/background` | `Add.backgroundImage` | `addImageSchema` {image: data URL **or** an existing Openinary URL (`{OPENINARY_PUBLIC_URL}/t/...`, else 400)} | U (if data URL), C, S, Q `updateBGImageInDB` |
 | DELETE | `/images/:imageId` | [`Delete.image`](../src/features/images/controllers/delete-image.ts) | — | S `delete image`, Q `removeImageFromDB` |
 | DELETE | `/images/background/:bgImageId` | `Delete.backgroundImage` | — | C clears bg fields, S, Q `removeImageFromDB` |
 

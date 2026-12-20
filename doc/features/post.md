@@ -17,7 +17,7 @@
 
 `IPostDocument` fields: `post` (text), `bgColor`, `feelings`, `privacy` (`Public` \| `Private` \| `Followers`, per [`endpoints/posts.http`](../../endpoints/posts.http)), `gifUrl`, `profilePicture`, `imgId`/`imgVersion`, `videoId`/`videoVersion`, `commentsCount`, `reactions {like, love, happy, wow, sad, angry}`, plus the author's denormalized `userId`, `username`, `email` and `avatarColor`.
 
-A Cloudinary URL is rebuilt on the client from `imgVersion` + `imgId` (or `videoVersion` + `videoId`).
+The client builds the media URL as `{OPENINARY_PUBLIC_URL}/t/{imgId}` (or `{videoId}`): the id is the Openinary path, e.g. `posts/{uuid}.png`. The `*Version` field is the upload time in seconds and is not part of the URL.
 
 ## Create
 
@@ -26,14 +26,14 @@ sequenceDiagram
     autonumber
     participant C as Client
     participant Cr as Create
-    participant CL as Cloudinary
+    participant CL as Openinary
     participant IO as socketIOPostObject
     participant PC as PostCache
     participant PQ as postQueue
     participant IQ as imageQueue
     C->>Cr: POST /post | /post/image/post | /post/video/post
     opt image / video
-        Cr->>CL: uploads(image) / videoUpload(video)
+        Cr->>CL: uploadImage(image, 'posts') / uploadVideo(video, 'posts')
     end
     Cr->>Cr: build IPostDocument (_id = new ObjectId, counters = 0)
     Cr->>IO: emit('add post', post)

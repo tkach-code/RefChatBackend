@@ -14,7 +14,9 @@ Loaded by `dotenv` in [`src/config.ts`](../src/config.ts) into the `config` sing
 | `SECRET_KEY_ONE`, `SECRET_KEY_TWO` | cookie-session signing keys | `''` |
 | `CLIENT_URL` | CORS origin (HTTP + Socket.IO), reset-password link | `''` |
 | `REDIS_HOST` | Redis URL (`redis://host:6379`) for cache, Bull and the Socket.IO adapter | `''` |
-| `CLOUD_NAME`, `CLOUD_API_KEY`, `CLOUD_API_SECRET` | Cloudinary | `''` |
+| `OPENINARY_URL` | Openinary API the server uploads to | `http://localhost:4000` |
+| `OPENINARY_PUBLIC_URL` | Base URL clients load media from (`{base}/t/{path}`), when it differs from `OPENINARY_URL` | `OPENINARY_URL` |
+| `OPENINARY_API_KEY` | Openinary API key (`make openinary-key` fills it in locally); empty → startup warning, uploads fail with 503 | `''` |
 | `SENDER_EMAIL` | From address | `no-reply@refchat.local` |
 | `SMTP_HOST`, `SMTP_PORT` | Mailpit SMTP server (all environments) | `localhost`, `1025` |
 | `EC2_URL` | Instance-metadata URL for `/instance` and `/fibo` | `''` |
@@ -26,12 +28,13 @@ To add a variable: add a property and a constructor assignment in `Config`, add 
 
 ## 10.2 Local development
 
-Prerequisites: Node 16+, Docker and a Cloudinary account (for image uploads).
+Prerequisites: Node 16+ and Docker.
 
 ```bash
-docker compose up -d                  # MongoDB :27017, Redis :6379, Mailpit SMTP :1025 / UI :8025
+docker compose up -d                  # MongoDB :27017, Redis :6379, Mailpit SMTP :1025 / UI :8025, Openinary :4000
                                       # --profile tools adds Mongo Express :8081 and Redis Commander :8082
 cp .env.development.example .env      # fill in values; NODE_ENV=development
+node tools/openinary-key.js           # = make openinary-key: copies the Openinary API key into .env
 npm install
 npm run dev                           # nodemon + ts paths, logs piped through bunyan, port 5000
 ```
@@ -75,7 +78,7 @@ flowchart TB
     alb -- "target group → :5000 /health" --> asg
     asg --> redis
     asg -- via NAT --> mongo[("MongoDB Atlas")]
-    asg -- via NAT --> cloud[Cloudinary]
+    asg -- "OPENINARY_URL (not provisioned here)" --> cloud[Openinary]
     cw["CloudWatch alarms<br/>scale-out / scale-in policies"] --> asg
     s3env[("S3 env bucket<br/>backend/develop/env-file.zip")] --> asg
     cd["CodeDeploy app + deployment group"] --> asg

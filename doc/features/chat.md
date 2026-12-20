@@ -34,17 +34,17 @@ sequenceDiagram
     autonumber
     participant C as Client (sender)
     participant A as Add.message
-    participant CL as Cloudinary
+    participant CL as Openinary
     participant IO as socketIOChatObject
     participant MC as MessageCache
     participant EQ as emailQueue
     participant CQ as chatQueue
     participant CS as chatService
-    C->>A: POST /chat/message {conversationId?, receiverId, receiver*, body, gifUrl, isRead, selectedImage, image?}
+    C->>A: POST /chat/message {conversationId?, receiverId, receiver*, body, gifUrl, isRead, selectedImage?}
     A->>A: conversationId = given or new ObjectId
     A->>A: sender = userCache.getUserFromCache(me)
-    opt selectedImage non-empty
-        A->>CL: uploads(req.body.image, public_id=userId, overwrite)
+    opt selectedImage (data URL) non-empty
+        A->>CL: uploadImage(selectedImage, 'chat') → selectedImage = url
     end
     A->>IO: emit('message received', msg), emit('chat list', msg)
     opt !isRead and receiver.notifications.messages
@@ -57,7 +57,7 @@ sequenceDiagram
     CQ->>CS: Conversation.create if new, then Message.create
 ```
 
-⚠ The controller uploads `req.body.image`, but `image` is not a key in `addChatSchema`. Joi rejects unknown keys by default, so a request that includes `image` fails with `"image" is not allowed`, and one without it uploads `undefined`. To fix chat images, add `image` to the schema.
+`selectedImage` carries the image as a data URL; the stored message holds its Openinary URL instead.
 
 ## Read
 

@@ -7,9 +7,7 @@ import { IPostDocument } from '@post/interfaces/post.interface';
 import { PostCache } from '@service/redis/post.cache';
 import { socketIOPostObject } from '@socket/post';
 import { postQueue } from '@service/queues/post.queue';
-import { UploadApiResponse } from 'cloudinary';
-import { uploads, videoUpload } from '@global/helpers/cloudinary-upload';
-import { BadRequestError } from '@global/helpers/error-handler';
+import { IMediaUploadResult, uploadImage, uploadVideo } from '@global/helpers/media-upload';
 import { imageQueue } from '@service/queues/image.queue';
 
 const postCache: PostCache = new PostCache();
@@ -54,10 +52,7 @@ export class Create {
   public async postWithImage(req: Request, res: Response): Promise<void> {
     const { post, bgColor, privacy, gifUrl, profilePicture, feelings, image } = req.body;
 
-    const result: UploadApiResponse = (await uploads(image)) as UploadApiResponse;
-    if (!result?.public_id) {
-      throw new BadRequestError(result.message);
-    }
+    const result: IMediaUploadResult = await uploadImage(image, 'posts');
 
     const postObjectId: ObjectId = new ObjectId();
     const createdPost: IPostDocument = {
@@ -73,8 +68,8 @@ export class Create {
       privacy,
       gifUrl,
       commentsCount: 0,
-      imgVersion: result.version.toString(),
-      imgId: result.public_id,
+      imgVersion: result.version,
+      imgId: result.publicId,
       videoId: '',
       videoVersion: '',
       createdAt: new Date(),
@@ -90,8 +85,8 @@ export class Create {
     postQueue.addPostJob('addPostToDB', { key: req.currentUser!.userId, value: createdPost });
     imageQueue.addImageJob('addImageToDB', {
       key: `${req.currentUser!.userId}`,
-      imgId: result.public_id,
-      imgVersion: result.version.toString()
+      imgId: result.publicId,
+      imgVersion: result.version
     });
     res.status(HTTP_STATUS.CREATED).json({ message: 'Post created with image successfully' });
   }
@@ -100,10 +95,7 @@ export class Create {
   public async postWithVideo(req: Request, res: Response): Promise<void> {
     const { post, bgColor, privacy, gifUrl, profilePicture, feelings, video } = req.body;
 
-    const result: UploadApiResponse = (await videoUpload(video)) as UploadApiResponse;
-    if (!result?.public_id) {
-      throw new BadRequestError(result.message);
-    }
+    const result: IMediaUploadResult = await uploadVideo(video, 'posts');
 
     const postObjectId: ObjectId = new ObjectId();
     const createdPost: IPostDocument = {
@@ -121,8 +113,8 @@ export class Create {
       commentsCount: 0,
       imgVersion: '',
       imgId: '',
-      videoId: result.public_id,
-      videoVersion: result.version.toString(),
+      videoId: result.publicId,
+      videoVersion: result.version,
       createdAt: new Date(),
       reactions: { like: 0, love: 0, happy: 0, sad: 0, wow: 0, angry: 0 }
     } as IPostDocument;

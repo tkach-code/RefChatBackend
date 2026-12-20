@@ -29,7 +29,7 @@ withCredentials: true
   "bgColor": "<any-hex-color-code>",
   "privacy": "Public",
   "gifUrl": "",
-  "profilePicture": "<cloudinary-user-profile-picture-url>",
+  "profilePicture": "<openinary-user-profile-picture-url>",
   "feelings": ""
 }
 
@@ -60,7 +60,7 @@ withCredentials: true,
   "bgColor": "",
   "privacy": "",
   "gifUrl": "",
-  "profilePicture": "<cloudinary-user-profile-picture-url>",
+  "profilePicture": "<openinary-user-profile-picture-url>",
   "feelings": ""
 }
 
@@ -75,7 +75,7 @@ withCredentials: true,
   "bgColor": "",
   "privacy": "",
   "gifUrl": "",
-  "profilePicture": "<cloudinary-user-profile-picture-url>",
+  "profilePicture": "<openinary-user-profile-picture-url>",
   "feelings": "",
   "imgId": "<imgId-form-post>",
   "imgVersion": "<imgVersion-for-post>",

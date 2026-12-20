@@ -6,9 +6,7 @@ import { socketIOPostObject } from '@socket/post';
 import { joiValidation } from '@global/decorators/joi-validation.decorators';
 import { postSchema, postWithImageSchema, postWithVideoSchema } from '@post/schemes/post.schemes';
 import { IPostDocument } from '@post/interfaces/post.interface';
-import { UploadApiResponse } from 'cloudinary';
-import { uploads, videoUpload } from '@global/helpers/cloudinary-upload';
-import { BadRequestError } from '@global/helpers/error-handler';
+import { IMediaUploadResult, uploadImage, uploadVideo } from '@global/helpers/media-upload';
 import { imageQueue } from '@service/queues/image.queue';
 
 const postCache: PostCache = new PostCache();
@@ -43,10 +41,7 @@ export class Update {
     if (imgId && imgVersion) {
       Update.prototype.updatePost(req);
     } else {
-      const result: UploadApiResponse = await Update.prototype.addImageToExistingPost(req);
-      if (!result.public_id) {
-        throw new BadRequestError(result.message);
-      }
+      await Update.prototype.addImageToExistingPost(req);
     }
     res.status(HTTP_STATUS.OK).json({ message: 'Post with image updated successfully' });
   }
@@ -57,10 +52,7 @@ export class Update {
     if (videoId && videoVersion) {
       Update.prototype.updatePost(req);
     } else {
-      const result: UploadApiResponse = await Update.prototype.addImageToExistingPost(req);
-      if (!result.public_id) {
-        throw new BadRequestError(result.message);
-      }
+      await Update.prototype.addImageToExistingPost(req);
     }
     res.status(HTTP_STATUS.OK).json({ message: 'Post with video updated successfully' });
   }
@@ -86,15 +78,10 @@ export class Update {
     postQueue.addPostJob('updatePostInDB', { key: postId, value: postUpdated });
   }
 
-  private async addImageToExistingPost(req: Request): Promise<UploadApiResponse> {
+  private async addImageToExistingPost(req: Request): Promise<void> {
     const { post, bgColor, feelings, privacy, gifUrl, profilePicture, image, video } = req.body;
     const { postId } = req.params;
-    const result: UploadApiResponse = image
-      ? ((await uploads(image)) as UploadApiResponse)
-      : ((await videoUpload(video)) as UploadApiResponse);
-    if (!result?.public_id) {
-      return result;
-    }
+    const result: IMediaUploadResult = image ? await uploadImage(image, 'posts') : await uploadVideo(video, 'posts');
     const updatedPost: IPostDocument = {
       post,
       bgColor,
@@ -102,10 +89,10 @@ export class Update {
       feelings,
       gifUrl,
       profilePicture,
-      imgId: image ? result.public_id : '',
-      imgVersion: image ? result.version.toString() : '',
-      videoId: video ? result.public_id : '',
-      videoVersion: video ? result.version.toString() : ''
+      imgId: image ? result.publicId : '',
+      imgVersion: image ? result.version : '',
+      videoId: video ? result.publicId : '',
+      videoVersion: video ? result.version : ''
     } as IPostDocument;
 
     const postUpdated: IPostDocument = await postCache.updatePostInCache(postId, updatedPost);
@@ -114,10 +101,9 @@ export class Update {
     if (image) {
       imageQueue.addImageJob('addImageToDB', {
         key: `${req.currentUser!.userId}`,
-        imgId: result.public_id,
-        imgVersion: result.version.toString()
+        imgId: result.publicId,
+        imgVersion: result.version
       });
     }
-    return result;
   }
 }

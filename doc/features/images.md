@@ -9,7 +9,7 @@
 | Schemes | [`images.ts`](../../src/features/images/schemes/images.ts) |
 | Model | [`image.schema.ts`](../../src/features/images/models/image.schema.ts) |
 | Interfaces | [`image.interface.ts`](../../src/features/images/interfaces/image.interface.ts) (`IFileImageDocument`, `IFileImageJobData`, `IBgUploadResponse`) |
-| Services | [`image.service.ts`](../../src/shared/services/db/image.service.ts), [`image.queue.ts`](../../src/shared/services/queues/image.queue.ts), [`image.worker.ts`](../../src/shared/workers/image.worker.ts), [`cloudinary-upload.ts`](../../src/shared/globals/helpers/cloudinary-upload.ts) |
+| Services | [`image.service.ts`](../../src/shared/services/db/image.service.ts), [`image.queue.ts`](../../src/shared/services/queues/image.queue.ts), [`image.worker.ts`](../../src/shared/workers/image.worker.ts), [`media-upload.ts`](../../src/shared/globals/helpers/media-upload.ts), [`media-url.ts`](../../src/shared/globals/helpers/media-url.ts) |
 | Socket | [`sockets/image.ts`](../../src/shared/sockets/image.ts) |
 
 The `Image` collection is a per-user **gallery**. It records every profile picture, background image and post image a user uploads. Images have no Redis cache; `GET /images/:userId` always reads Mongo.
@@ -20,27 +20,27 @@ The `Image` collection is a per-user **gallery**. It records every profile pictu
 sequenceDiagram
     participant C as Client
     participant A as Add.profileImage
-    participant CL as Cloudinary
+    participant CL as Openinary
     participant UC as UserCache
     participant IO as socketIOImageObject
     participant IQ as imageQueue
     C->>A: POST /images/profile {image: dataURL}
-    A->>CL: uploads(image, public_id=userId, overwrite, invalidate)
-    A->>UC: users:{me}.profilePicture = https://res.cloudinary.com/dyamr9ym3/image/upload/v{ver}/{id}
+    A->>CL: uploadImage(image, 'profile') → {publicId: profile/{uuid}.png, version, url}
+    A->>UC: users:{me}.profilePicture = {OPENINARY_PUBLIC_URL}/t/{publicId}
     A->>IO: emit('update user', user)
     A->>IQ: addUserProfileImageToDB {key, value: url, imgId, imgVersion}
     A-->>C: 200
     IQ-->>IQ: User.profilePicture = url, then Image.create
 ```
 
-Because `public_id = userId` with `overwrite`, every profile picture **replaces** the previous asset in Cloudinary. Old `Image` documents still point at that same public_id.
+Every upload gets a new path, so earlier profile pictures stay available and their `Image` documents still point at them.
 
 ## Background image
 
 `POST /images/background {image}` accepts either:
 
-- a **data URL**, which is uploaded and then gives `version` and `public_id`, or
-- an **existing Cloudinary URL** (picking a gallery image). In that case `version` and `publicId` are parsed from the last two path segments.
+- a **data URL**, which is uploaded to the `background` folder and gives `publicId` (the Openinary path) and `version`, or
+- an **existing Openinary URL** (picking a gallery image), `{OPENINARY_PUBLIC_URL}/t/[transformations/]{path}`. `publicId` is the path from the URL and `version` is the current time in seconds. Any other URL is rejected with 400 `Invalid image URL`.
 
 It updates `bgImageId` and `bgImageVersion` in the cache, emits `update user` with `{bgImageId, bgImageVersion, userId}`, and queues `updateBGImageInDB`. That job sets the User fields and creates an `Image` document with `bgImageId`/`bgImageVersion` filled in.
 
@@ -51,4 +51,4 @@ It updates `bgImageId` and `bgImageVersion` in the cache, emits `update user` wi
 | `DELETE /images/:imageId` | Emits `delete image`, then queues `removeImageFromDB` (deletes the `Image` doc). The profile picture and posts are untouched. |
 | `DELETE /images/background/:bgImageId` | Finds the `Image` by `bgImageId`, clears the bg fields in the cache, emits, and queues `removeImageFromDB`. **The `User.bgImageId` and `bgImageVersion` fields in Mongo are not cleared.** |
 
-Nothing is deleted from Cloudinary.
+Nothing is deleted from Openinary.

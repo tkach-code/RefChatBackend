@@ -29,5 +29,5 @@ withCredentials: true
   "userTo": "",
   "postId": "",
   "comment": "",
-  "profilePicture": "<cloudinary-user-profile-picture-url>"
+  "profilePicture": "<openinary-user-profile-picture-url>"
 }

@@ -18,7 +18,9 @@ class Application {
 
   private loadConfig(): void {
     config.validateConfig();
-    config.cloudinaryConfig();
+    if (!config.OPENINARY_API_KEY) {
+      log.warn('OPENINARY_API_KEY is not set: image and video uploads will fail.');
+    }
   }
 
   private static handleExit(): void {

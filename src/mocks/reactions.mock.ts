@@ -42,7 +42,7 @@ export const reactionData: IReactionDocument = {
   _id: '6064861bc25eaa5a5d2f9bf4',
   username: 'Danny',
   postId: '6027f77087c9d9ccb1555268',
-  profilePicture: 'https://res.cloudinary.com/ratingapp/image/upload/6064793b091bf02b6a71067a',
+  profilePicture: 'http://localhost:4000/t/profile/6064793b091bf02b6a71067a.png',
   comment: 'This is a comment',
   createdAt: new Date(),
   userTo: '60263f14648fed5246e322d9',
@@ -54,7 +54,7 @@ export const commentsData: ICommentDocument = {
   username: 'Danny',
   avatarColor: '#9c27b0',
   postId: '6027f77087c9d9ccb1555268',
-  profilePicture: 'https://res.cloudinary.com/ratingapp/image/upload/6064793b091bf02b6a71067a',
+  profilePicture: 'http://localhost:4000/t/profile/6064793b091bf02b6a71067a.png',
   comment: 'This is a comment',
   createdAt: new Date(),
   userTo: '60263f14648fed5246e322d9'

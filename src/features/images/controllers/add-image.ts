@@ -3,8 +3,8 @@ import HTTP_STATUS from 'http-status-codes';
 import { UserCache } from '@service/redis/user.cache';
 import { joiValidation } from '@global/decorators/joi-validation.decorators';
 import { addImageSchema } from '@image/schemes/images';
-import { uploads } from '@global/helpers/cloudinary-upload';
-import { UploadApiResponse } from 'cloudinary';
+import { IMediaUploadResult, uploadImage } from '@global/helpers/media-upload';
+import { mediaVersion, publicIdFromUrl } from '@global/helpers/media-url';
 import { BadRequestError } from '@global/helpers/error-handler';
 import { IUserDocument } from '@user/interfaces/user.interface';
 import { socketIOImageObject } from '@socket/image';
@@ -17,11 +17,8 @@ const userCache: UserCache = new UserCache();
 export class Add {
   @joiValidation(addImageSchema)
   public async profileImage(req: Request, res: Response): Promise<void> {
-    const result: UploadApiResponse = (await uploads(req.body.image, req.currentUser!.userId, true, true)) as UploadApiResponse;
-    if (!result?.public_id) {
-      throw new BadRequestError('File upload: Error occurred. Try again.');
-    }
-    const url = `https://res.cloudinary.com/dyamr9ym3/image/upload/v${result.version}/${result.public_id}`;
+    const result: IMediaUploadResult = await uploadImage(req.body.image, 'profile');
+    const url = result.url;
     const cachedUser: IUserDocument = (await userCache.updateSingleUserItemInCache(
       `${req.currentUser!.userId}`,
       'profilePicture',
@@ -31,8 +28,8 @@ export class Add {
     imageQueue.addImageJob('addUserProfileImageToDB', {
       key: `${req.currentUser!.userId}`,
       value: url,
-      imgId: result.public_id,
-      imgVersion: result.version.toString()
+      imgId: result.publicId,
+      imgVersion: result.version
     });
     res.status(HTTP_STATUS.OK).json({ message: 'Image added successfully' });
   }
@@ -65,22 +62,15 @@ export class Add {
   }
 
   private async backgroundUpload(image: string): Promise<IBgUploadResponse> {
-    const isDataURL = Helpers.isDataURL(image);
-    let version = '';
-    let publicId = '';
-    if (isDataURL) {
-      const result: UploadApiResponse = (await uploads(image)) as UploadApiResponse;
-      if (!result.public_id) {
-        throw new BadRequestError(result.message);
-      } else {
-        version = result.version.toString();
-        publicId = result.public_id;
-      }
-    } else {
-      const value = image.split('/');
-      version = value[value.length - 2];
-      publicId = value[value.length - 1];
+    if (Helpers.isDataURL(image)) {
+      const { version, publicId }: IMediaUploadResult = await uploadImage(image, 'background');
+      return { version, publicId };
     }
-    return { version: version.replace(/v/g, ''), publicId };
+    // An image the user already uploaded, picked by its URL.
+    const publicId: string | undefined = publicIdFromUrl(image);
+    if (!publicId) {
+      throw new BadRequestError('Invalid image URL');
+    }
+    return { version: mediaVersion(), publicId };
   }
 }

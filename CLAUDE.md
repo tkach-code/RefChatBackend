@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-A real-time social network backend built with Node.js, TypeScript, Express, MongoDB (Mongoose), Redis, Bull queues and Socket.IO. Features: auth, posts, reactions, comments, followers/blocking, private chat, image uploads (Cloudinary), and in-app/email notifications.
+A real-time social network backend built with Node.js, TypeScript, Express, MongoDB (Mongoose), Redis, Bull queues and Socket.IO. Features: auth, posts, reactions, comments, followers/blocking, private chat, image/video uploads (self-hosted Openinary), and in-app/email notifications.
 
 ## Commands
 
@@ -25,7 +25,7 @@ Run a single test file or test: `npx jest src/features/auth/controllers/test/sig
 
 npm scripts and Makefile recipes must run under both `sh` and `cmd.exe` (npm on Windows always uses `cmd.exe`; `make` from PowerShell does too): use `cross-env` for env vars, double-quoted globs (`\"src/**/*.ts\"` in package.json), bare bin names (`bunyan`, not `./node_modules/.bin/bunyan`), and in the Makefile make functions or `node -e` instead of shell syntax (`[ ]`, `if`, `rm`).
 
-Local runs need MongoDB (defaults to `mongodb://localhost:27017/chat-backend`), Redis and an SMTP server; `docker compose up -d` starts all three (Mailpit inbox at http://localhost:8025). Copy `.env.development.example` to `.env`. Every config field falls back to a default (`JWT_TOKEN` to `'1234'`), so `config.validateConfig()` never actually fails and missing variables show up later at runtime. When running locally over HTTP, comment out `sameSite: 'none'` in the cookie-session setup in `src/setupServer.ts` (and restore it before deploying).
+Local runs need MongoDB (defaults to `mongodb://localhost:27017/chat-backend`), Redis, an SMTP server and Openinary; `docker compose up -d` starts all four (Mailpit inbox at http://localhost:8025, Openinary API at http://localhost:4000). Openinary prints its API key only on first start: `make openinary-key` copies it into `.env` as `OPENINARY_API_KEY`. Copy `.env.development.example` to `.env`. Every config field falls back to a default (`JWT_TOKEN` to `'1234'`), so `config.validateConfig()` never actually fails and missing variables show up later at runtime. When running locally over HTTP, comment out `sameSite: 'none'` in the cookie-session setup in `src/setupServer.ts` (and restore it before deploying).
 
 ## Architecture
 

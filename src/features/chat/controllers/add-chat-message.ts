@@ -6,9 +6,7 @@ import { joiValidation } from '@global/decorators/joi-validation.decorators';
 import { addChatSchema } from '@chat/schemes/chat';
 import { ObjectId } from 'mongodb';
 import mongoose from 'mongoose';
-import { UploadApiResponse } from 'cloudinary';
-import { uploads } from '@global/helpers/cloudinary-upload';
-import { BadRequestError } from '@global/helpers/error-handler';
+import { IMediaUploadResult, uploadImage } from '@global/helpers/media-upload';
 import { IMessageData, IMessageNotification } from '@chat/interfaces/chat.interface';
 import { socketIOChatObject } from '@socket/chat';
 import { INotificationTemplate } from '@notification/interfaces/notification.interface';
@@ -40,12 +38,9 @@ export class Add {
 
     const sender: IUserDocument = (await userCache.getUserFromCache(`${req.currentUser!.userId}`)) as IUserDocument;
 
-    if (selectedImage.length) {
-      const result: UploadApiResponse = (await uploads(req.body.image, req.currentUser!.userId, true, true)) as UploadApiResponse;
-      if (!result?.public_id) {
-        throw new BadRequestError(result.message);
-      }
-      fileUrl = `https://res.cloudinary.com/dyamr9ym3/image/upload/v${result.version}/${result.public_id}`;
+    if (selectedImage) {
+      const result: IMediaUploadResult = await uploadImage(selectedImage, 'chat');
+      fileUrl = result.url;
     }
 
     const messageData: IMessageData = {

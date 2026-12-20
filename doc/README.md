@@ -20,7 +20,7 @@ Then read whatever you need:
 | Background jobs: Bull queues, job names, workers, retries | [05-queues-and-workers.md](05-queues-and-workers.md) |
 | Real-time: Socket.IO handlers and every event emitted | [06-realtime-sockets.md](06-realtime-sockets.md) |
 | Every HTTP endpoint with its controller and side effects | [07-api-reference.md](07-api-reference.md) |
-| Email (Mailpit, EJS templates) and media (Cloudinary) | [08-email-and-media.md](08-email-and-media.md) |
+| Email (Mailpit, EJS templates) and media (Openinary) | [08-email-and-media.md](08-email-and-media.md) |
 | Unit-test conventions, mocks and running tests | [09-testing.md](09-testing.md) |
 | Environment variables, local setup, AWS/Terraform and CodeDeploy | [10-configuration-and-deployment.md](10-configuration-and-deployment.md) |
 | **How-to recipes for extending the project** | [11-extending.md](11-extending.md) |
@@ -51,11 +51,11 @@ RefChatBackend/
 │   ├── setupServer.ts          # Express middleware, routes, error handler, HTTP + Socket.IO server
 │   ├── setupDatabase.ts        # Mongoose connect (+ reconnect), then Redis connect
 │   ├── routes.ts               # mounts every feature router under /api/v1
-│   ├── config.ts               # env → Config singleton, logger factory, Cloudinary config
+│   ├── config.ts               # env → Config singleton, logger factory, Openinary settings
 │   ├── seeds.ts                # seeds fake users through the public /signup endpoint
 │   ├── features/<feature>/     # controllers/, routes/, schemes/, models/, interfaces/
 │   ├── shared/
-│   │   ├── globals/            # auth middleware, error classes, Joi decorator, helpers, Cloudinary upload
+│   │   ├── globals/            # auth middleware, error classes, Joi decorator, helpers, Openinary upload
 │   │   ├── services/db/        # Mongoose data-access services (one per domain)
 │   │   ├── services/redis/     # cache classes (BaseCache + one per domain)
 │   │   ├── services/queues/    # Bull queues (BaseQueue + one per domain)

@@ -24,7 +24,7 @@ withCredentials: true
   "receiverId": "",
   "receiverUsername": "",
   "receiverAvatarColor": "",
-  "receiverProfilePicture": "<cloudinary-user-profile-picture-url>",
+  "receiverProfilePicture": "<openinary-user-profile-picture-url>",
   "body": "",
   "gifUrl": "",
   "isRead": false,

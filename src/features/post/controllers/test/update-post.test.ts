@@ -7,12 +7,12 @@ import { postMockData, postMockRequest, postMockResponse, updatedPost, updatedPo
 import { PostCache } from '@service/redis/post.cache';
 import { postQueue } from '@service/queues/post.queue';
 import { Update } from '@post/controllers/update-post';
-import * as cloudinaryUploads from '@global/helpers/cloudinary-upload';
+import * as mediaUpload from '@global/helpers/media-upload';
 
 jest.useFakeTimers();
 jest.mock('@service/queues/base.queue');
 jest.mock('@service/redis/post.cache');
-jest.mock('@global/helpers/cloudinary-upload');
+jest.mock('@global/helpers/media-upload');
 
 Object.defineProperties(postServer, {
   socketIOPostObject: {
@@ -84,7 +84,9 @@ describe('Update', () => {
       const req: Request = postMockRequest(updatedPostWithImage, authUserPayload, { postId: `${postMockData._id}` }) as Request;
       const res: Response = postMockResponse();
       const postSpy = jest.spyOn(PostCache.prototype, 'updatePostInCache').mockImplementationOnce(() => Promise.resolve(postMockData));
-      jest.spyOn(cloudinaryUploads, 'uploads').mockImplementation((): any => Promise.resolve({ version: '1234', public_id: '123456' }));
+      jest
+        .spyOn(mediaUpload, 'uploadImage')
+        .mockImplementation((): any => Promise.resolve({ version: '1234', publicId: '123456', url: 'https://media.test/t/123456' }));
       jest.spyOn(postServer.socketIOPostObject, 'emit');
       jest.spyOn(postQueue, 'addPostJob');
 

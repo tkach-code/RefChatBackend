@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Request, Response } from 'express';
-import * as cloudinaryUploads from '@global/helpers/cloudinary-upload';
+import * as mediaUpload from '@global/helpers/media-upload';
 import { SignUp } from '@auth/controllers/signup';
 import { CustomError } from '@global/helpers/error-handler';
 import { authMock, authMockRequest, authMockResponse } from '@root/mocks/auth.mock';
@@ -12,7 +12,7 @@ jest.mock('@service/queues/base.queue');
 jest.mock('@service/redis/user.cache');
 jest.mock('@service/queues/user.queue');
 jest.mock('@service/queues/auth.queue');
-jest.mock('@global/helpers/cloudinary-upload');
+jest.mock('@global/helpers/media-upload');
 
 describe('SignUp', () => {
   beforeEach(() => {
@@ -199,7 +199,9 @@ describe('SignUp', () => {
 
     jest.spyOn(authService, 'getUserByUsernameOrEmail').mockResolvedValue(null as any);
     const userSpy = jest.spyOn(UserCache.prototype, 'saveUserToCache');
-    jest.spyOn(cloudinaryUploads, 'uploads').mockImplementation((): any => Promise.resolve({ version: '1234737373', public_id: '123456' }));
+    jest
+      .spyOn(mediaUpload, 'uploadImage')
+      .mockImplementation((): any => Promise.resolve({ version: '1234737373', publicId: '123456', url: 'https://media.test/t/123456' }));
 
     await SignUp.prototype.create(req, res);
     expect(req.session?.jwt).toBeDefined();

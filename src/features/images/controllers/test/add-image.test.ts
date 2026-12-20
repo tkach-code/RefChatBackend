@@ -4,18 +4,19 @@ import { Server } from 'socket.io';
 import * as imageServer from '@socket/image';
 import { imagesMockRequest, imagesMockResponse } from '@root/mocks/image.mock';
 import { Add } from '@image/controllers/add-image';
-import { CustomError } from '@global/helpers/error-handler';
+import { BadRequestError, CustomError } from '@global/helpers/error-handler';
 import { authUserPayload } from '@root/mocks/auth.mock';
 import { UserCache } from '@service/redis/user.cache';
 import { existingUser } from '@root/mocks/user.mock';
 import { imageQueue } from '@service/queues/image.queue';
-import * as cloudinaryUploads from '@global/helpers/cloudinary-upload';
+import * as mediaUpload from '@global/helpers/media-upload';
+import { mediaUrl } from '@global/helpers/media-url';
 
 jest.useFakeTimers();
 jest.mock('@service/queues/base.queue');
 jest.mock('@service/redis/user.cache');
 jest.mock('@socket/user');
-jest.mock('@global/helpers/cloudinary-upload');
+jest.mock('@global/helpers/media-upload');
 
 Object.defineProperties(imageServer, {
   socketIOImageObject: {
@@ -38,10 +39,12 @@ describe('Add', () => {
     it('should call image upload method', async () => {
       const req: Request = imagesMockRequest({}, { image: 'testing' }, authUserPayload) as Request;
       const res: Response = imagesMockResponse();
-      jest.spyOn(cloudinaryUploads, 'uploads').mockImplementation((): any => Promise.resolve({ version: '1234', public_id: '123456' }));
+      jest
+        .spyOn(mediaUpload, 'uploadImage')
+        .mockImplementation((): any => Promise.resolve({ version: '1234', publicId: '123456', url: 'https://media.test/t/123456' }));
 
       await Add.prototype.profileImage(req, res);
-      expect(cloudinaryUploads.uploads).toHaveBeenCalledWith(req.body.image, req.currentUser?.userId, true, true);
+      expect(mediaUpload.uploadImage).toHaveBeenCalledWith(req.body.image, 'profile');
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({
         message: 'Image added successfully'
@@ -53,9 +56,11 @@ describe('Add', () => {
       const res: Response = imagesMockResponse();
       jest.spyOn(UserCache.prototype, 'updateSingleUserItemInCache').mockResolvedValue(existingUser);
       jest.spyOn(imageServer.socketIOImageObject, 'emit');
-      jest.spyOn(cloudinaryUploads, 'uploads').mockImplementation((): any => Promise.resolve({ version: '1234', public_id: '123456' }));
+      jest
+        .spyOn(mediaUpload, 'uploadImage')
+        .mockImplementation((): any => Promise.resolve({ version: '1234', publicId: '123456', url: 'https://media.test/t/123456' }));
 
-      const url = 'https://res.cloudinary.com/dyamr9ym3/image/upload/v1234/123456';
+      const url = 'https://media.test/t/123456';
 
       await Add.prototype.profileImage(req, res);
       expect(UserCache.prototype.updateSingleUserItemInCache).toHaveBeenCalledWith(`${req.currentUser?.userId}`, 'profilePicture', url);
@@ -69,13 +74,15 @@ describe('Add', () => {
     it('should call addImageJob method', async () => {
       const req: Request = imagesMockRequest({}, { image: 'testing' }, authUserPayload) as Request;
       const res: Response = imagesMockResponse();
-      jest.spyOn(cloudinaryUploads, 'uploads').mockImplementation((): any => Promise.resolve({ version: '1234', public_id: '123456' }));
+      jest
+        .spyOn(mediaUpload, 'uploadImage')
+        .mockImplementation((): any => Promise.resolve({ version: '1234', publicId: '123456', url: 'https://media.test/t/123456' }));
       jest.spyOn(imageQueue, 'addImageJob');
 
       await Add.prototype.profileImage(req, res);
       expect(imageQueue.addImageJob).toHaveBeenCalledWith('addUserProfileImageToDB', {
         key: `${req.currentUser?.userId}`,
-        value: 'https://res.cloudinary.com/dyamr9ym3/image/upload/v1234/123456',
+        value: 'https://media.test/t/123456',
         imgId: '123456',
         imgVersion: '1234'
       });
@@ -90,10 +97,12 @@ describe('Add', () => {
     it('should upload new image', async () => {
       const req: Request = imagesMockRequest({}, { image: 'data:text/plain;base64,SGVsbG8sIFdvcmxkIQ==' }, authUserPayload) as Request;
       const res: Response = imagesMockResponse();
-      jest.spyOn(cloudinaryUploads, 'uploads').mockImplementation((): any => Promise.resolve({ version: '2467', public_id: '987654' }));
+      jest
+        .spyOn(mediaUpload, 'uploadImage')
+        .mockImplementation((): any => Promise.resolve({ version: '2467', publicId: '987654', url: 'https://media.test/t/987654' }));
 
       await Add.prototype.backgroundImage(req, res);
-      expect(cloudinaryUploads.uploads).toHaveBeenCalledWith(req.body.image);
+      expect(mediaUpload.uploadImage).toHaveBeenCalledWith(req.body.image, 'background');
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({
         message: 'Image added successfully'
@@ -101,28 +110,37 @@ describe('Add', () => {
     });
 
     it('should not upload existing image', async () => {
-      const req: Request = imagesMockRequest(
-        {},
-        { image: 'https://res.cloudinary.com/dyamr9ym3/image/upload/v1234/123456' },
-        authUserPayload
-      ) as Request;
+      const req: Request = imagesMockRequest({}, { image: mediaUrl('background/123456.png') }, authUserPayload) as Request;
       const res: Response = imagesMockResponse();
-      jest.spyOn(cloudinaryUploads, 'uploads');
+      jest.spyOn(mediaUpload, 'uploadImage');
+      jest.spyOn(imageQueue, 'addImageJob');
 
       await Add.prototype.backgroundImage(req, res);
-      expect(cloudinaryUploads.uploads).not.toHaveBeenCalledWith(req.body.image);
+      expect(mediaUpload.uploadImage).not.toHaveBeenCalled();
+      expect(imageQueue.addImageJob).toHaveBeenCalledWith('updateBGImageInDB', {
+        key: `${req.currentUser?.userId}`,
+        imgId: 'background/123456.png',
+        imgVersion: expect.stringMatching(/^\d+$/)
+      });
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({
         message: 'Image added successfully'
       });
     });
 
+    it('should reject a URL that is not an Openinary image', async () => {
+      const req: Request = imagesMockRequest({}, { image: 'https://example.com/t/background/123456.png' }, authUserPayload) as Request;
+      const res: Response = imagesMockResponse();
+      jest.spyOn(mediaUpload, 'uploadImage');
+
+      await expect(Add.prototype.backgroundImage(req, res)).rejects.toMatchObject({ statusCode: 400, message: 'Invalid image URL' });
+      expect(mediaUpload.uploadImage).not.toHaveBeenCalled();
+    });
+
     it('should return bad request error', async () => {
       const req: Request = imagesMockRequest({}, { image: 'data:text/plain;base64,SGVsbG8sIFdvcmxkIQ==' }, authUserPayload) as Request;
       const res: Response = imagesMockResponse();
-      jest
-        .spyOn(cloudinaryUploads, 'uploads')
-        .mockImplementation((): any => Promise.resolve({ version: '', public_id: '', message: 'Upload error' }));
+      jest.spyOn(mediaUpload, 'uploadImage').mockRejectedValue(new BadRequestError('Upload error'));
 
       Add.prototype.backgroundImage(req, res).catch((error: CustomError) => {
         expect(error.statusCode).toEqual(400);
@@ -135,7 +153,9 @@ describe('Add', () => {
       const res: Response = imagesMockResponse();
       jest.spyOn(UserCache.prototype, 'updateSingleUserItemInCache').mockResolvedValue(existingUser);
       jest.spyOn(imageServer.socketIOImageObject, 'emit');
-      jest.spyOn(cloudinaryUploads, 'uploads').mockImplementation((): any => Promise.resolve({ version: '1234', public_id: '123456' }));
+      jest
+        .spyOn(mediaUpload, 'uploadImage')
+        .mockImplementation((): any => Promise.resolve({ version: '1234', publicId: '123456', url: 'https://media.test/t/123456' }));
 
       await Add.prototype.backgroundImage(req, res);
       expect(UserCache.prototype.updateSingleUserItemInCache).toHaveBeenCalledWith(`${req.currentUser!.userId}`, 'bgImageId', '123456');
@@ -154,7 +174,9 @@ describe('Add', () => {
     it('should call addImageJob method', async () => {
       const req: Request = imagesMockRequest({}, { image: 'data:text/plain;base64,SGVsbG8sIFdvcmxkIQ==' }, authUserPayload) as Request;
       const res: Response = imagesMockResponse();
-      jest.spyOn(cloudinaryUploads, 'uploads').mockImplementation((): any => Promise.resolve({ version: '1234', public_id: '123456' }));
+      jest
+        .spyOn(mediaUpload, 'uploadImage')
+        .mockImplementation((): any => Promise.resolve({ version: '1234', publicId: '123456', url: 'https://media.test/t/123456' }));
       jest.spyOn(imageQueue, 'addImageJob');
 
       await Add.prototype.backgroundImage(req, res);

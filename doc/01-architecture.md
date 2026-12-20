@@ -11,7 +11,7 @@ RefChatBackend is a single Node.js/TypeScript service, a modular monolith, that 
 - **background jobs** (Bull on Redis) that write to MongoDB and send email,
 - **MongoDB** (Mongoose 7) as the system of record,
 - **Redis** as both a read-through cache and the primary store for "hot" data (feed, comments, reactions, chat),
-- **Cloudinary** for image and video storage,
+- **Openinary** (self-hosted) for image and video storage,
 - **Nodemailer → Mailpit** (local SMTP catcher) for email.
 
 ## 1.2 System context
@@ -26,7 +26,7 @@ flowchart LR
     end
     redis[("Redis<br/>cache · Bull queues · socket.io adapter")]
     mongo[("MongoDB")]
-    cloud["Cloudinary<br/>images / video"]
+    cloud["Openinary<br/>images / video"]
     mail["Mailpit SMTP"]
 
     client -- HTTPS JSON --> api
@@ -112,7 +112,7 @@ sequenceDiagram
     participant Mongo
     participant Redis
 
-    App->>Cfg: validateConfig(), cloudinaryConfig()
+    App->>Cfg: validateConfig() (warns if OPENINARY_API_KEY is empty)
     App->>DB: databaseConnection()
     DB->>Mongo: mongoose.connect(DATABASE_URL)
     Mongo-->>DB: connected
@@ -196,7 +196,7 @@ Imports use aliases, not relative paths. They are defined **twice**, and both mu
 | Cache | redis 4 (node-redis) | `shared/services/redis` |
 | Queues | bull 4, @bull-board/express | `shared/services/queues` (`bullmq` is listed in package.json but not used) |
 | Real-time | socket.io 4, @socket.io/redis-adapter | `shared/sockets`, [`setupServer.ts`](../src/setupServer.ts) |
-| Media | cloudinary | [`cloudinary-upload.ts`](../src/shared/globals/helpers/cloudinary-upload.ts) |
+| Media | Openinary over `fetch` (no SDK) | [`media-upload.ts`](../src/shared/globals/helpers/media-upload.ts), [`media-url.ts`](../src/shared/globals/helpers/media-url.ts) |
 | Email | nodemailer, ejs | `shared/services/emails` |
 | Logging | bunyan (`config.createLogger(name)`) | everywhere |
 | Monitoring | swagger-stats | `/api-monitoring` |

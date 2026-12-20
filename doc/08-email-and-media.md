@@ -35,29 +35,40 @@ Templates are read with `fs.readFileSync(__dirname + '/x.ejs')`. **The build (`t
 2. Register a job name in [`email.queue.ts`](../src/shared/services/queues/email.queue.ts): `this.processJob('myEmail', 5, emailWorker.addNotificationEmail)`.
 3. Enqueue it: `emailQueue.addEmailJob('myEmail', { receiverEmail, template, subject })`.
 
-## 8.2 Media (Cloudinary)
+## 8.2 Media (Openinary)
 
-Helper: [`src/shared/globals/helpers/cloudinary-upload.ts`](../src/shared/globals/helpers/cloudinary-upload.ts)
+Images and videos are stored in a self-hosted [Openinary](https://github.com/openinary/openinary) instance (the `openinary` service in `docker-compose.yml`, API on http://localhost:4000).
 
-| Function | Cloudinary options |
-|---|---|
-| `uploads(file, public_id?, overwrite?, invalidate?)` | image upload |
-| `videoUpload(file, public_id?, overwrite?, invalidate?)` | `resource_type: 'video'`, `chunk_size: 50000` |
+Helpers:
 
-- `file` is whatever the client sends: usually a **base64 data URL**, which is why the JSON body limit is 50 MB.
-- Both functions **resolve** (never reject) with either the result or the error object. Callers check `result?.public_id` and throw `BadRequestError(result.message)` when it is missing.
-- Configured once at startup by `config.cloudinaryConfig()` (`CLOUD_NAME`, `CLOUD_API_KEY`, `CLOUD_API_SECRET`).
+- [`media-upload.ts`](../src/shared/globals/helpers/media-upload.ts): `uploadImage(file, folder)` and `uploadVideo(file, folder)` post the file to `POST {OPENINARY_URL}/upload` (multipart, `Authorization: Bearer {OPENINARY_API_KEY}`) and resolve with `IMediaUploadResult { publicId, version, url }`.
+- [`media-url.ts`](../src/shared/globals/helpers/media-url.ts): `mediaUrl(publicId)` builds `{OPENINARY_PUBLIC_URL}/t/{publicId}`; `publicIdFromUrl(url)` does the reverse for our own URLs (dropping a transformation segment and query string) and returns `undefined` for any other host; `mediaVersion()` is the current time in seconds.
+
+Rules:
+
+- `file` must be a **base64 data URL** (which is why the JSON body limit is 50 MB). Its MIME type picks the extension: images jpg/png/gif/webp/avif/heic/heif, videos mp4/mov/webm. Openinary checks the bytes against that extension and rejects files over 50 MB (`MAX_FILE_SIZE_MB`).
+- Every upload gets a new name, `{folder}/{uuid}.{ext}`. Openinary never overwrites: a name already taken gets a ` (1)` suffix, so the helpers always store the `path` Openinary returns. `publicId` is that path.
+- Openinary has no asset versions. The `*Version` fields (`imgVersion`, `videoVersion`, `bgImageVersion`) still get a value, the upload time in seconds, so their shape and the `imgId && imgVersion` checks stay as they were with Cloudinary. Clients may use it to bust caches.
+- The helpers **throw**: `BadRequestError` (400) for input the client can fix (not a data URL, unsupported type, Openinary's per-file errors such as wrong content or too large), `ServerError` (503, generic message) when Openinary is unreachable or refuses the key. Controllers just `await` them.
+- Delivery: `GET {OPENINARY_PUBLIC_URL}/t/{publicId}` serves the file (images are converted to WebP when the browser accepts it). Clients can add transformations, e.g. `/t/w_200,h_200,c_fill/{publicId}`. The first request for a new variant may return `202` with `Retry-After` while it renders.
 
 ### Where uploads happen
 
-| Use | public_id | Stored as |
+| Use | Folder | Stored as |
 |---|---|---|
-| Signup avatar | `userObjectId` (overwrite + invalidate) | `profilePicture` URL |
-| Profile picture | `userId` (overwrite + invalidate) | `profilePicture` URL + `Image` doc |
-| Background image | auto | `bgImageId` + `bgImageVersion` on User + `Image` doc |
-| Post image / video | auto | `imgId`/`imgVersion` or `videoId`/`videoVersion` on Post (+ `Image` doc for images) |
-| Chat image | `userId` (overwrite) | `selectedImage` URL on Message |
+| Signup avatar | `profile` | `profilePicture` URL |
+| Profile picture | `profile` | `profilePicture` URL + `Image` doc (`imgId` = path) |
+| Background image | `background` | `bgImageId` (path) + `bgImageVersion` on User + `Image` doc |
+| Post image / video | `posts` | `imgId`/`imgVersion` or `videoId`/`videoVersion` on Post (+ `Image` doc for images) |
+| Chat image | `chat` | `selectedImage` URL on Message |
 
-**Hard-coded cloud name.** Signup, profile-image and chat controllers build URLs as `https://res.cloudinary.com/dyamr9ym3/image/upload/v{version}/{public_id}`. That is a fixed cloud name, **not** `config.CLOUD_NAME`. When you use your own Cloudinary account, replace these with the configured name.
+Clients build a media URL from an id as `{OPENINARY_PUBLIC_URL}/t/{imgId}` (the version is not part of it).
 
-Deleting images (`DELETE /images/...`) removes only the `Image` document. **Nothing is ever deleted from Cloudinary.**
+### Getting an API key
+
+Openinary prints an API key once, on its very first start. `make openinary-key` (also run by `make setup`) reads it from the container log and writes `OPENINARY_API_KEY` into `.env`. If the log no longer has it, remove the `refchat_openinary-data` volume and start the service again (the command prints the exact steps). The app logs a warning at startup when `OPENINARY_API_KEY` is empty.
+
+### Not migrated
+
+- Media stored before the switch keeps its Cloudinary URLs and ids. Nothing copies those assets to Openinary.
+- Deleting images (`DELETE /images/...`) still removes only the `Image` document. Nothing is deleted from Openinary, although it has `DELETE /storage/{path}`; an asset may still be in use as a profile picture, background or post image.

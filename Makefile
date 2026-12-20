@@ -28,7 +28,11 @@ env: ## Create .env from .env.development.example (keeps an existing .env)
 	@node -e "const fs = require('fs'); if (fs.existsSync('.env')) { console.log('.env already exists, leaving it as is'); } else { fs.copyFileSync('.env.development.example', '.env'); console.log('Created .env'); }"
 
 .PHONY: setup
-setup: install env up ## Install deps, create .env and start MongoDB/Redis/Mailpit
+setup: install env up openinary-key ## Install deps, create .env, start MongoDB/Redis/Mailpit/Openinary
+
+.PHONY: openinary-key
+openinary-key: ## Copy the API key Openinary prints on first start into .env
+	@node tools/openinary-key.js
 
 ##@ Run
 
@@ -86,10 +90,10 @@ format-check: ## Check formatting with prettier
 .PHONY: check
 check: lint format-check test ## Lint, format check and tests
 
-##@ Docker (MongoDB, Redis, Mailpit)
+##@ Docker (MongoDB, Redis, Mailpit, Openinary)
 
 .PHONY: up
-up: ## Start MongoDB, Redis and Mailpit
+up: ## Start MongoDB, Redis, Mailpit and Openinary
 	$(COMPOSE) up -d
 
 .PHONY: up-tools

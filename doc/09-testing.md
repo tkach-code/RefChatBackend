@@ -29,7 +29,7 @@ From [`create-post.test.ts`](../src/features/post/controllers/test/create-post.t
 jest.useFakeTimers();
 jest.mock('@service/queues/base.queue');            // 1. stop Bull from connecting to Redis
 jest.mock('@service/redis/post.cache');             // 2. auto-mock the cache class
-jest.mock('@global/helpers/cloudinary-upload');     // 3. no real uploads
+jest.mock('@global/helpers/media-upload');          // 3. no real uploads
 
 Object.defineProperties(postServer, {               // 4. give the socket emitter a real (unconnected) Server
   socketIOPostObject: { value: new Server(), writable: true }

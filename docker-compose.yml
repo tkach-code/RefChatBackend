@@ -1,6 +1,6 @@
 # Local development dependencies for RefChatBackend.
 #
-#   docker compose up -d                    # MongoDB + Redis + Mailpit
+#   docker compose up -d                    # MongoDB + Redis + Mailpit + Openinary
 #   docker compose --profile tools up -d    # + Mongo Express and Redis Commander UIs
 #   docker compose down                     # stop (add -v to also wipe data)
 #
@@ -8,6 +8,7 @@
 #   DATABASE_URL=mongodb://localhost:27017/chat-backend
 #   REDIS_HOST=redis://localhost:6379
 #   SMTP_HOST=localhost  SMTP_PORT=1025   (inbox UI: http://localhost:8025)
+#   OPENINARY_URL=http://localhost:4000  OPENINARY_API_KEY=<from `make openinary-key`>
 
 name: refchat
 
@@ -60,6 +61,31 @@ services:
     volumes:
       - mailpit-data:/data
 
+  # Image and video storage (replaces Cloudinary). Uploads: POST http://localhost:4000/upload;
+  # files are served at http://localhost:4000/t/<path>. On its very first start it prints an
+  # API key once: `make openinary-key` copies it into .env as OPENINARY_API_KEY.
+  openinary:
+    image: openinary/openinary-api:latest
+    container_name: refchat-openinary
+    restart: unless-stopped
+    ports:
+      - '4000:3000'
+    environment:
+      # Signs delivery URLs; any 16+ characters for local use
+      API_SECRET: ${OPENINARY_API_SECRET:-refchat-local-openinary-secret}
+      OPENINARY_TELEMETRY: 'false'
+      # Public /t/ requests per IP per minute (default 100 is low for a feed full of images)
+      PUBLIC_RATE_LIMIT_MAX: 2000
+    volumes:
+      - openinary-data:/app/data # auth database, including the API key
+      - openinary-public:/app/apps/api/public # uploaded files
+      - openinary-cache:/app/apps/api/cache # transformed variants
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://localhost:3000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   # Optional admin UIs: start with --profile tools
   mongo-express:
     image: mongo-express:latest
@@ -92,3 +118,6 @@ volumes:
   mongo-data:
   redis-data:
   mailpit-data:
+  openinary-data:
+  openinary-public:
+  openinary-cache:
