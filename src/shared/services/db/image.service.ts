@@ -24,6 +24,15 @@ class ImageService {
     });
   }
 
+  // The id of the user who uploaded the image, or null when there is no such image.
+  public async getImageOwner(imageId: string): Promise<string | null> {
+    if (!mongoose.isValidObjectId(imageId)) {
+      return null;
+    }
+    const image = await ImageModel.findById(imageId, { userId: 1 }).lean().exec();
+    return image?.userId ? `${image.userId}` : null;
+  }
+
   public async removeImageFromDB(imageId: string): Promise<void> {
     await ImageModel.deleteOne({ _id: imageId }).exec();
   }

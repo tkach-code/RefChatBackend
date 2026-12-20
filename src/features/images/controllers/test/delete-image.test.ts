@@ -22,11 +22,28 @@ Object.defineProperties(imageServer, {
 describe('Delete', () => {
   beforeEach(() => {
     jest.restoreAllMocks();
+    jest.spyOn(imageService, 'getImageOwner').mockResolvedValue(`${authUserPayload.userId}`);
   });
 
   afterEach(() => {
     jest.clearAllMocks();
     jest.clearAllTimers();
+  });
+
+  it('should reject deleting an image uploaded by another user with 403', async () => {
+    jest.spyOn(imageService, 'getImageOwner').mockResolvedValue('someone-else');
+    const req: Request = imagesMockRequest({}, {}, authUserPayload, { imageId: '12345' }) as Request;
+    jest.spyOn(imageQueue, 'addImageJob');
+    await expect(Delete.prototype.image(req, imagesMockResponse())).rejects.toMatchObject({ statusCode: 403 });
+    expect(imageQueue.addImageJob).not.toHaveBeenCalled();
+  });
+
+  it('should reject deleting a background image that does not exist with 404', async () => {
+    const req: Request = imagesMockRequest({}, {}, authUserPayload, { bgImageId: '12345' }) as Request;
+    jest.spyOn(imageService, 'getImageByBackgroundId').mockResolvedValue(null as unknown as typeof fileDocumentMock);
+    jest.spyOn(UserCache.prototype, 'updateSingleUserItemInCache');
+    await expect(Delete.prototype.backgroundImage(req, imagesMockResponse())).rejects.toMatchObject({ statusCode: 404 });
+    expect(UserCache.prototype.updateSingleUserItemInCache).not.toHaveBeenCalled();
   });
 
   it('should send correct json response for image upload', async () => {
