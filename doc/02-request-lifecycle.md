@@ -8,17 +8,18 @@ Set up in [`ChatServer.start()`](../src/setupServer.ts), in this order:
 
 ```mermaid
 flowchart TB
-    req([HTTP request]) --> cs["cookie-session<br/>name='session', keys=[SECRET_KEY_ONE, SECRET_KEY_TWO]<br/>maxAge 7d, secure unless development, sameSite 'none'"]
+    req([HTTP request]) --> cs["cookie-session<br/>name='session', keys=[SECRET_KEY_ONE, SECRET_KEY_TWO]<br/>maxAge 7d, secure and sameSite 'none' unless development (then 'lax')"]
     cs --> hpp[hpp] --> helmet[helmet] --> cors["cors<br/>origin=CLIENT_URL, credentials"]
     cors --> comp[compression] --> json["json / urlencoded (50mb limit)"]
-    json --> router{routes.ts}
+    json --> ops["opsAuth<br/>/queues, /api-monitoring, /env"]
+    ops --> stats["swagger-stats<br/>records every request, serves /api-monitoring"]
+    stats --> router{routes.ts}
     router -->|/queues| bull[Bull Board UI]
     router -->|/health /env| health[healthRoutes]
     router -->|/api/v1 signup, signin, forgot/reset, signout| auth[authRoutes - public]
     router -->|/api/v1/*| verify["authMiddleware.verifyUser<br/>JWT from req.session.jwt → req.currentUser"]
     verify --> feat["feature router<br/>authMiddleware.checkAuthentication → controller"]
-    router -->|no match| stats["swagger-stats (/api-monitoring)"]
-    stats --> nf["app.all('*') → 404 JSON"]
+    router -->|no match| nf["app.all('*') → 404 JSON"]
     feat -. throw .-> eh["error handler<br/>CustomError → status + serializeErrors()<br/>other errors → 500 JSON"]
     auth -. throw .-> eh
 ```
@@ -29,7 +30,7 @@ Key files:
 - [`src/routes.ts`](../src/routes.ts): route mounting; `BASE_PATH = '/api/v1'`.
 - [`src/shared/globals/helpers/auth-middleware.ts`](../src/shared/globals/helpers/auth-middleware.ts)
 
-> **Local development:** `sameSite: 'none'` requires `secure` cookies. When you run over plain HTTP locally, comment out that line in `setupServer.ts`, as the comment there says. Restore it before you deploy.
+> **Local development:** with `NODE_ENV=development` the session cookie is `SameSite=Lax` and not `Secure`, so it works over plain HTTP on localhost. Everywhere else it is `SameSite=None; Secure`, which a client on another domain needs.
 
 ## 2.2 Authentication
 

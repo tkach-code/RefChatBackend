@@ -46,19 +46,19 @@ Links point to the line on GitHub (`#Lnn`).
 | ✅ | ~~Socket `join room` looks up `connectedUsersMap` by **username**, but `setup` stores entries by **userId**.~~ Fixed 2026-12-20: `join room` was removed; sockets join their `user:<id>` room on connect. | [`sockets/chat.ts`](../src/shared/sockets/chat.ts) |
 | 🟡 | `connectedUsersMap` and the online list are process-local, so presence is wrong under pm2 cluster mode or multiple instances. | [`sockets/user.ts`](../src/shared/sockets/user.ts) |
 | ✅ | ~~Chat delete emits `message read` (not a delete event), and remove-chat-users emits `add chat users`.~~ Fixed 2026-12-20: they emit `message deleted` and `remove chat users`. | [`delete-chat-message.ts#L15`](../src/features/chat/controllers/delete-chat-message.ts#L15), [`add-chat-message.ts#L99`](../src/features/chat/controllers/add-chat-message.ts#L99) |
-| 🟡 | The swagger-stats middleware is registered **after** the routes, so it sees only unmatched requests. | [`setupServer.ts#L39`](../src/setupServer.ts#L39) |
+| ✅ | ~~The swagger-stats middleware is registered **after** the routes, so it sees only unmatched requests.~~ Fixed 2026-12-20: it runs before the routes (after `opsAuth`). | [`setupServer.ts#L39`](../src/setupServer.ts#L39) |
 
 ## Operations and developer experience
 
 | Sev | Issue | Where |
 |---|---|---|
-| 🟠 | `before_install.sh` sets `DIT=` but tests `$DIR`, so the old deployment directory is never removed. | [`before_install.sh#L3`](../scripts/before_install.sh#L3) |
+| ✅ | ~~`before_install.sh` sets `DIT=` but tests `$DIR`, so the old deployment directory is never removed.~~ Fixed 2026-12-20. | [`before_install.sh#L3`](../scripts/before_install.sh#L3) |
 | 🟠 | **Openinary is not part of the AWS deployment.** Terraform provisions no Openinary instance, so production needs one run separately, with `OPENINARY_URL`, `OPENINARY_PUBLIC_URL` and `OPENINARY_API_KEY` added to the deployed `.env.develop`. Media uploaded to Cloudinary before the switch was not migrated. | [08-email-and-media.md](08-email-and-media.md#82-media-openinary) |
 | 🟠 | Redis is effectively a primary store, but there is no re-hydration from Mongo, and Terraform configures no ElastiCache persistence. | [04-redis-cache.md §4.5](04-redis-cache.md#45-consistency-model) |
 | 🟡 | Every `new XCache()` opens its own Redis connection (dozens per process). Consider one shared client. | [`base.cache.ts`](../src/shared/services/redis/base.cache.ts) |
 | 🟡 | Every API process is also a worker. Heavy jobs compete with request handling. There is no way to run workers separately. | [01-architecture.md §1.5](01-architecture.md#15-process-model) |
 | 🟡 | **`hpp` no longer protects the query string.** Express 5 recomputes `req.query` on every read, so hpp's rewrite of duplicated query parameters is lost (bodies are still protected). No handler reads `req.query` today; if one does, validate arrays there or set a custom `query parser`. | [`setupServer.ts`](../src/setupServer.ts) |
-| 🟡 | `sameSite: 'none'` must be toggled by hand for local HTTP. Derive it from `NODE_ENV` instead. | [`setupServer.ts`](../src/setupServer.ts) |
+| ✅ | ~~`sameSite: 'none'` must be toggled by hand for local HTTP.~~ Fixed 2026-12-20: `lax` in development, `none` (with `secure`) elsewhere. | [`setupServer.ts`](../src/setupServer.ts) |
 | 🟡 | Several validation tests assert in `.catch` without awaiting, so they pass even if no error is thrown. | [09-testing.md](09-testing.md#rules-of-thumb) |
 | 🟡 | `removeReactionSchema` unused; `healthRoutes` and `authRoutes` mount one shared router several times. | — |
 | ✅ | ~~Follower lists expand each id through `getUserFromCache`. An id whose `users:*` hash is missing produces a partly-filled object instead of being skipped.~~ Fixed 2026-12-20: such ids are skipped. | [`follower.cache.ts`](../src/shared/services/redis/follower.cache.ts) |

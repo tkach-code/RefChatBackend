@@ -41,7 +41,7 @@ npm install
 npm run dev                           # nodemon + ts paths, logs piped through bunyan, port 5000
 ```
 
-- Comment out `sameSite: 'none'` in [`setupServer.ts`](../src/setupServer.ts) when running over HTTP.
+- With `NODE_ENV=development` the session cookie is `SameSite=Lax` and not `Secure`, so plain HTTP works; nothing needs editing in [`setupServer.ts`](../src/setupServer.ts).
 - The npm scripts and `make` targets work from bash on Linux/macOS and from PowerShell, cmd or Git Bash on Windows (GNU Make must be installed on Windows, e.g. `choco install make`).
 - Useful tools: Bull Board at `/queues`, swagger-stats at `/api-monitoring`, redis-commander, MongoDB Compass.
 

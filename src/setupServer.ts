@@ -33,8 +33,10 @@ export class ChatServer {
     name: 'session',
     keys: [config.SECRET_KEY_ONE!, config.SECRET_KEY_TWO!],
     maxAge: 24 * 7 * 3600000,
+    // Cross-site cookies (client on another domain) need SameSite=None, which browsers accept only with
+    // Secure. Local development runs over HTTP on localhost, which is same-site, so Lax works there.
     secure: config.NODE_ENV !== 'development',
-    sameSite: 'none' // comment this line when running the server locally
+    sameSite: config.NODE_ENV === 'development' ? 'lax' : 'none'
   });
 
   constructor(app: Application) {
@@ -45,8 +47,9 @@ export class ChatServer {
     this.securityMiddleware(this.app);
     this.standardMiddleware(this.app);
     this.opsMiddleware(this.app);
-    this.routesMiddleware(this.app);
+    // Before the routes, so it sees every request; after opsMiddleware, which guards its page.
     this.apiMonitoring(this.app);
+    this.routesMiddleware(this.app);
     this.globalErrorHandler(this.app);
     this.startServer(this.app);
   }

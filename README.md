@@ -56,8 +56,7 @@ npm install
 ```bash
 npm run dev
 ```
-- Inside the `setupServer.ts` file, comment the line `sameSite: 'none'`.
-- You'll need to uncomment that line again before you deploy to AWS.
+- With `NODE_ENV=development` (as in `.env.development.example`) the session cookie works over plain HTTP; nothing in `setupServer.ts` needs editing.
 
 Make sure MongoDB and Redis are running: `docker compose up -d` starts them (MongoDB 9, Redis 8) together with Mailpit and Openinary. Every local service uses the test login `admin` / `YH2xFchzgufv`; see the header of `docker-compose.yml`.
 
@@ -119,7 +118,6 @@ Make sure MongoDB and Redis are running: `docker compose up -d` starts them (Mon
 
 ## AWS Infrastructure Setup with Terraform
 
-- Make sure to uncomment this line `sameSite: 'none'` inside `setupServer.ts` file.
 - Install [terraform](https://www.terraform.io/downloads)
 - Terraform stores state about your managed infrastructure and configuration. This state is used by Terraform to map real world resources to your configuration, keep track of metadata, and to improve performance for large infrastructures.
 - This state is stored by default in a local file named "terraform.tfstate", but it can also be stored remotely, which works better in a team environment.
