@@ -102,14 +102,31 @@ export class UserCache extends BaseCache {
     }
   }
 
-  public async getUsersFromCache(start: number, end: number, excludedUserKey: string): Promise<IUserDocument[]> {
+  /**
+   * A page of the 'user' list (highest score first; the score is the random uId, so the order is fixed but
+   * not by age), leaving out excludedIds (the viewer and the users in a block
+   * with them), so every page but the last is full. The page start skips the excluded users ranked
+   * before it, and the range is longer by their number, then they are dropped.
+   */
+  public async getUsersFromCache(skip: number, limit: number, excludedIds: string[]): Promise<IUserDocument[]> {
     try {
-      const response: string[] = await this.client.ZRANGE('user', start, end, { REV: true });
+      const ranks: number[] = await this.excludedRanks(excludedIds);
+      let start = skip;
+      for (const rank of ranks) {
+        if (rank <= start) {
+          start++;
+        }
+      }
+      const excluded = new Set(excludedIds.map(String));
+      const response: string[] = (await this.client.ZRANGE('user', start, start + limit - 1 + ranks.length, { REV: true }))
+        .filter((key) => !excluded.has(key))
+        .slice(0, limit);
+      if (!response.length) {
+        return [];
+      }
       const multi: ReturnType<typeof this.client.multi> = this.client.multi();
       for (const key of response) {
-        if (key !== excludedUserKey) {
-          multi.HGETALL(`users:${key}`);
-        }
+        multi.HGETALL(`users:${key}`);
       }
       const replies: UserCacheMultiType = (await multi.exec()) as UserCacheMultiType;
       const userReplies: IUserDocument[] = [];
@@ -189,13 +206,31 @@ export class UserCache extends BaseCache {
     }
   }
 
-  public async getTotalUsersInCache(): Promise<number> {
+  /** The number of users in the list without excludedIds (see getUsersFromCache). */
+  public async getTotalUsersInCache(excludedIds: string[] = []): Promise<number> {
     try {
-      const count: number = await this.client.ZCARD('user');
-      return count;
+      const [count, ranks] = await Promise.all([this.client.ZCARD('user'), this.excludedRanks(excludedIds)]);
+      return count - ranks.length;
     } catch (error) {
       log.error(error);
       throw new ServerError('Server error. Try again.');
     }
+  }
+
+  // The ranks (highest score first), ascending, of the excluded ids that are in the 'user' list.
+  private async excludedRanks(excludedIds: string[]): Promise<number[]> {
+    const ids: string[] = [...new Set(excludedIds.map(String))];
+    if (!ids.length) {
+      return [];
+    }
+    const multi: ReturnType<typeof this.client.multi> = this.client.multi();
+    for (const id of ids) {
+      multi.ZREVRANK('user', id);
+    }
+    const replies = (await multi.exec()) as unknown as (number | null)[];
+    return replies
+      .filter((rank): rank is number => rank !== null && rank !== undefined)
+      .map(Number)
+      .sort((a, b) => a - b);
   }
 }

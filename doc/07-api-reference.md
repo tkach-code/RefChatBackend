@@ -40,7 +40,7 @@ Feature guide: [features/user.md](features/user.md)
 
 | Method | Path | Controller | Body | Side effects / source |
 |---|---|---|---|---|
-| GET | `/user/all/:page` | [`Get.all`](../src/features/user/controllers/get-profile.ts) | — | Users (PAGE_SIZE 12) + current user's followers. Cache → DB. |
+| GET | `/user/all/:page` | [`Get.all`](../src/features/user/controllers/get-profile.ts) | — | Users (PAGE_SIZE 12, full pages; without the current user and the users in a block with them, also in `totalUsers`) + current user's followers. Cache → DB. |
 | GET | `/user/profile` | `Get.profile` | — | Current user. Cache → DB. |
 | GET | `/user/profile/:userId` | `Get.profileByUserId` | — | Cache → DB. 404 across a block |
 | GET | `/user/profile/posts/:username/:userId/:uId` | `Get.profileAndPosts` | — | User + the posts the current user may see. 404 across a block |

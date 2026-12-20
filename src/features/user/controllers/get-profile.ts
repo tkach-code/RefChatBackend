@@ -17,11 +17,10 @@ import { ownUser, publicUser, userViewFor } from '@global/helpers/user-view';
 const PAGE_SIZE = 12;
 
 interface IUserAll {
-  start: number;
-  end: number;
   limit: number;
   skip: number;
-  userId: string;
+  // The viewer and the users in a block with them: left out before paging, so pages are full.
+  excludedIds: string[];
 }
 
 const postCache: PostCache = new PostCache();
@@ -30,16 +29,9 @@ const followerCache: FollowerCache = new FollowerCache();
 
 export class Get {
   public async all(req: Request, res: Response): Promise<void> {
-    const { skip, limit, start, end } = Helpers.page(Helpers.params(req).page, PAGE_SIZE);
-    const allUsers = await Get.prototype.allUsers({
-      start,
-      end,
-      limit,
-      skip,
-      userId: `${req.currentUser!.userId}`
-    });
+    const { skip, limit } = Helpers.page(Helpers.params(req).page, PAGE_SIZE);
     const viewer: IViewer = await getViewer(`${req.currentUser!.userId}`);
-    // Users in a block with the viewer are left out, so a page can hold a few fewer than PAGE_SIZE.
+    const allUsers = await Get.prototype.allUsers({ limit, skip, excludedIds: [viewer.userId, ...viewer.hidden] });
     const users = allUsers.users.filter((user: IUserDocument) => canSeeUser(viewer, `${user._id}`)).map(publicUser);
     const followers: IFollowerData[] = (await Get.prototype.followers(`${req.currentUser!.userId}`)).filter((follower) =>
       canSeeUser(viewer, `${follower._id}`)
@@ -98,24 +90,23 @@ export class Get {
     res.status(HTTP_STATUS.OK).json({ message: 'User suggestions', users });
   }
 
-  private async allUsers({ start, end, limit, skip, userId }: IUserAll): Promise<IAllUsers> {
+  private async allUsers({ limit, skip, excludedIds }: IUserAll): Promise<IAllUsers> {
     let users;
     let type: string;
-    const cachedUsers: IUserDocument[] = (await userCache.getUsersFromCache(start, end, userId)) as IUserDocument[];
+    const cachedUsers: IUserDocument[] = (await userCache.getUsersFromCache(skip, limit, excludedIds)) as IUserDocument[];
     if (cachedUsers.length) {
       type = 'redis';
       users = cachedUsers;
     } else {
       type = 'mongodb';
-      users = await userService.getAllUsers(userId, skip, limit);
+      users = await userService.getAllUsers(excludedIds, skip, limit);
     }
-    const totalUsers: number = await Get.prototype.usersCount(type);
+    const totalUsers: number = await Get.prototype.usersCount(type, excludedIds);
     return { users, totalUsers };
   }
 
-  private async usersCount(type: string): Promise<number> {
-    const totalUsers: number = type === 'redis' ? await userCache.getTotalUsersInCache() : await userService.getTotalUsersInDB();
-    return totalUsers;
+  private async usersCount(type: string, excludedIds: string[]): Promise<number> {
+    return type === 'redis' ? userCache.getTotalUsersInCache(excludedIds) : userService.getTotalUsersInDB(excludedIds);
   }
 
   private async followers(userId: string): Promise<IFollowerData[]> {

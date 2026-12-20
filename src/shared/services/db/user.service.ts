@@ -6,6 +6,9 @@ import { followerService } from '@service/db/follower.service';
 import { AuthModel } from '@auth/models/auth.schema';
 import { Helpers } from '@global/helpers/helpers';
 
+const objectIds = (ids: string[]): mongoose.Types.ObjectId[] =>
+  ids.filter((id) => mongoose.isValidObjectId(id)).map((id) => new mongoose.Types.ObjectId(id));
+
 class UserService {
   public async addUserData(data: IUserDocument): Promise<void> {
     await UserModel.create(data);
@@ -75,9 +78,10 @@ class UserService {
     return users[0];
   }
 
-  public async getAllUsers(userId: string, skip: number, limit: number): Promise<IUserDocument[]> {
+  /** A page of users, newest first, leaving out excludedIds (the viewer and the users in a block with them). */
+  public async getAllUsers(excludedIds: string[], skip: number, limit: number): Promise<IUserDocument[]> {
     const users: IUserDocument[] = await UserModel.aggregate([
-      { $match: { _id: { $ne: new mongoose.Types.ObjectId(userId) } } },
+      { $match: { _id: { $nin: objectIds(excludedIds) } } },
       // User has no createdAt; _id is time-ordered. Sort before paging.
       { $sort: { _id: -1 } },
       { $skip: skip },
@@ -122,8 +126,8 @@ class UserService {
     return randomUsers;
   }
 
-  public async getTotalUsersInDB(): Promise<number> {
-    const totalCount: number = await UserModel.find({}).countDocuments();
+  public async getTotalUsersInDB(excludedIds: string[] = []): Promise<number> {
+    const totalCount: number = await UserModel.countDocuments({ _id: { $nin: objectIds(excludedIds) } });
     return totalCount;
   }
 

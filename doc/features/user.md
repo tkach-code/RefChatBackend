@@ -16,14 +16,14 @@
 
 | Endpoint | Cache path | DB fallback |
 |---|---|---|
-| `GET /user/all/:page` (12/page) | `ZRANGE user newSkip limit REV` excluding self → `HGETALL users:*`; total = `ZCARD user` | `getAllUsers` aggregate (`$lookup` Auth); total = `countDocuments` |
+| `GET /user/all/:page` (12/page) | `ZRANGE user … REV` of the list without the viewer and the users in a block with them (the start moves past those ranked before it, `ZREVRANK`) → `HGETALL users:*`; total = `ZCARD user` minus those in the list. Order: by the random `uId`, fixed but not by age | `getAllUsers` aggregate with `_id: { $nin }` (`$lookup` Auth), newest first; total = `countDocuments` with the same `$nin` |
 | … followers part of the same response | `followers:{me}` list → user hashes | `followerService.getFollowerData` |
 | `GET /user/profile`, `/user/profile/:userId` | `HGETALL users:{id}` | `getUserById` |
 | `GET /user/profile/posts/:username/:userId/:uId` | user hash + `ZRANGE userPosts:{uId} REV`, then only the posts the current user may see | `getPosts({ username })`, limit 100, same filter |
 | `GET /user/profile/user/suggestions` | shuffle all `user` members, take 10, drop those in `followers:{me}` and self | `$sample` 10, drop already-followed |
 | `GET /user/profile/search/:query` | — | regex (escaped, case-insensitive) on `Auth.username` + `$lookup` User |
 
-Users across a block with the current user are left out of all, suggestions and search, and their profiles answer 404 ([13-privacy-and-blocking.md](../13-privacy-and-blocking.md)). Pages of `/user/all` can therefore hold a few fewer than 12.
+Users across a block with the current user are left out of all, suggestions and search, and their profiles answer 404 ([13-privacy-and-blocking.md](../13-privacy-and-blocking.md)). `/user/all` leaves them out before paging, so every page but the last holds 12 and `totalUsers` counts only the users the viewer may see.
 
 Every other user in these responses is `publicUser(user)`: no email, block lists or notification settings. `GET /user/profile` (and `/user/profile/:userId` with your own id) returns `ownUser(user)`, which drops only `blockedBy`. See [13.4](../13-privacy-and-blocking.md#134-what-users-see-of-each-other).
 

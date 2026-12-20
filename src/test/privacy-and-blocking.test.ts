@@ -25,6 +25,8 @@ import { Get as GetMessages } from '@chat/controllers/get-chat-message';
 import { Get as GetProfile } from '@user/controllers/get-profile';
 import { Get as GetPosts } from '@post/controllers/get-posts';
 import { postService } from '@service/db/post.service';
+import { userService } from '@service/db/user.service';
+import { followerService } from '@service/db/follower.service';
 import { UserCache } from '@service/redis/user.cache';
 import { Create } from '@post/controllers/create-post';
 import { Update } from '@post/controllers/update-post';
@@ -125,6 +127,37 @@ describe('privacy and blocking', () => {
         statusCode: 400,
         message: 'Invalid user'
       });
+    });
+  });
+
+  describe('user list', () => {
+    it('should leave out the viewer and the users in a block with them before paging', async () => {
+      jest.mocked(getViewer).mockResolvedValueOnce(testViewer(ME, { hidden: [BLOCKED_ID] }));
+      jest.spyOn(UserCache.prototype, 'getUsersFromCache').mockResolvedValue([{ _id: OTHER, username: 'Other' } as any]);
+      jest.spyOn(UserCache.prototype, 'getTotalUsersInCache').mockResolvedValue(1);
+      jest.spyOn(FollowerCache.prototype, 'getFollowersFromCache').mockResolvedValue([]);
+      jest.spyOn(followerService, 'getFollowerData').mockResolvedValue([]);
+      const res = response();
+
+      await GetProfile.prototype.all(request({ params: { page: '2' } }), res);
+
+      expect(UserCache.prototype.getUsersFromCache).toHaveBeenCalledWith(12, 12, [ME, BLOCKED_ID]);
+      expect(UserCache.prototype.getTotalUsersInCache).toHaveBeenCalledWith([ME, BLOCKED_ID]);
+      expect((res.json as jest.Mock).mock.calls[0][0]).toMatchObject({ totalUsers: 1, users: [{ _id: OTHER }] });
+    });
+
+    it('should do the same when Mongo answers', async () => {
+      jest.mocked(getViewer).mockResolvedValueOnce(testViewer(ME, { hidden: [BLOCKED_ID] }));
+      jest.spyOn(UserCache.prototype, 'getUsersFromCache').mockResolvedValue([]);
+      jest.spyOn(FollowerCache.prototype, 'getFollowersFromCache').mockResolvedValue([]);
+      jest.spyOn(userService, 'getAllUsers').mockResolvedValue([]);
+      jest.spyOn(userService, 'getTotalUsersInDB').mockResolvedValue(0);
+      jest.spyOn(followerService, 'getFollowerData').mockResolvedValue([]);
+
+      await GetProfile.prototype.all(request({ params: { page: '1' } }), response());
+
+      expect(userService.getAllUsers).toHaveBeenCalledWith([ME, BLOCKED_ID], 0, 12);
+      expect(userService.getTotalUsersInDB).toHaveBeenCalledWith([ME, BLOCKED_ID]);
     });
   });
 
