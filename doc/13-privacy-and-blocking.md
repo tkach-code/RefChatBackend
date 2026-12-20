@@ -95,4 +95,4 @@ The cached user hash and the Mongo user hold private fields: the email, the bloc
 
 ## 13.5 Not covered
 
-Nothing known: every path that shows content or a profile goes through these rules. New gaps go in [12-known-issues.md](12-known-issues.md#security-and-privacy).
+Nothing known: every path that shows content or a profile goes through these rules.

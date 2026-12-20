@@ -24,7 +24,6 @@ Then read whatever you need:
 | Unit-test conventions, mocks and running tests | [09-testing.md](09-testing.md) |
 | Environment variables, local setup, scripts and deployment needs | [10-configuration-and-deployment.md](10-configuration-and-deployment.md) |
 | **How-to recipes for extending the project** | [11-extending.md](11-extending.md) |
-| Known issues, gotchas and tech debt found during analysis | [12-known-issues.md](12-known-issues.md) |
 | **Post privacy and blocking: the rules and where they are enforced** | [13-privacy-and-blocking.md](13-privacy-and-blocking.md) |
 | API gateway (Kong): public routes, rate and body limits, request ids, media | [14-api-gateway.md](14-api-gateway.md) |
 

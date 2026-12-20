@@ -1,6 +1,6 @@
 # 11. Extending the project: recipes
 
-[← Configuration & deployment](10-configuration-and-deployment.md) · [Index](README.md) · Next: [Known issues →](12-known-issues.md)
+[← Configuration & deployment](10-configuration-and-deployment.md) · [Index](README.md) · Next: [Privacy and blocking →](13-privacy-and-blocking.md)
 
 Each recipe lists the files to touch, in order, and follows the conventions already in the code. Use the "bookmarks" feature (users saving posts) as an example throughout.
 

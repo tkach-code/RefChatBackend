@@ -66,6 +66,15 @@ npm run dev                           # tsx watch, logs piped through bunyan, po
 | `prettier:check` / `prettier:fix` | printWidth 140, singleQuote, no trailing commas |
 | `seeds:dev` / `seeds:prod` | `tsx src/seeds.ts` / `node ./build/src/seeds.js`: create 10 fake users through `POST {API_URL}/signup` (generates canvas avatars) |
 
+### Dependency notes
+
+- `overrides` in `package.json` forces `glob` to `^15.0.9` and `minimatch` to `^11.0.19`, past the moderate advisories `npm audit` reported for older versions (glob ≤14.0.5, minimatch 7.0.0–11.0.7).
+  - The old versions came from Jest 30.5 (`@jest/reporters`, `jest-config`, `jest-runtime`, and `test-exclude` through `babel-plugin-istanbul`) and from bunyan's optional `mv` (`rimraf@2` → `glob@6`).
+  - Each of those calls only `glob()`, `glob.sync()` or `minimatch(path, pattern, options)`, which the new majors keep. `mv` always passes `disableGlob`, so rimraf only loads glob.
+  - When a Jest release depends on glob 15 itself, check `npm ls glob minimatch` and drop the overrides that are no longer needed.
+- npm 12 blocks install scripts by default. `allowScripts` in `package.json` allows `canvas` (prebuilt binary for the seeder) and denies the optional native add-ons `@parcel/watcher`, `msgpackr-extract` and `dtrace-provider`, which all have JS fallbacks.
+- The `typescript` dependency stays the TypeScript 6 alias until typescript-eslint supports TypeScript 7 (8.76 supports `<6.1`); see CLAUDE.md.
+
 ## 10.3 Deployment
 
 No production deployment is defined in this repository. The AWS setup (Terraform, EC2 user-data and CodeDeploy) was removed on 2026-12-20, and how to deploy is still to be decided.
@@ -78,6 +87,7 @@ Whatever the target, the server needs:
 - The required variables from §10.1, plus `NODE_ENV=production`, `OPS_PASSWORD` and the `OPENINARY_*` values.
 - HTTPS in front: in production the session cookie is `SameSite=None; Secure`, and `trust proxy` is set for one proxy hop.
 - A health check on `GET /health`.
+- Before the first deploy over old data: drain the jobs left under the old Bull `bull:*` keys (BullMQ uses `bullmq:*`, see [05-queues-and-workers.md](05-queues-and-workers.md)). Media uploaded to Cloudinary before the switch to Openinary was not migrated.
 - The Kong gateway in front ([14-api-gateway.md](14-api-gateway.md)), with TLS (on Kong or a load balancer), `KONG_TRUSTED_IPS`/`KONG_REAL_IP_HEADER` when a load balancer sits in front of it, and the API reachable only from Kong.
 
 ## 10.4 Monitoring

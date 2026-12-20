@@ -210,5 +210,3 @@ erDiagram
 - `Reaction.avataColor` is misspelled (the reaction controller writes the same spelling, so it is stored). `Comment.avatarColor` was also misspelled until 2026-12-20, so comments saved before then have no colour.
 - `createdAt` defaults are `default: Date.now` (evaluated per document). Until 2026-12-20 they were `Date.now()`, evaluated once at module load, so older Reaction and Follower documents carry the process start time.
 - `User` has no `createdAt`, yet `userService.getAllUsers` sorts by it.
-
-See [12-known-issues.md](12-known-issues.md) for the full list.

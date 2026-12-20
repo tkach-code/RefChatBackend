@@ -34,7 +34,7 @@ Requires Node 26 (`.nvmrc`). Local runs need MongoDB 9 with auth (defaults to `m
 
 ## Architecture
 
-Detailed docs live in [`doc/`](doc/README.md): API gateway (`doc/14-api-gateway.md`; a new public endpoint that takes a file must be added to its `uploads` route), Redis key schema (`doc/04-redis-cache.md`), job catalogue (`doc/05-queues-and-workers.md`), socket events (`doc/06-realtime-sockets.md`), endpoint table (`doc/07-api-reference.md`), extension recipes (`doc/11-extending.md`) and known bugs (`doc/12-known-issues.md`). When you add endpoints, jobs, cache keys or socket events, update the matching doc page.
+Detailed docs live in [`doc/`](doc/README.md): API gateway (`doc/14-api-gateway.md`; a new public endpoint that takes a file must be added to its `uploads` route), Redis key schema (`doc/04-redis-cache.md`), job catalogue (`doc/05-queues-and-workers.md`), socket events (`doc/06-realtime-sockets.md`), endpoint table (`doc/07-api-reference.md`), extension recipes (`doc/11-extending.md`). When you add endpoints, jobs, cache keys or socket events, update the matching doc page.
 
 **Path aliases** are used everywhere instead of relative imports: `@auth`, `@user`, `@post`, `@reaction`, `@comment`, `@follower`, `@notification`, `@image`, `@chat` (→ `src/features/<name>`), plus `@global` (`src/shared/globals`), `@service` (`src/shared/services`), `@socket` (`src/shared/sockets`), `@worker` (`src/shared/workers`), `@root` (`src`). A new alias must be added in **both** `tsconfig.json` `paths` and `jest.config.ts` `moduleNameMapper`.
 
