@@ -6,11 +6,18 @@
 
 In [`setupServer.ts`](../src/setupServer.ts):
 
-- `new Server(httpServer, { cors: { origin: CLIENT_URL } })`.
+- `new Server(httpServer, { cors: { origin: CLIENT_URL, credentials: true } })`.
 - `@socket.io/redis-adapter` with a pub client and a sub client, so `io.emit` reaches clients connected to **any** process or instance.
 - `socketIOConnections(io)` creates the six handlers in [`src/shared/sockets/`](../src/shared/sockets) and calls `listen()` on each.
 
-Sockets are **not authenticated**. There is no handshake auth middleware, and clients identify themselves with the `setup` event.
+### Authentication
+
+Every connection is authenticated during the handshake by [`socketAuth`](../src/shared/sockets/auth.ts) (`io.use`). The JWT is read from:
+
+1. `auth.token` in the client options: `io(URL, { auth: { token } })` (the token is in the signin, signup and `/currentuser` responses), or
+2. the `session` cookie, the same one the HTTP API uses. The cookie-session middleware also runs on the handshake request (`io.engine.use`), so a client connecting with `withCredentials: true` needs nothing else.
+
+A missing, invalid or expired token rejects the connection with a `connect_error` (`Not authorized: …`). On success the payload is in `socket.data.user` (read it with `socketUser(socket)`), and the socket joins the room `user:<userId>` (`userRoom(userId)`).
 
 ## 6.2 Emitter objects
 
@@ -57,7 +64,7 @@ These are all the same `io` instance under different names. The references are a
 
 | Event | Payload | Handler | Effect |
 |---|---|---|---|
-| `setup` | `{ userId }` | `SocketIOUserHandler` | `connectedUsersMap.set(userId, socket.id)`, add to the online list, broadcast `user online` |
+| `setup` | ignored (was `{ userId }`) | `SocketIOUserHandler` | `connectedUsersMap.set(userId, socket.id)` for the **authenticated** user, add to the online list, broadcast `user online` |
 | `disconnect` | — | `SocketIOUserHandler` | remove from the map and online list, broadcast `user online` |
 | `block user` / `unblock user` | `ISocketData` | `SocketIOUserHandler` | rebroadcast as `blocked user id` / `unblocked user id` |
 | `reaction` | `IReactionDocument` | `SocketIOPostHandler` | rebroadcast as `update like` |

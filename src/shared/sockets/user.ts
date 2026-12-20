@@ -1,5 +1,6 @@
-import { ILogin, ISocketData } from '@user/interfaces/user.interface';
+import { ISocketData } from '@user/interfaces/user.interface';
 import { Server, Socket } from 'socket.io';
+import { socketUser, userRoom } from '@socket/auth';
 
 export let socketIOUserObject: Server;
 export const connectedUsersMap: Map<string, string> = new Map();
@@ -15,9 +16,13 @@ export class SocketIOUserHandler {
 
   public listen(): void {
     this.io.on('connection', (socket: Socket) => {
-      socket.on('setup', (data: ILogin) => {
-        this.addClientToMap(data.userId, socket.id);
-        this.addUser(data.userId);
+      const { userId } = socketUser(socket);
+      socket.join(userRoom(userId));
+
+      // The payload ({ userId }) is ignored: the user comes from the handshake token.
+      socket.on('setup', () => {
+        this.addClientToMap(userId, socket.id);
+        this.addUser(userId);
         this.io.emit('user online', users);
       });
 

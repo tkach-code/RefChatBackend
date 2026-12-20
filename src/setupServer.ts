@@ -1,4 +1,4 @@
-import { Application, json, urlencoded, Response, Request, NextFunction } from 'express';
+import { Application, json, urlencoded, Response, Request, NextFunction, RequestHandler } from 'express';
 import http from 'http';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -21,12 +21,21 @@ import { SocketIOUserHandler } from '@socket/user';
 import { SocketIONotificationHandler } from '@socket/notification';
 import { SocketIOImageHandler } from '@socket/image';
 import { SocketIOChatHandler } from '@socket/chat';
+import { socketAuth } from '@socket/auth';
 
 const SERVER_PORT = 5000;
 const log: Logger = config.createLogger('server');
 
 export class ChatServer {
   private app: Application;
+  // Shared by Express and the Socket.IO handshake, so sockets can read the JWT from the same cookie.
+  private readonly sessionMiddleware: RequestHandler = cookieSession({
+    name: 'session',
+    keys: [config.SECRET_KEY_ONE!, config.SECRET_KEY_TWO!],
+    maxAge: 24 * 7 * 3600000,
+    secure: config.NODE_ENV !== 'development',
+    sameSite: 'none' // comment this line when running the server locally
+  });
 
   constructor(app: Application) {
     this.app = app;
@@ -44,15 +53,7 @@ export class ChatServer {
 
   private securityMiddleware(app: Application): void {
     app.set('trust proxy', 1);
-    app.use(
-      cookieSession({
-        name: 'session',
-        keys: [config.SECRET_KEY_ONE!, config.SECRET_KEY_TWO!],
-        maxAge: 24 * 7 * 3600000,
-        secure: config.NODE_ENV !== 'development',
-        sameSite: 'none' // comment this line when running the server locally
-      })
-    );
+    app.use(this.sessionMiddleware);
     app.use(hpp());
     app.use(helmet());
     app.use(
@@ -127,9 +128,16 @@ export class ChatServer {
     const io: Server = new Server(httpServer, {
       cors: {
         origin: config.CLIENT_URL,
+        credentials: true,
         methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS']
       }
     });
+    // Parse the session cookie on the handshake request only (later polling requests carry a sid).
+    const sessionMiddleware = this.sessionMiddleware;
+    io.engine.use((req: Request & { _query?: { sid?: string } }, res: Response, next: NextFunction) =>
+      req._query?.sid === undefined ? sessionMiddleware(req, res, next) : next()
+    );
+    io.use(socketAuth);
     const pubClient = createClient({ url: config.REDIS_HOST });
     const subClient = pubClient.duplicate();
     await Promise.all([pubClient.connect(), subClient.connect()]);
