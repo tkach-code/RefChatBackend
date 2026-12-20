@@ -55,7 +55,7 @@ classDiagram
 | `user` | `updateNotificationSettings` | [update-settings](../src/features/user/controllers/update-settings.ts) | → `userService.updateNotificationSettings` |
 | `posts` | `addPostToDB` | [create-post](../src/features/post/controllers/create-post.ts) | `postWorker.savePostToDB` → `postService.addPostToDB` |
 | `posts` | `updatePostInDB` | [update-post](../src/features/post/controllers/update-post.ts) | → `postService.editPost` |
-| `posts` | `deletePostFromDB` | [delete-post](../src/features/post/controllers/delete-post.ts) | → `postService.deletePost` |
+| `posts` | `deletePostFromDB` | [delete-post](../src/features/post/controllers/delete-post.ts) | → `postService.deletePost` (post, its comments and reactions, Openinary file if unused) |
 | `reactions` | `addReactionToDB` | [add-reactions](../src/features/reactions/controllers/add-reactions.ts) | → `reactionService.addReactionDataToDB` (+ notification, email) |
 | `reactions` | `removeReactionFromDB` | [remove-reaction](../src/features/reactions/controllers/remove-reaction.ts) | → `reactionService.removeReactionDataFromDB` |
 | `comments` | `addCommentToDB` | [add-comment](../src/features/comments/controllers/add-comment.ts) | → `commentService.addCommentToDB` (+ notification, email) |
@@ -68,7 +68,8 @@ classDiagram
 | `images` | `addUserProfileImageToDB` | [add-image](../src/features/images/controllers/add-image.ts) `profileImage` | → `imageService.addUserProfileImageToDB` |
 | `images` | `updateBGImageInDB` | add-image `backgroundImage` | → `imageService.addBackgroundImageToDB` |
 | `images` | `addImageToDB` | create-post / update-post with image | → `imageService.addImage(…, '')` |
-| `images` | `removeImageFromDB` | [delete-image](../src/features/images/controllers/delete-image.ts) | → `imageService.removeImageFromDB` |
+| `images` | `removeImageFromDB` | [delete-image](../src/features/images/controllers/delete-image.ts) | → `imageService.removeImageFromDB` (+ Openinary file if unused) |
+| `images` | `removeBackgroundImageFromDB` | delete-image `backgroundImage` | → `imageService.removeBackgroundImageFromDB` (also clears `User.bgImageId`/`bgImageVersion`) |
 | `chats` | `addChatMessageToDB` | [add-chat-message](../src/features/chat/controllers/add-chat-message.ts) | → `chatService.addMessageToDB` |
 | `chats` | `markMessagesAsReadInDB` | [update-chat-message](../src/features/chat/controllers/update-chat-message.ts) | → `chatService.markMessagesAsRead` |
 | `chats` | `markMessageAsDeletedInDB` | [delete-chat-message](../src/features/chat/controllers/delete-chat-message.ts) | → `chatService.markMessageAsDeleted` |

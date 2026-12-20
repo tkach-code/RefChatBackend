@@ -1,8 +1,11 @@
-import { IPostDocument, IGetPostsQuery, IQueryComplete, IQueryDeleted } from '@post/interfaces/post.interface';
+import { IPostDocument, IGetPostsQuery } from '@post/interfaces/post.interface';
 import { PostModel } from '@post/models/post.schema';
 import { IUserDocument } from '@user/interfaces/user.interface';
 import { UserModel } from '@user/models/user.schema';
-import { isValidObjectId, Query, UpdateQuery } from 'mongoose';
+import { isValidObjectId, UpdateQuery } from 'mongoose';
+import { CommentsModel } from '@comment/models/comment.schema';
+import { ReactionModel } from '@reaction/models/reaction.schema';
+import { mediaService } from '@service/db/media.service';
 
 class PostService {
   public async addPostToDB(userId: string, createdPost: IPostDocument): Promise<void> {
@@ -38,11 +41,16 @@ class PostService {
     return post?.userId ? `${post.userId}` : null;
   }
 
+  // Deletes the post with its comments and reactions, then its image or video if nothing else uses it.
+  // Safe to retry: postsCount is decremented only when the post was still there.
   public async deletePost(postId: string, userId: string): Promise<void> {
-    const deletePost: Query<IQueryComplete & IQueryDeleted, IPostDocument> = PostModel.deleteOne({ _id: postId });
-    // delete reactions here
-    const decrementPostCount: UpdateQuery<IUserDocument> = UserModel.updateOne({ _id: userId }, { $inc: { postsCount: -1 } });
-    await Promise.all([deletePost, decrementPostCount]);
+    const deleted = await PostModel.findOneAndDelete({ _id: postId }).lean().exec();
+    const decrementPostCount: Promise<unknown> = deleted
+      ? UserModel.updateOne({ _id: userId }, { $inc: { postsCount: -1 } }).exec()
+      : Promise.resolve();
+    await Promise.all([decrementPostCount, CommentsModel.deleteMany({ postId }).exec(), ReactionModel.deleteMany({ postId }).exec()]);
+    await mediaService.deleteIfUnused(deleted?.imgId);
+    await mediaService.deleteIfUnused(deleted?.videoId);
   }
 
   public async editPost(postId: string, updatedPost: IPostDocument): Promise<void> {

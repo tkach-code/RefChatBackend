@@ -74,6 +74,6 @@ All three call `postCache.updatePostInCache` (HSET fields, then `HGETALL`), emit
 
 1. Emits `delete post`.
 2. Cache: `ZREM post`, `DEL posts:{id}`, `comments:{id}` and `reactions:{id}`, and decrements `postsCount`.
-3. Queues `deletePostFromDB`, which runs `deleteOne` + `postsCount $inc -1`.
+3. Queues `deletePostFromDB`, which deletes the post, its `Comment` and `Reaction` documents and (if nothing else uses it) its image or video in Openinary, and decrements `postsCount` only if the post was still there.
 
-The controller does **not** check that the current user owns the post. Comments and reactions in Mongo are **not** deleted (see the `// delete reactions here` comment in `post.service.ts`).
+Only the author can delete a post (403 otherwise).

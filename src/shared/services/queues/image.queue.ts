@@ -9,6 +9,7 @@ class ImageQueue extends BaseQueue {
     this.processJob('updateBGImageInDB', 5, imageWorker.updateBGImageInDB);
     this.processJob('addImageToDB', 5, imageWorker.addImageToDB);
     this.processJob('removeImageFromDB', 5, imageWorker.removeImageFromDB);
+    this.processJob('removeBackgroundImageFromDB', 5, imageWorker.removeBackgroundImageFromDB);
   }
 
   public addImageJob(name: string, data: IFileImageJobData): void {

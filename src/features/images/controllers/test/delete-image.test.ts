@@ -70,8 +70,11 @@ describe('Delete', () => {
     jest.spyOn(UserCache.prototype, 'updateSingleUserItemInCache');
 
     await Delete.prototype.backgroundImage(req, res);
-    expect(imageServer.socketIOImageObject.emit).toHaveBeenCalledWith('delete image', req.params.imageId);
-    expect(imageQueue.addImageJob).toHaveBeenCalledWith('removeImageFromDB', { imageId: req.params.imageId });
+    expect(imageServer.socketIOImageObject.emit).toHaveBeenCalledWith('delete image', fileDocumentMock._id);
+    expect(imageQueue.addImageJob).toHaveBeenCalledWith('removeBackgroundImageFromDB', {
+      key: `${req.currentUser?.userId}`,
+      imageId: `${fileDocumentMock._id}`
+    });
     expect(UserCache.prototype.updateSingleUserItemInCache).toHaveBeenCalledWith(`${req.currentUser?.userId}`, 'bgImageVersion', '');
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({

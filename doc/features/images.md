@@ -48,7 +48,7 @@ It updates `bgImageId` and `bgImageVersion` in the cache, emits `update user` wi
 
 | Endpoint | Effect |
 |---|---|
-| `DELETE /images/:imageId` | Emits `delete image`, then queues `removeImageFromDB` (deletes the `Image` doc). The profile picture and posts are untouched. |
-| `DELETE /images/background/:bgImageId` | Finds the `Image` by `bgImageId`, clears the bg fields in the cache, emits, and queues `removeImageFromDB`. **The `User.bgImageId` and `bgImageVersion` fields in Mongo are not cleared.** |
+| `DELETE /images/:imageId` | Emits `delete image`, then queues `removeImageFromDB` (deletes the `Image` doc, then the Openinary file if no post or user still uses it). The profile picture and posts are untouched. |
+| `DELETE /images/background/:bgImageId` | Finds the `Image` by `bgImageId`, clears the bg fields in the cache, emits, and queues `removeBackgroundImageFromDB`, which deletes the `Image` doc, clears `User.bgImageId`/`bgImageVersion` and deletes the file if unused. |
 
 Nothing is deleted from Openinary.

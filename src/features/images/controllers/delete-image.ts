@@ -37,8 +37,9 @@ export class Delete {
       ''
     ) as Promise<IUserDocument>;
     (await Promise.all([bgImageId, bgImageVersion])) as [IUserDocument, IUserDocument];
-    imageQueue.addImageJob('removeImageFromDB', {
-      imageId: image?._id?.toString()
+    imageQueue.addImageJob('removeBackgroundImageFromDB', {
+      key: `${req.currentUser!.userId}`,
+      imageId: `${image._id}`
     });
     res.status(HTTP_STATUS.OK).json({ message: 'Image deleted successfully' });
   }

@@ -105,3 +105,26 @@ async function upload(file: string, folder: MediaFolder, kind: MediaKind): Promi
 
   return { publicId: uploaded.path, version: mediaVersion(), url: mediaUrl(uploaded.path) };
 }
+
+// Only paths this app created: `<folder>/<uuid>.<ext>`. Openinary deletes folders recursively, so an
+// empty or partial path must never reach DELETE /storage.
+const DELETABLE_PATH = /^(profile|background|posts|chat)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[a-z0-9]+$/;
+
+export const isDeletableMediaPath = (path: unknown): path is string => typeof path === 'string' && DELETABLE_PATH.test(path);
+
+/** Deletes an uploaded file and its cached variants. Unknown paths are ignored; a 404 counts as deleted. */
+export async function deleteMedia(path: string): Promise<boolean> {
+  if (!isDeletableMediaPath(path)) {
+    log.warn({ path }, 'Not deleting a media path this app did not create');
+    return false;
+  }
+  const response: Response = await fetch(`${config.OPENINARY_URL}/storage/${path}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${config.OPENINARY_API_KEY}` }
+  });
+  if (response.ok || response.status === 404) {
+    return response.ok;
+  }
+  log.error({ status: response.status, path }, 'Openinary delete failed');
+  throw new ServerError('File delete: Error occurred. Try again.');
+}

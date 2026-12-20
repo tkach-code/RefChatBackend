@@ -39,6 +39,17 @@ class ImageWorker {
     }
   }
 
+  async removeBackgroundImageFromDB(job: Job): Promise<void> {
+    try {
+      const { key, imageId } = job.data;
+      await imageService.removeBackgroundImageFromDB(key, imageId);
+      await job.updateProgress(100);
+    } catch (error) {
+      log.error(error);
+      throw error;
+    }
+  }
+
   async removeImageFromDB(job: Job): Promise<void> {
     try {
       const { imageId } = job.data;

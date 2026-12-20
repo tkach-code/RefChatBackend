@@ -2,6 +2,7 @@ import { IFileImageDocument } from '@image/interfaces/image.interface';
 import { ImageModel } from '@image/models/image.schema';
 import { UserModel } from '@user/models/user.schema';
 import mongoose from 'mongoose';
+import { mediaService } from '@service/db/media.service';
 
 class ImageService {
   public async addUserProfileImageToDB(userId: string, url: string, imgId: string, imgVersion: string): Promise<void> {
@@ -33,8 +34,21 @@ class ImageService {
     return image?.userId ? `${image.userId}` : null;
   }
 
+  // Deletes the image record, then the file in Openinary if nothing else uses it.
   public async removeImageFromDB(imageId: string): Promise<void> {
-    await ImageModel.deleteOne({ _id: imageId }).exec();
+    const image = await ImageModel.findOneAndDelete({ _id: imageId }).lean().exec();
+    await mediaService.deleteIfUnused(image?.imgId);
+    await mediaService.deleteIfUnused(image?.bgImageId);
+  }
+
+  // Also clears the user's bgImageId/bgImageVersion when they still point to this image.
+  public async removeBackgroundImageFromDB(userId: string, imageId: string): Promise<void> {
+    const image = await ImageModel.findOneAndDelete({ _id: imageId }).lean().exec();
+    if (image?.bgImageId) {
+      await UserModel.updateOne({ _id: userId, bgImageId: image.bgImageId }, { $set: { bgImageId: '', bgImageVersion: '' } }).exec();
+    }
+    await mediaService.deleteIfUnused(image?.imgId);
+    await mediaService.deleteIfUnused(image?.bgImageId);
   }
 
   public async getImageByBackgroundId(bgImageId: string): Promise<IFileImageDocument> {

@@ -112,7 +112,7 @@ Feature guide: [features/images.md](features/images.md)
 | POST | `/images/profile` | [`Add.profileImage`](../src/features/images/controllers/add-image.ts) | `addImageSchema` {image} | U (public_id = userId, overwrite), C `profilePicture`, S `update user`, Q `addUserProfileImageToDB` |
 | POST | `/images/background` | `Add.backgroundImage` | `addImageSchema` {image: data URL **or** an existing Openinary URL (`{OPENINARY_PUBLIC_URL}/t/...`, else 400)} | U (if data URL), C, S, Q `updateBGImageInDB` |
 | DELETE | `/images/:imageId` | [`Delete.image`](../src/features/images/controllers/delete-image.ts) | — | S `delete image`, Q `removeImageFromDB` |
-| DELETE | `/images/background/:bgImageId` | `Delete.backgroundImage` | — | C clears bg fields, S, Q `removeImageFromDB` |
+| DELETE | `/images/background/:bgImageId` | `Delete.backgroundImage` | — | C clears bg fields, S, Q `removeBackgroundImageFromDB` |
 
 ## Notifications
 

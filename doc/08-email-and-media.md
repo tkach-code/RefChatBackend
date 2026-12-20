@@ -64,6 +64,14 @@ Rules:
 
 Clients build a media URL from an id as `{OPENINARY_PUBLIC_URL}/t/{imgId}` (the version is not part of it).
 
+### Deleting files
+
+The delete workers remove a file from Openinary (`DELETE /storage/{path}`, [`deleteMedia`](../src/shared/globals/helpers/media-upload.ts)) after the Mongo records are gone, through [`mediaService.deleteIfUnused`](../src/shared/services/db/media.service.ts):
+
+- Only when no Post (`imgId`/`videoId`), Image (`imgId`/`bgImageId`) or User (`bgImageId`, `profilePicture` URL) still points to the path. A post image is also a gallery `Image`, so it stays until both are deleted.
+- Only paths this app created (`<folder>/<uuid>.<ext>`). Openinary deletes folders recursively, so anything else is refused.
+- Chat images and files replaced by a post or profile update are never deleted.
+
 ### Getting an API key
 
 Openinary prints an API key once, on its very first start. `make openinary-key` (also run by `make setup`) reads it from the container log and writes `OPENINARY_API_KEY` into `.env`. If the log no longer has it, remove the `refchat_openinary-data` volume and start the service again (the command prints the exact steps). The app logs a warning at startup when `OPENINARY_API_KEY` is empty.

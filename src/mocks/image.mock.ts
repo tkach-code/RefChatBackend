@@ -27,6 +27,7 @@ export interface IParams {
 }
 
 export const fileDocumentMock: IFileImageDocument = {
+  _id: new mongoose.Types.ObjectId('60263f14648fed5246e32300'),
   userId: new mongoose.Types.ObjectId('60263f14648fed5246e322d9'),
   bgImageVersion: '2468',
   bgImageId: '12345',
