@@ -91,7 +91,7 @@ export class Add {
 
   public async removeChatUsers(req: Request, res: Response): Promise<void> {
     const chatUsers = await messageCache.removeChatUsersFromCache(req.body);
-    socketIOChatObject.emit('add chat users', chatUsers);
+    socketIOChatObject.emit('remove chat users', chatUsers);
     res.status(HTTP_STATUS.OK).json({ message: 'Users removed' });
   }
 

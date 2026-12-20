@@ -45,7 +45,7 @@ Links point to the line on GitHub (`#Lnn`).
 | 🟠 | Following twice is not prevented: duplicate list entries and counts. | [`follower-user.ts`](../src/features/followers/controllers/follower-user.ts) |
 | ✅ | ~~Socket `join room` looks up `connectedUsersMap` by **username**, but `setup` stores entries by **userId**.~~ Fixed 2026-12-20: `join room` was removed; sockets join their `user:<id>` room on connect. | [`sockets/chat.ts`](../src/shared/sockets/chat.ts) |
 | 🟡 | `connectedUsersMap` and the online list are process-local, so presence is wrong under pm2 cluster mode or multiple instances. | [`sockets/user.ts`](../src/shared/sockets/user.ts) |
-| 🟡 | Chat delete emits `message read` (not a delete event), and remove-chat-users emits `add chat users`. Clients must know about this. | [`delete-chat-message.ts#L15`](../src/features/chat/controllers/delete-chat-message.ts#L15), [`add-chat-message.ts#L99`](../src/features/chat/controllers/add-chat-message.ts#L99) |
+| ✅ | ~~Chat delete emits `message read` (not a delete event), and remove-chat-users emits `add chat users`.~~ Fixed 2026-12-20: they emit `message deleted` and `remove chat users`. | [`delete-chat-message.ts#L15`](../src/features/chat/controllers/delete-chat-message.ts#L15), [`add-chat-message.ts#L99`](../src/features/chat/controllers/add-chat-message.ts#L99) |
 | 🟡 | The swagger-stats middleware is registered **after** the routes, so it sees only unmatched requests. | [`setupServer.ts#L39`](../src/setupServer.ts#L39) |
 
 ## Operations and developer experience

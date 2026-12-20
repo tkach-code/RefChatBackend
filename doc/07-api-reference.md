@@ -134,7 +134,7 @@ Feature guide: [features/chat.md](features/chat.md)
 | GET | `/chat/message/user/:receiverId` | `Get.messages` | — | All messages with the receiver |
 | POST | `/chat/message` | [`Add.message`](../src/features/chat/controllers/add-chat-message.ts) | `addChatSchema` | U (optional image), S `message received` + `chat list`, C, Q `addChatMessageToDB`, E (if unread and enabled) → `{ conversationId }` |
 | POST | `/chat/message/add-chat-users` | `Add.addChatUsers` | `{ userOne, userTwo }` (not validated) | C `chatUsers`, S `add chat users` |
-| POST | `/chat/message/remove-chat-users` | `Add.removeChatUsers` | `{ userOne, userTwo }` | C, S `add chat users` |
+| POST | `/chat/message/remove-chat-users` | `Add.removeChatUsers` | `{ userOne, userTwo }` | C, S `remove chat users` |
 | PUT | `/chat/message/mark-as-read` | [`Update.message`](../src/features/chat/controllers/update-chat-message.ts) | `markChatSchema` {senderId, receiverId} | C, S `message read` + `chat list`, Q `markMessagesAsReadInDB` |
 | PUT | `/chat/message/reaction` | [`Message.reaction`](../src/features/chat/controllers/add-message-reaction.ts) | `{ conversationId, messageId, reaction, type: 'add'\|'remove' }` (not validated) | C, S `message reaction`, Q `updateMessageReaction` |
-| DELETE | `/chat/message/mark-as-deleted/:messageId/:senderId/:receiverId/:type` | [`Delete.markMessageAsDeleted`](../src/features/chat/controllers/delete-chat-message.ts) | — (`type`: `deleteForMe` \| `deleteForEveryone`) | C, S `message read` + `chat list`, Q `markMessageAsDeletedInDB` |
+| DELETE | `/chat/message/mark-as-deleted/:messageId/:senderId/:receiverId/:type` | [`Delete.markMessageAsDeleted`](../src/features/chat/controllers/delete-chat-message.ts) | — (`type`: `deleteForMe` \| `deleteForEveryone`) | C, S `message deleted` + `chat list`, Q `markMessageAsDeletedInDB` |

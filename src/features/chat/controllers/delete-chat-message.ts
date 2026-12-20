@@ -23,7 +23,7 @@ export class Delete {
     }
     const updatedMessage: IMessageData = await messageCache.markMessageAsDeleted(`${senderId}`, `${receiverId}`, `${messageId}`, type);
     const rooms: string[] = chatRooms(`${senderId}`, `${receiverId}`);
-    socketIOChatObject.to(rooms).emit('message read', updatedMessage);
+    socketIOChatObject.to(rooms).emit('message deleted', updatedMessage);
     socketIOChatObject.to(rooms).emit('chat list', updatedMessage);
     chatQueue.addChatJob('markMessageAsDeletedInDB', {
       messageId: new mongoose.Types.ObjectId(messageId),

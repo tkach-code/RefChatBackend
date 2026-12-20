@@ -136,4 +136,14 @@ describe('Add', () => {
       conversationId: new mongoose.Types.ObjectId(`${chatMessage.conversationId}`)
     });
   });
+
+  it('should emit remove chat users when a chat window closes', async () => {
+    const chatUsers = [{ userOne: 'Manny', userTwo: 'Danny' }];
+    jest.spyOn(MessageCache.prototype, 'removeChatUsersFromCache').mockResolvedValue(chatUsers);
+    jest.spyOn(chatServer.socketIOChatObject, 'emit');
+    const res: Response = chatMockResponse();
+    await Add.prototype.removeChatUsers(chatMockRequest({}, chatUsers[0], authUserPayload) as Request, res);
+    expect(chatServer.socketIOChatObject.emit).toHaveBeenCalledWith('remove chat users', chatUsers);
+    expect(res.json).toHaveBeenCalledWith({ message: 'Users removed' });
+  });
 });

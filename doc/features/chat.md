@@ -71,11 +71,11 @@ sequenceDiagram
 | Operation | Endpoint | Cache | Socket | Job |
 |---|---|---|---|---|
 | Mark conversation read | `PUT /chat/message/mark-as-read {senderId, receiverId}` | sets `isRead = true` on every unread message (LSET) | `message read`, `chat list` | `markMessagesAsReadInDB` (`updateMany`, both directions) |
-| Delete message | `DELETE /chat/message/mark-as-deleted/:messageId/:senderId/:receiverId/:type` | `deleteForMe` (and `deleteForEveryone` unless `type === 'deleteForMe'`) | `message read`, `chat list` | `markMessageAsDeletedInDB` |
+| Delete message | `DELETE /chat/message/mark-as-deleted/:messageId/:senderId/:receiverId/:type` | `deleteForMe` (and `deleteForEveryone` unless `type === 'deleteForMe'`) | `message deleted`, `chat list` | `markMessageAsDeletedInDB` |
 | React | `PUT /chat/message/reaction {conversationId, messageId, reaction, type: add\|remove}` | removes the sender's earlier reaction, then pushes `{senderName, type: reaction}` if adding | `message reaction` | `updateMessageReaction` (`$push` / `$pull`) |
-| Open/close chat window | `POST /chat/message/add-chat-users` / `remove-chat-users {userOne, userTwo}` | RPUSH / LREM `chatUsers` | `add chat users` (for both) | — |
+| Open/close chat window | `POST /chat/message/add-chat-users` / `remove-chat-users {userOne, userTwo}` | RPUSH / LREM `chatUsers` | `add chat users` / `remove chat users` | — |
 
 ## Real-time and privacy
 
-- Message events (`message received`, `chat list`, `message read`, `message reaction`) go only to the `user:<id>` rooms of the sender and the receiver (`chatRooms` in [`sockets/chat.ts`](../../src/shared/sockets/chat.ts)).
-- `add chat users` is still broadcast: its payload is the list of username pairs with an open chat window.
+- Message events (`message received`, `chat list`, `message read`, `message deleted`, `message reaction`) go only to the `user:<id>` rooms of the sender and the receiver (`chatRooms` in [`sockets/chat.ts`](../../src/shared/sockets/chat.ts)).
+- `add chat users` and `remove chat users` are still broadcast: its payload is the list of username pairs with an open chat window.

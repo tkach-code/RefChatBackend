@@ -77,7 +77,7 @@ describe('Delete', () => {
       expect(chatServer.socketIOChatObject.emit).toHaveBeenCalledTimes(2);
 
       expect(chatServer.socketIOChatObject.to).toHaveBeenCalledWith(['user:60263f14648fed5246e322d9', 'user:60263f14648fed5246e322d8']);
-      expect(chatServer.socketIOChatObject.emit).toHaveBeenCalledWith('message read', messageDataMock);
+      expect(chatServer.socketIOChatObject.emit).toHaveBeenCalledWith('message deleted', messageDataMock);
       expect(chatServer.socketIOChatObject.emit).toHaveBeenCalledWith('chat list', messageDataMock);
       expect(chatQueue.addChatJob).toHaveBeenCalledWith('markMessageAsDeletedInDB', {
         messageId: new mongoose.Types.ObjectId(mockMessageId),
@@ -108,7 +108,7 @@ describe('Delete', () => {
       expect(chatServer.socketIOChatObject.emit).toHaveBeenCalledTimes(2);
 
       expect(chatServer.socketIOChatObject.to).toHaveBeenCalledWith(['user:60263f14648fed5246e322d9', 'user:60263f14648fed5246e322d8']);
-      expect(chatServer.socketIOChatObject.emit).toHaveBeenCalledWith('message read', messageDataMock);
+      expect(chatServer.socketIOChatObject.emit).toHaveBeenCalledWith('message deleted', messageDataMock);
       expect(chatServer.socketIOChatObject.emit).toHaveBeenCalledWith('chat list', messageDataMock);
       expect(chatQueue.addChatJob).toHaveBeenCalledWith('markMessageAsDeletedInDB', {
         messageId: new mongoose.Types.ObjectId(mockMessageId),

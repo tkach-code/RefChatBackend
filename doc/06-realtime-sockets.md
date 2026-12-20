@@ -56,9 +56,11 @@ Private events go only to the rooms of the users involved: `io.to(userRoom(id))`
 | `delete notification` | `notificationId` | the recipient | [delete-notification](../src/features/notifications/controllers/delete-notification.ts) |
 | `message received` | `IMessageData` | sender and receiver | [add-chat-message](../src/features/chat/controllers/add-chat-message.ts) |
 | `chat list` | `IMessageData` | sender and receiver | add, mark-as-read and delete message controllers |
-| `message read` | `IMessageData` | sender and receiver | mark-as-read **and** delete message controllers |
+| `message read` | `IMessageData` | sender and receiver | [update-chat-message](../src/features/chat/controllers/update-chat-message.ts) (mark-as-read) |
+| `message deleted` | `IMessageData` | sender and receiver | [delete-chat-message](../src/features/chat/controllers/delete-chat-message.ts) |
 | `message reaction` | `IMessageData` | sender and receiver | [add-message-reaction](../src/features/chat/controllers/add-message-reaction.ts) |
-| `add chat users` | `IChatUsers[]` (usernames) | everyone | add **and** remove chat users |
+| `add chat users` | `IChatUsers[]` (usernames) | everyone | add chat users |
+| `remove chat users` | `IChatUsers[]` (usernames) | everyone | remove chat users |
 
 ## 6.4 Events: client → server
 
