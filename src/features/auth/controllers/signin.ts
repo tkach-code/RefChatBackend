@@ -1,6 +1,5 @@
 import { Request, Response } from 'express';
-import { config } from '@root/config';
-import JWT from 'jsonwebtoken';
+import { JwtHelper } from '@global/helpers/jwt';
 import { joiValidation } from '@global/decorators/joi-validation.decorators';
 import HTTP_STATUS from 'http-status-codes';
 import { authService } from '@service/db/auth.service';
@@ -24,16 +23,13 @@ export class SignIn {
       throw new BadRequestError('Invalid credentials');
     }
     const user: IUserDocument = await userService.getUserByAuthId(`${existingUser._id}`);
-    const userJwt: string = JWT.sign(
-      {
-        userId: user._id,
-        uId: existingUser.uId,
-        email: existingUser.email,
-        username: existingUser.username,
-        avatarColor: existingUser.avatarColor
-      },
-      config.JWT_TOKEN!
-    );
+    const userJwt: string = await JwtHelper.sign({
+      userId: `${user._id}`,
+      uId: existingUser.uId,
+      email: existingUser.email,
+      username: existingUser.username,
+      avatarColor: existingUser.avatarColor
+    });
     req.session = { jwt: userJwt };
     const userDocument: IUserDocument = {
       ...user,

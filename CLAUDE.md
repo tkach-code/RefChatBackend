@@ -23,7 +23,7 @@ A `Makefile` wraps these (`make help` lists targets): `make setup` (install + `.
 
 Run a single test file or test: `npx jest src/features/auth/controllers/test/signin.test.ts -t "should throw"`
 
-Several npm scripts use POSIX syntax (`NODE_ENV=production ...`, single-quoted globs, `./node_modules/.bin/bunyan`); on Windows run them from Git Bash or invoke the underlying tool directly.
+npm scripts and Makefile recipes must run under both `sh` and `cmd.exe` (npm on Windows always uses `cmd.exe`; `make` from PowerShell does too): use `cross-env` for env vars, double-quoted globs (`\"src/**/*.ts\"` in package.json), bare bin names (`bunyan`, not `./node_modules/.bin/bunyan`), and in the Makefile make functions or `node -e` instead of shell syntax (`[ ]`, `if`, `rm`).
 
 Local runs need MongoDB (defaults to `mongodb://localhost:27017/chat-backend`), Redis and an SMTP server; `docker compose up -d` starts all three (Mailpit inbox at http://localhost:8025). Copy `.env.development.example` to `.env`. Every config field falls back to a default (`JWT_TOKEN` to `'1234'`), so `config.validateConfig()` never actually fails and missing variables show up later at runtime. When running locally over HTTP, comment out `sameSite: 'none'` in the cookie-session setup in `src/setupServer.ts` (and restore it before deploying).
 

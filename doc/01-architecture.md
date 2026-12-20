@@ -190,7 +190,7 @@ Imports use aliases, not relative paths. They are defined **twice**, and both mu
 | Concern | Library | Where |
 |---|---|---|
 | HTTP | express 4, express-async-errors, cors, helmet, hpp, compression, cookie-session | [`setupServer.ts`](../src/setupServer.ts) |
-| Auth | jsonwebtoken, bcryptjs | [`auth-middleware.ts`](../src/shared/globals/helpers/auth-middleware.ts), [`auth.schema.ts`](../src/features/auth/models/auth.schema.ts) |
+| Auth | jose (HS256 JWT), bcryptjs | [`jwt.ts`](../src/shared/globals/helpers/jwt.ts), [`auth-middleware.ts`](../src/shared/globals/helpers/auth-middleware.ts), [`auth.schema.ts`](../src/features/auth/models/auth.schema.ts) |
 | Validation | joi | [`joi-validation.decorators.ts`](../src/shared/globals/decorators/joi-validation.decorators.ts) |
 | DB | mongoose 7 | `features/*/models`, `shared/services/db` |
 | Cache | redis 4 (node-redis) | `shared/services/redis` |

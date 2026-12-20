@@ -41,7 +41,7 @@ sequenceDiagram
     SU->>UC: saveUserToCache(userObjectId, uId, userData)<br/>ZADD user + HSET users:{id}
     SU->>AQ: addAuthUserToDB {value: authData}
     SU->>UQ: addUserToDB {value: userData}
-    SU->>SU: JWT.sign({userId, uId, email, username, avatarColor})
+    SU->>SU: JwtHelper.sign({userId, uId, email, username, avatarColor})
     SU-->>C: 201 {user, token} + session cookie
 ```
 

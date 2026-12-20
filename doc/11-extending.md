@@ -219,7 +219,7 @@ describe('Add.bookmark', () => {
 ## Checklist before opening a PR
 
 - [ ] Alias added in **both** `tsconfig.json` and `jest.config.ts` (if new).
-- [ ] `npm run lint:check`, `npm run prettier:check` and `npm test` pass. On Windows, run them from Git Bash.
+- [ ] `npm run lint:check`, `npm run prettier:check` and `npm test` pass (or `make check`).
 - [ ] `npm run build` succeeds: `tsc` is strict, with `noImplicitAny`.
 - [ ] New job names registered with `processJob`. New payload types added to `IBaseJobData`.
 - [ ] Redis writes awaited (including `multi.exec()`).

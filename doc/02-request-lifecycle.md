@@ -39,11 +39,11 @@ sequenceDiagram
     participant API
     participant MW as authMiddleware
     C->>API: POST /api/v1/signin {username, password}
-    API->>API: JWT.sign({userId, uId, email, username, avatarColor}, JWT_TOKEN)
+    API->>API: JwtHelper.sign({userId, uId, email, username, avatarColor}) (HS256, JWT_TOKEN)
     API-->>C: 200 {user, token} + Set-Cookie: session=(signed jwt)
     C->>API: GET /api/v1/post/all/1 (cookie)
     API->>MW: verifyUser
-    MW->>MW: JWT.verify(req.session.jwt) → req.currentUser
+    MW->>MW: JwtHelper.verify(req.session.jwt) → req.currentUser
     MW->>API: next()
     API->>MW: checkAuthentication (req.currentUser present?)
     API-->>C: 200 ...

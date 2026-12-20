@@ -10,10 +10,9 @@ import { uploads } from '@global/helpers/cloudinary-upload';
 import HTTP_STATUS from 'http-status-codes';
 import { IUserDocument } from '@user/interfaces/user.interface';
 import { UserCache } from '@service/redis/user.cache';
-import JWT from 'jsonwebtoken';
 import { authQueue } from '@service/queues/auth.queue';
 import { userQueue } from '@service/queues/user.queue';
-import { config } from '@root/config';
+import { JwtHelper } from '@global/helpers/jwt';
 import { BadRequestError } from '@global/helpers/error-handler';
 
 const userCache: UserCache = new UserCache();
@@ -55,22 +54,19 @@ export class SignUp {
     authQueue.addAuthUserJob('addAuthUserToDB', { value: authData });
     userQueue.addUserJob('addUserToDB', { value: userDataForCache });
 
-    const userJwt: string = SignUp.prototype.signToken(authData, userObjectId);
+    const userJwt: string = await SignUp.prototype.signToken(authData, userObjectId);
     req.session = { jwt: userJwt };
     res.status(HTTP_STATUS.CREATED).json({ message: 'User created successfully', user: userDataForCache, token: userJwt });
   }
 
-  private signToken(data: IAuthDocument, userObjectId: ObjectId): string {
-    return JWT.sign(
-      {
-        userId: userObjectId,
-        uId: data.uId,
-        email: data.email,
-        username: data.username,
-        avatarColor: data.avatarColor
-      },
-      config.JWT_TOKEN!
-    );
+  private signToken(data: IAuthDocument, userObjectId: ObjectId): Promise<string> {
+    return JwtHelper.sign({
+      userId: `${userObjectId}`,
+      uId: data.uId,
+      email: data.email,
+      username: data.username,
+      avatarColor: data.avatarColor
+    });
   }
 
   private signupData(data: ISignUpData): IAuthDocument {

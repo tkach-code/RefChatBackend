@@ -37,7 +37,7 @@ npm run dev                           # nodemon + ts paths, logs piped through b
 ```
 
 - Comment out `sameSite: 'none'` in [`setupServer.ts`](../src/setupServer.ts) when running over HTTP.
-- The npm scripts assume a POSIX shell (`NODE_ENV=… pm2`, quoted globs, `./node_modules/.bin/bunyan`). On Windows, run them from Git Bash or WSL.
+- The npm scripts and `make` targets work from bash on Linux/macOS and from PowerShell, cmd or Git Bash on Windows (GNU Make must be installed on Windows, e.g. `choco install make`).
 - Useful tools: Bull Board at `/queues`, swagger-stats at `/api-monitoring`, redis-commander, MongoDB Compass.
 
 ### Scripts

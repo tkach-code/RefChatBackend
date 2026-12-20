@@ -1,17 +1,17 @@
 import { Request, Response, NextFunction } from 'express';
-import JWT from 'jsonwebtoken';
-import { config } from '@root/config';
+import { JwtHelper } from '@global/helpers/jwt';
 import { NotAuthorizedError } from '@global/helpers/error-handler';
 import { AuthPayload } from '@auth/interfaces/auth.interface';
 
 export class AuthMiddleware {
-  public verifyUser(req: Request, _res: Response, next: NextFunction): void {
+  // async: express-async-errors forwards the thrown errors to the global error handler.
+  public async verifyUser(req: Request, _res: Response, next: NextFunction): Promise<void> {
     if (!req.session?.jwt) {
       throw new NotAuthorizedError('Token is not available. Please login again.');
     }
 
     try {
-      const payload: AuthPayload = JWT.verify(req.session?.jwt, config.JWT_TOKEN!) as AuthPayload;
+      const payload: AuthPayload = await JwtHelper.verify(req.session.jwt);
       req.currentUser = payload;
     } catch (error) {
       throw new NotAuthorizedError('Token is invalid. Please login again.');

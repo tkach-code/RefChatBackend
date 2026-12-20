@@ -1,6 +1,9 @@
 # RefChatBackend developer commands. Run `make` or `make help` to list them.
 
-SHELL := /bin/bash
+# Works from bash/sh on Linux and macOS, and from PowerShell, cmd or Git Bash on Windows
+# (make then runs recipes with sh.exe if it is on PATH, otherwise cmd.exe). So recipes are
+# plain commands only: no shell syntax such as [ ], if/then, && chains or rm. Logic goes in
+# make functions or in `node`, which every developer of this project has.
 .DEFAULT_GOAL := help
 
 COMPOSE ?= docker compose
@@ -12,7 +15,7 @@ T    ?=
 
 .PHONY: help
 help: ## Show this help
-	@awk 'BEGIN {FS = ":.*##"; printf "Usage: make <target>\n\n"} /^[a-zA-Z0-9_-]+:.*##/ {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2} /^##@/ {printf "\n\033[1m%s\033[0m\n", substr($$0, 5)}' $(MAKEFILE_LIST)
+	@node tools/make-help.js $(firstword $(MAKEFILE_LIST))
 
 ##@ Setup
 
@@ -22,7 +25,7 @@ install: ## Install npm dependencies
 
 .PHONY: env
 env: ## Create .env from .env.development.example (keeps an existing .env)
-	@if [ -f .env ]; then echo ".env already exists, leaving it as is"; else cp .env.development.example .env && echo "Created .env"; fi
+	@node -e "const fs = require('fs'); if (fs.existsSync('.env')) { console.log('.env already exists, leaving it as is'); } else { fs.copyFileSync('.env.development.example', '.env'); console.log('Created .env'); }"
 
 .PHONY: setup
 setup: install env up ## Install deps, create .env and start MongoDB/Redis/Mailpit
@@ -61,8 +64,8 @@ test: ## Run all tests with coverage
 
 .PHONY: test-file
 test-file: ## Run one test file: make test-file FILE=path [T="test name"]
-	@if [ -z "$(FILE)" ]; then echo "Usage: make test-file FILE=path/to/file.test.ts [T=\"test name\"]"; exit 1; fi
-	npx jest $(FILE) $(if $(T),-t "$(T)",)
+	$(if $(FILE),,$(error Usage: make test-file FILE=path/to/file.test.ts [T="test name"]))
+	npx jest $(FILE) $(if $(T),-t "$(T)",) --forceExit
 
 .PHONY: lint
 lint: ## Check lint
@@ -113,4 +116,4 @@ docker-clean: ## Stop services and DELETE their data volumes
 
 .PHONY: clean
 clean: ## Remove build output and coverage
-	rm -rf build coverage
+	@node -e "for (const dir of ['build', 'coverage']) require('fs').rmSync(dir, { recursive: true, force: true })"
