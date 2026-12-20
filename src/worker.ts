@@ -12,7 +12,6 @@ import { handleShutdown } from '@global/helpers/shutdown';
 
 // Every queue module: importing one constructs the queue and registers its job processors.
 // A new queue must be added here (worker.test.ts checks that none is missing).
-import '@service/queues/blocked.queue';
 import '@service/queues/chat.queue';
 import '@service/queues/comment.queue';
 import '@service/queues/email.queue';

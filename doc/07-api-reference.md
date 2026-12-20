@@ -101,8 +101,8 @@ Feature guide: [features/followers.md](features/followers.md)
 | GET | `/user/followers/:userId` | `Get.userFollowers` | Cache `followers:{userId}` → DB. 404 across a block; users across a block left out (also from `/user/following`) |
 | PUT | `/user/follow/:followerId` | [`Add.follower`](../src/features/followers/controllers/follower-user.ts) | C counts + lists, S `add follower` (not to users across a block with the followee), Q `addFollowerToDB`. `:followerId` is the user **being followed**. 400 if it is yourself or you already follow them, 404 across a block. |
 | PUT | `/user/unfollow/:followeeId/:followerId` | [`Remove.follower`](../src/features/followers/controllers/unfollow-user.ts) | C (Lua: both lists, counts only if the follow was there), Q `removeFollowerFromDB`. The follower is always the current user: `:followerId` is ignored |
-| PUT | `/user/block/:followerId` | [`AddUser.block`](../src/features/followers/controllers/block-user.ts) | C `blocked`/`blockedBy` (Lua, no duplicates), ends follows both ways (C, Q `removeFollowerFromDB` ×2), Q `addBlockedUserToDB`. 400 for yourself or an invalid id |
-| PUT | `/user/unblock/:followerId` | `AddUser.unblock` | C, Q `removeBlockedUserFromDB` |
+| PUT | `/user/block/:followerId` | [`AddUser.block`](../src/features/followers/controllers/block-user.ts) | M `User.blocked`/`blockedBy` (in the request, first), C `blocked`/`blockedBy` (Lua, no duplicates), ends follows both ways (C, Q `removeFollowerFromDB` ×2). 400 for yourself or an invalid id |
+| PUT | `/user/unblock/:followerId` | `AddUser.unblock` | M (in the request, first), C |
 
 ## Images
 

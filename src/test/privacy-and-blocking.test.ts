@@ -50,6 +50,7 @@ import { IPostDocument } from '@post/interfaces/post.interface';
 jest.useFakeTimers();
 jest.mock('@service/queues/base.queue');
 jest.mock('@service/redis/follower.cache');
+jest.mock('@service/db/block-user.service');
 jest.mock('@service/redis/comment.cache');
 jest.mock('@service/redis/reaction.cache');
 jest.mock('@service/redis/message.cache');

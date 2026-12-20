@@ -47,6 +47,8 @@ classDiagram
 
 ## 5.2 Job catalogue
 
+Blocks have no queue: the block request writes Mongo itself (`blockUserService`, before the cache), so a block holds at once for a user whose Redis hash is missing, and a block and an unblock reach Mongo in the order they were made.
+
 | Queue (BullMQ name) | Job name | Enqueued by | Worker → Service |
 |---|---|---|---|
 | `user` | `updateBasicInfoInDB` | [update-basic-info](../src/features/user/controllers/update-basic-info.ts) `info` | → `userService.updateUserInfo` |
@@ -60,8 +62,6 @@ classDiagram
 | `comments` | `addCommentToDB` | [add-comment](../src/features/comments/controllers/add-comment.ts) | → `commentService.addCommentToDB` (+ notification, email) |
 | `followers` | `addFollowerToDB` | [follower-user](../src/features/followers/controllers/follower-user.ts) | → `followerService.addFollowerToDB` (+ notification, email) |
 | `followers` | `removeFollowerFromDB` | [unfollow-user](../src/features/followers/controllers/unfollow-user.ts), and twice from block | → `followerService.removeFollowerFromDB` (lowers the counts only when it deleted the follow, so it is safe to repeat) |
-| `blockedUsers` | `addBlockedUserToDB` | [block-user](../src/features/followers/controllers/block-user.ts) `block` | `blockedUserWorker.addBlockedUserToDB` → `blockUserService.blockUser` |
-| `blockedUsers` | `removeBlockedUserFromDB` | block-user `unblock` | **same worker method**; it branches on `type` → `blockUserService.unblockUser` |
 | `notifications` | `updateNotification` | [update-notification](../src/features/notifications/controllers/update-notification.ts) | → `notificationService.updateNotification` (mark read) |
 | `notifications` | `deleteNotification` | [delete-notification](../src/features/notifications/controllers/delete-notification.ts) | → `notificationService.deleteNotification` |
 | `images` | `addUserProfileImageToDB` | [add-image](../src/features/images/controllers/add-image.ts) `profileImage` | → `imageService.addUserProfileImageToDB` |
@@ -95,7 +95,6 @@ The field names are generic. Here is what they mean per job (types live in each 
 | `addCommentToDB` | `ICommentJob { postId, userTo, userFrom, username, comment }` |
 | `addFollowerToDB` | `{ keyOne: currentUserId (follower), keyTwo: followeeId, username, followerDocumentId }` |
 | `removeFollowerFromDB` | `{ keyOne: followeeId, keyTwo: followerId }` |
-| `add/removeBlockedUserToDB` | `{ keyOne: currentUserId, keyTwo: blockedUserId, type: 'block' \| 'unblock' }` |
 | `updateNotification` / `deleteNotification` | `{ key: notificationId }` |
 | image jobs | `{ key: userId, value?: url, imgId, imgVersion }` or `{ imageId }` |
 | `addChatMessageToDB` | `IMessageData` |

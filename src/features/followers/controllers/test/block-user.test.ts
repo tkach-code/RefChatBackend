@@ -3,7 +3,7 @@ import { authUserPayload } from '@root/mocks/auth.mock';
 import { followersMockRequest, followersMockResponse } from '@root/mocks/followers.mock';
 import { AddUser } from '@follower/controllers/block-user';
 import { FollowerCache } from '@service/redis/follower.cache';
-import { blockedUserQueue } from '@service/queues/blocked.queue';
+import { blockUserService } from '@service/db/block-user.service';
 import { Server } from 'socket.io';
 import * as notificationServer from '@socket/notification';
 import { notificationService } from '@service/db/notification.service';
@@ -13,6 +13,7 @@ jest.useFakeTimers();
 jest.mock('@service/queues/base.queue');
 jest.mock('@service/redis/follower.cache');
 jest.mock('@service/db/notification.service');
+jest.mock('@service/db/block-user.service');
 
 new notificationServer.SocketIONotificationHandler().listen(new Server());
 
@@ -37,7 +38,6 @@ describe('AddUser', () => {
       const req: Request = followersMockRequest({}, authUserPayload, { followerId: '6064861bc25eaa5a5d2f9bf4' }) as Request;
       const res: Response = followersMockResponse();
       jest.spyOn(FollowerCache.prototype, 'updateBlockedUserPropInCache');
-      jest.spyOn(blockedUserQueue, 'addBlockedUserJob');
 
       await AddUser.prototype.block(req, res);
       expect(FollowerCache.prototype.updateBlockedUserPropInCache).toHaveBeenCalledWith(
@@ -52,11 +52,11 @@ describe('AddUser', () => {
         '6064861bc25eaa5a5d2f9bf4',
         'block'
       );
-      expect(blockedUserQueue.addBlockedUserJob).toHaveBeenCalledWith('addBlockedUserToDB', {
-        keyOne: `${req.currentUser?.userId}`,
-        keyTwo: '6064861bc25eaa5a5d2f9bf4',
-        type: 'block'
-      });
+      // Mongo first, in the request: it is the source for a user whose Redis hash is missing.
+      expect(blockUserService.blockUser).toHaveBeenCalledWith(`${req.currentUser?.userId}`, '6064861bc25eaa5a5d2f9bf4');
+      expect(jest.mocked(blockUserService.blockUser).mock.invocationCallOrder[0]).toBeLessThan(
+        jest.mocked(FollowerCache.prototype.updateBlockedUserPropInCache).mock.invocationCallOrder[0]
+      );
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({
         message: 'User blocked'
@@ -69,7 +69,6 @@ describe('AddUser', () => {
       const req: Request = followersMockRequest({}, authUserPayload, { followerId: '6064861bc25eaa5a5d2f9bf4' }) as Request;
       const res: Response = followersMockResponse();
       jest.spyOn(FollowerCache.prototype, 'updateBlockedUserPropInCache');
-      jest.spyOn(blockedUserQueue, 'addBlockedUserJob');
 
       await AddUser.prototype.unblock(req, res);
       expect(FollowerCache.prototype.updateBlockedUserPropInCache).toHaveBeenCalledWith(
@@ -84,16 +83,24 @@ describe('AddUser', () => {
         '6064861bc25eaa5a5d2f9bf4',
         'unblock'
       );
-      expect(blockedUserQueue.addBlockedUserJob).toHaveBeenCalledWith('removeBlockedUserFromDB', {
-        keyOne: `${req.currentUser?.userId}`,
-        keyTwo: '6064861bc25eaa5a5d2f9bf4',
-        type: 'unblock'
-      });
+      // Mongo first, in the request: it is the source for a user whose Redis hash is missing.
+      expect(blockUserService.unblockUser).toHaveBeenCalledWith(`${req.currentUser?.userId}`, '6064861bc25eaa5a5d2f9bf4');
+      expect(jest.mocked(blockUserService.unblockUser).mock.invocationCallOrder[0]).toBeLessThan(
+        jest.mocked(FollowerCache.prototype.updateBlockedUserPropInCache).mock.invocationCallOrder[0]
+      );
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({
         message: 'User unblocked'
       });
     });
+  });
+
+  it('should fail without touching the cache when Mongo refuses the block', async () => {
+    const req: Request = followersMockRequest({}, authUserPayload, { followerId: OTHER }) as Request;
+    jest.mocked(blockUserService.blockUser).mockRejectedValueOnce(new Error('mongo down'));
+
+    await expect(AddUser.prototype.block(req, followersMockResponse())).rejects.toThrow('mongo down');
+    expect(FollowerCache.prototype.updateBlockedUserPropInCache).not.toHaveBeenCalled();
   });
 
   describe('notification lists', () => {

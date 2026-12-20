@@ -9,7 +9,7 @@
 | Model | [`follower.schema.ts`](../../src/features/followers/models/follower.schema.ts) |
 | Interfaces | [`follower.interface.ts`](../../src/features/followers/interfaces/follower.interface.ts) (`IFollowerData`, `IFollowerJobData`, `IBlockedUserJobData`, `IFollowers`) |
 | Services | [`follower.service.ts`](../../src/shared/services/db/follower.service.ts), [`block-user.service.ts`](../../src/shared/services/db/block-user.service.ts), [`follower.cache.ts`](../../src/shared/services/redis/follower.cache.ts) |
-| Queues/workers | [`follower.queue.ts`](../../src/shared/services/queues/follower.queue.ts), [`blocked.queue.ts`](../../src/shared/services/queues/blocked.queue.ts), [`follower.worker.ts`](../../src/shared/workers/follower.worker.ts), [`blocked.worker.ts`](../../src/shared/workers/blocked.worker.ts) |
+| Queues/workers | [`follower.queue.ts`](../../src/shared/services/queues/follower.queue.ts), [`follower.worker.ts`](../../src/shared/workers/follower.worker.ts) |
 | Socket | [`sockets/follower.ts`](../../src/shared/sockets/follower.ts) |
 
 ## Terminology (read carefully)
@@ -64,6 +64,6 @@ The follower is always the current user (the `:followerId` segment is ignored). 
 - `:followerId` must be a valid id and not yourself (400).
 - Cache: `updateBlockedUserPropInCache` updates the JSON arrays `users:{me}.blocked` and `users:{other}.blockedBy` with a Lua script: atomic, no duplicates, and nothing for a user hash that is not cached.
 - A block ends the follows between the two users in both directions (`removeFollow` twice).
-- Queue `blockedUsers`: both job names are handled by `blockedUserWorker.addBlockedUserToDB`, which branches on `type`. `blockUserService` uses `UserModel.bulkWrite` with `$push`, guarded by `$ne`, to block, and `$pull` to unblock.
+- Mongo is written in the request, before the cache, with no queue: `blockUserService` uses `UserModel.bulkWrite` with `$push`, guarded by `$ne`, to block, and `$pull` to unblock. Mongo is where `hiddenUserIds` looks for a user whose Redis hash is missing, so the block holds at once for every user, and quick block/unblock toggles reach Mongo in order. If the write fails the request fails and the cache is left as it was.
 - Real-time: clients emit `block user` / `unblock user`, which are relayed as `blocked user id` / `unblocked user id` to the blocker's own sockets only. The blocked user is not told. The server sends both users a fresh `user online` list and notification list (`insert notification`), leaving out each other while the block lasts.
 - **The server enforces blocks both ways**: profiles, posts, comments, reactions, follows and chat. See [13-privacy-and-blocking.md](../13-privacy-and-blocking.md).
