@@ -2,12 +2,13 @@ import { ICommentDocument, ICommentJob, ICommentNameList, IQueryComment } from '
 import { CommentsModel } from '@comment/models/comment.schema';
 import { IPostDocument } from '@post/interfaces/post.interface';
 import { PostModel } from '@post/models/post.schema';
-import mongoose, { Query } from 'mongoose';
+import mongoose from 'mongoose';
+import { omit } from 'lodash';
 import { UserCache } from '@service/redis/user.cache';
 import { userService } from '@service/db/user.service';
-import { IUserDocument } from '@user/interfaces/user.interface';
-import { NotificationModel } from '@notification/models/notification.schema';
-import { INotificationDocument, INotificationTemplate } from '@notification/interfaces/notification.interface';
+import { INotificationTemplate } from '@notification/interfaces/notification.interface';
+import { notificationService } from '@service/db/notification.service';
+import { PostNotSavedError } from '@global/helpers/wait-for-post';
 import { socketIONotificationObject } from '@socket/notification';
 import { userRoom } from '@socket/auth';
 import { notificationTemplate } from '@service/emails/templates/notifications/notification-template';
@@ -18,40 +19,49 @@ const userCache: UserCache = new UserCache();
 class CommentService {
   public async addCommentToDB(commentData: ICommentJob): Promise<void> {
     const { postId, userTo, userFrom, comment, username } = commentData;
-    const comments: Promise<ICommentDocument> = CommentsModel.create(comment);
-    const post: Query<IPostDocument, IPostDocument> = PostModel.findOneAndUpdate(
-      { _id: postId },
-      { $inc: { commentsCount: 1 } },
-      { returnDocument: 'after' }
-    ) as Query<IPostDocument, IPostDocument>;
-    const user: Promise<IUserDocument> = userCache.getUserFromCache(userTo).then((cached) => cached ?? userService.getUserById(userTo));
-    const response: [ICommentDocument, IPostDocument, IUserDocument] = await Promise.all([comments, post, user]);
+    // The post's own job may not have run yet (queues are not ordered): write nothing until it has.
+    if (!(await PostModel.exists({ _id: postId }))) {
+      throw new PostNotSavedError(postId);
+    }
 
-    if (response[2]?.notifications?.comments && userFrom !== userTo) {
-      const notificationModel: INotificationDocument = new NotificationModel();
-      const notifications = await notificationModel.insertNotification({
-        userFrom,
-        userTo,
-        message: `${username} commented on your post.`,
-        notificationType: 'comment',
-        entityId: new mongoose.Types.ObjectId(postId),
-        createdItemId: new mongoose.Types.ObjectId(response[0]._id!),
-        createdAt: new Date(),
-        comment: comment.comment,
-        post: response[1].post,
-        imgId: response[1].imgId!,
-        imgVersion: response[1].imgVersion!,
-        gifUrl: response[1].gifUrl!,
-        reaction: ''
-      });
-      socketIONotificationObject.to(userRoom(`${userTo}`)).emit('insert notification', notifications, { userTo });
+    // Every step can run again when the job is retried: the comment is upserted by its id, and the
+    // count is recomputed. Comments are only deleted with their post, so the count only grows and
+    // $max keeps it right when two comment jobs for one post finish in either order.
+    await CommentsModel.updateOne({ _id: comment._id }, { $setOnInsert: omit(comment, ['_id']) }, { upsert: true }).exec();
+    const commentsCount: number = await CommentsModel.countDocuments({ postId }).exec();
+    const [post, user] = await Promise.all([
+      PostModel.findOneAndUpdate({ _id: postId }, { $max: { commentsCount } }, { returnDocument: 'after' }).lean<IPostDocument>().exec(),
+      userCache.getUserFromCache(userTo).then((cached) => cached ?? userService.getUserById(userTo))
+    ]);
+
+    if (!post || !user?.notifications?.comments || userFrom === userTo) {
+      return;
+    }
+    const { inserted, notifications } = await notificationService.insertNotificationOnce({
+      userFrom,
+      userTo,
+      message: `${username} commented on your post.`,
+      notificationType: 'comment',
+      entityId: new mongoose.Types.ObjectId(postId),
+      createdItemId: new mongoose.Types.ObjectId(`${comment._id}`),
+      createdAt: new Date(),
+      comment: comment.comment,
+      post: post.post,
+      imgId: post.imgId!,
+      imgVersion: post.imgVersion!,
+      gifUrl: post.gifUrl!,
+      reaction: ''
+    });
+    // Emitting again on a retry is harmless (it sends the whole list); the email goes out once.
+    socketIONotificationObject.to(userRoom(`${userTo}`)).emit('insert notification', notifications, { userTo });
+    if (inserted) {
       const templateParams: INotificationTemplate = {
-        username: response[2].username!,
+        username: user.username!,
         message: `${username} commented on your post.`,
         header: 'Comment Notification'
       };
       const template: string = notificationTemplate.notificationMessageTemplate(templateParams);
-      emailQueue.addEmailJob('commentsEmail', { receiverEmail: response[2].email!, template, subject: 'Post notification' });
+      emailQueue.addEmailJob('commentsEmail', { receiverEmail: user.email!, template, subject: 'Post notification' });
     }
   }
 

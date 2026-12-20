@@ -26,7 +26,8 @@ type IBaseJobData =
   | IMessageData
   | IUserJob;
 
-export type JobProcessor = (job: Job) => Promise<void>;
+// `token` is the worker's lock on the job, needed to move it to the delayed set (see wait-for-post.ts).
+export type JobProcessor = (job: Job, token?: string) => Promise<void>;
 
 // BullMQ can't read the Redis data Bull wrote, so its queues live under their own key prefix
 // (bullmq:<queue>:*) instead of Bull's default `bull`.
@@ -96,12 +97,12 @@ export abstract class BaseQueue {
   private createWorker(concurrency: number): Worker {
     const worker = new Worker(
       this.queueName,
-      async (job: Job) => {
+      async (job: Job, token?: string) => {
         const processor = this.processors.get(job.name);
         if (!processor) {
           throw new Error(`No processor registered for job ${job.name} in queue ${this.queueName}`);
         }
-        await processor(job);
+        await processor(job, token);
       },
       { connection, prefix: QUEUE_PREFIX, concurrency }
     );

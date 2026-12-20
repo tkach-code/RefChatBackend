@@ -114,7 +114,7 @@ sequenceDiagram
     W->>Svc: e.g. postService.addPostToDB
     Svc->>M: insert/update
     opt notification-producing jobs (comment, reaction, follow)
-        Svc->>M: NotificationModel.insertNotification
+        Svc->>M: insertNotificationOnce / insertNotification
         Svc->>IO: emit('insert notification', list, {userTo})
         Svc->>Q: emailQueue.addEmailJob(...)
     end

@@ -6,7 +6,7 @@
 |---|---|
 | Routes | [`notificationRoutes.ts`](../../src/features/notifications/routes/notificationRoutes.ts) |
 | Controllers | [`get-notifications.ts`](../../src/features/notifications/controllers/get-notifications.ts), [`update-notification.ts`](../../src/features/notifications/controllers/update-notification.ts), [`delete-notification.ts`](../../src/features/notifications/controllers/delete-notification.ts) |
-| Model | [`notification.schema.ts`](../../src/features/notifications/models/notification.schema.ts) (`insertNotification` instance method) |
+| Model | [`notification.schema.ts`](../../src/features/notifications/models/notification.schema.ts) (`insertNotification` instance method); [`notification.service.ts`](../../src/shared/services/db/notification.service.ts) `insertNotificationOnce` (used by the comment and reaction jobs, safe to retry) |
 | Interfaces | [`notification.interface.ts`](../../src/features/notifications/interfaces/notification.interface.ts) (`INotificationDocument`, `INotification`, `INotificationJobData`, `INotificationTemplate`) |
 | Services | [`notification.service.ts`](../../src/shared/services/db/notification.service.ts), [`notification.queue.ts`](../../src/shared/services/queues/notification.queue.ts), [`notification.worker.ts`](../../src/shared/workers/notification.worker.ts) |
 | Socket | [`sockets/notification.ts`](../../src/shared/sockets/notification.ts) |

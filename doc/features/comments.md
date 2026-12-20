@@ -26,17 +26,21 @@ sequenceDiagram
     A->>CQ: addCommentToDB {postId, userTo, userFrom, username, comment}
     A-->>C: 200
     CQ->>CS: addCommentToDB
+    CS->>M: Post.exists? (if not: job delayed 5 s, up to 10 min)
+    CS->>M: Comment.updateOne({_id}, $setOnInsert, upsert)
+    CS->>M: Comment.countDocuments({postId}) → n
     par
-        CS->>M: Comment.create
-        CS->>M: Post $inc commentsCount
+        CS->>M: Post $max commentsCount: n
         CS->>CS: userCache.getUserFromCache(userTo)
     end
     opt userTo.notifications.comments && userFrom != userTo
-        CS->>M: insertNotification ('comment')
+        CS->>M: insertNotificationOnce ('comment')
         CS-->>C: socket 'insert notification'
-        CS->>CS: emailQueue 'commentsEmail'
+        CS->>CS: emailQueue 'commentsEmail' (only for a new notification)
     end
 ```
+
+The job is safe to retry and waits for its post when it runs first; see [queues §5.4](../05-queues-and-workers.md#54-worker-pattern).
 
 There is no edit or delete for comments. Clients also emit the socket event `comment`, which is rebroadcast as `update comment`.
 

@@ -6,6 +6,7 @@ export interface IReactionDocument extends Document<string | ObjectId> {
   username: string;
   avataColor: string;
   type: string;
+  countedType?: string;
   postId: string;
   profilePicture: string;
   createdAt?: Date;

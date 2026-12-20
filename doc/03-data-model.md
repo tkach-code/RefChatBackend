@@ -82,6 +82,7 @@ erDiagram
         ObjectId _id
         ObjectId postId
         string type
+        string countedType "type the post counters include"
         string username
         string avataColor "sic"
         string profilePicture
@@ -189,11 +190,11 @@ erDiagram
 
 ### Identification by username
 
-`Comment` and `Reaction` record the author by **username**, not userId. Reaction lookups (`getSinglePostReactionByUsername`, `getReactionsByUsername`) and reaction replacement (`replaceOne({postId, type, username})`) all depend on this. Because usernames are normalized with `Helpers.firstLetterUppercase`, always normalize before you query.
+`Comment` and `Reaction` record the author by **username**, not userId. Reaction lookups (`getSinglePostReactionByUsername`, `getReactionsByUsername`) and the reaction upsert (`findOneAndUpdate({postId, username}, …, {upsert: true})`) all depend on this. Because usernames are normalized with `Helpers.firstLetterUppercase`, always normalize before you query.
 
 ### Notifications
 
-[`notification.schema.ts`](../src/features/notifications/models/notification.schema.ts) defines an instance method, `insertNotification(body)`. It creates the document and then returns **all** notifications for `userTo` (through `notificationService.getNotifications`). Callers create a throwaway instance (`new NotificationModel()`) just to call it. The list it returns is what gets emitted on the `insert notification` socket event.
+[`notification.schema.ts`](../src/features/notifications/models/notification.schema.ts) defines an instance method, `insertNotification(body)`. It creates the document and then returns **all** notifications for `userTo` (through `notificationService.getNotifications`). Callers create a throwaway instance (`new NotificationModel()`) just to call it. The list it returns is what gets emitted on the `insert notification` socket event. The comment and reaction jobs use `notificationService.insertNotificationOnce(body)` instead, which upserts on `userTo`, `userFrom`, `notificationType`, `createdItemId` and `reaction` so that a retried job doesn't save the notification twice, and also returns whether it was new.
 
 `notificationType` values in use: `'comment'`, `'reactions'`, `'follows'`. Direct messages produce an **email only**, with no notification document.
 

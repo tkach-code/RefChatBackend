@@ -111,8 +111,8 @@ Remember:
 
 - Jobs run in every process that runs workers: each API process by default, or only the `worker.ts` processes when the API has `RUN_WORKERS=false`.
 - A job that notifies users emits through `socketIONotificationObject`, which works in both kinds of process. Don't import another socket object (`socketIOPostObject` and so on) in a worker or DB service: it is unset in a worker process.
-- Jobs in different queues are not ordered: don't rely on another queue's job having run (for example the post a comment belongs to).
-- Jobs are retried 3 times on failure, so make worker logic **idempotent**. Use `upsert`, `$addToSet`, or `$ne` guards like [`block-user.service.ts`](../src/shared/services/db/block-user.service.ts).
+- Jobs in different queues are not ordered: don't rely on another queue's job having run. A job that needs its post can throw `PostNotSavedError` before writing anything and call `waitForPost` in its worker, like the comment and reaction jobs ([05-queues-and-workers.md §5.4](05-queues-and-workers.md#54-worker-pattern)).
+- Jobs are retried 3 times on failure, and a retry runs again from the start after a partial run, so make worker logic **idempotent**. Use `upsert`, `$addToSet`, or `$ne` guards like [`block-user.service.ts`](../src/shared/services/db/block-user.service.ts), recompute counters instead of incrementing where you can, and claim a one-time change with a conditional update (see `countedType` in [`reaction.service.ts`](../src/shared/services/db/reaction.service.ts)).
 - A job name must be registered with `processJob`. Otherwise its jobs fail with `No processor registered for job …` after 3 attempts.
 
 ## Add a cache class or key
@@ -153,14 +153,16 @@ Follow [`comment.service.ts`](../src/shared/services/db/comment.service.ts):
    ```ts
    const userTo = await userCache.getUserFromCache(userToId);
    if (userTo?.notifications.bookmarks && userFrom !== userToId) {
-     const notifications = await new NotificationModel().insertNotification({
+     const { inserted, notifications } = await notificationService.insertNotificationOnce({
        userFrom, userTo: userToId, message: `${username} bookmarked your post.`,
        notificationType: 'bookmarks', entityId: postObjectId, createdItemId: bookmarkObjectId,
        createdAt: new Date(), comment: '', reaction: '', post: post.post, imgId: post.imgId!, imgVersion: post.imgVersion!, gifUrl: post.gifUrl!
      });
-     socketIONotificationObject.emit('insert notification', notifications, { userTo: userToId });
-     const template = notificationTemplate.notificationMessageTemplate({ username: userTo.username!, message: '…', header: 'Bookmark Notification' });
-     emailQueue.addEmailJob('bookmarksEmail', { receiverEmail: userTo.email!, template, subject: '…' });
+     socketIONotificationObject.to(userRoom(userToId)).emit('insert notification', notifications, { userTo: userToId });
+     if (inserted) {   // a retried job finds the notification saved: don't email twice
+       const template = notificationTemplate.notificationMessageTemplate({ username: userTo.username!, message: '…', header: 'Bookmark Notification' });
+       emailQueue.addEmailJob('bookmarksEmail', { receiverEmail: userTo.email!, template, subject: '…' });
+     }
    }
    ```
 3. **Register** `'bookmarksEmail'` in [`email.queue.ts`](../src/shared/services/queues/email.queue.ts).

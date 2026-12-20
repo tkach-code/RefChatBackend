@@ -167,7 +167,7 @@ What this means for development:
 
 - **Socket.IO broadcasts reach all processes** through `@socket.io/redis-adapter`. Online presence is kept in Redis, so it is shared by all processes ([06-realtime-sockets.md §6.5](06-realtime-sockets.md#65-flow-example-online-presence)). The only per-process socket state is the list of this process's own sockets that presence keeps to re-register them.
 - **Any worker can run any job.** BullMQ shares out jobs across every process that runs workers; each runs one worker per queue, with up to 5 concurrent jobs per registered job name.
-- **Jobs in different queues are not ordered.** A comment job can run before the job that saves its post, which shows up when jobs pile up while no worker runs (see [12-known-issues.md](12-known-issues.md)).
+- **Jobs in different queues are not ordered.** A comment or reaction job can run before the job that saves its post (likely when jobs pile up while no worker runs); those jobs wait for the post ([05-queues-and-workers.md §5.4](05-queues-and-workers.md#54-worker-pattern)).
 - The cookie session is stateless (signed cookie holding the JWT), so no sticky sessions are needed for REST.
 
 ## 1.6 Path aliases

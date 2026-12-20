@@ -1,8 +1,27 @@
-import { INotificationDocument } from '@notification/interfaces/notification.interface';
+import { INotification, INotificationDocument } from '@notification/interfaces/notification.interface';
 import { NotificationModel } from '@notification/models/notification.schema';
 import mongoose from 'mongoose';
+import { omit } from 'lodash';
+
+// What makes a notification unique: a job retried after it saved the notification finds it again.
+const NOTIFICATION_KEY: (keyof INotification)[] = ['userTo', 'userFrom', 'notificationType', 'createdItemId', 'reaction'];
 
 class NotificationService {
+  /**
+   * Saves a notification unless one with the same recipient, sender, type, item and reaction exists
+   * (a retried job), and returns the recipient's notifications. `inserted` is false for a repeat.
+   */
+  public async insertNotificationOnce(notification: INotification): Promise<{ inserted: boolean; notifications: INotificationDocument[] }> {
+    const filter = Object.fromEntries(NOTIFICATION_KEY.map((key) => [key, notification[key]]));
+    const result = await NotificationModel.updateOne(
+      filter,
+      { $setOnInsert: omit(notification, NOTIFICATION_KEY) },
+      { upsert: true }
+    ).exec();
+    const notifications: INotificationDocument[] = await this.getNotifications(notification.userTo);
+    return { inserted: result.upsertedCount === 1, notifications };
+  }
+
   public async getNotifications(userId: string): Promise<INotificationDocument[]> {
     const notifications: INotificationDocument[] = await NotificationModel.aggregate([
       { $match: { userTo: new mongoose.Types.ObjectId(userId) } },

@@ -20,7 +20,7 @@ Links point to the line on GitHub (`#Lnn`).
 
 | Sev | Issue | Where |
 |---|---|---|
-| 🟠 | **Comment and reaction jobs can run before their post is saved, and don't recover.** Jobs in different queues are not ordered, so `addCommentToDB` or `addReactionToDB` can run before `addPostToDB` (seen 2026-12-20 when jobs piled up while no worker ran). `findOneAndUpdate` on the post then returns `null` and the job throws after its first write. The retries can't recover: a comment retry fails on a duplicate `_id`, so `commentsCount` and the notification are lost; a reaction retry finds the reaction it already upserted and adds nothing to the post's counters. Fix: make both jobs idempotent (upsert the comment, compute the reaction increment from state saved before the first attempt) and throw a retryable error before any write when the post is missing. | [`comment.service.ts`](../src/shared/services/db/comment.service.ts), [`reaction.service.ts`](../src/shared/services/db/reaction.service.ts) |
+| 🟡 | **A reaction removed right after it was added can stay in Mongo.** `addReactionToDB` and `removeReactionFromDB` for the same user and post are separate jobs in one queue with concurrency 10, so the remove can run first, find nothing, and the add then saves the reaction (and counts it). The Redis cache, which clients read first, is right; Mongo keeps a reaction the user removed. Fix idea: have the remove leave a marker (for example a `removedAt` on the reaction, or a short-lived tombstone) that a later add for the same reaction honours. BullMQ job ids only de-duplicate jobs, they don't order them. | [`reaction.service.ts`](../src/shared/services/db/reaction.service.ts) |
 
 ## Operations and developer experience
 

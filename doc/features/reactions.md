@@ -34,18 +34,21 @@ sequenceDiagram
     A->>RQ: addReactionToDB (IReactionJob)
     A-->>C: 200
     RQ->>RS: addReactionDataToDB
-    RS->>M: Reaction.findOne({postId, username}) → existing type
+    RS->>M: Post.exists? (if not: job delayed 5 s, up to 10 min)
+    RS->>M: Reaction.findOneAndUpdate({postId, username}, $set obj, upsert) (countedType '' when new)
+    RS->>M: Reaction.findOneAndUpdate({_id, countedType ≠ type}, countedType = type) → old countedType
     par
-        RS->>M: Reaction.replaceOne({postId, username}, obj, upsert)
-        RS->>M: Post.findOneAndUpdate $inc reactions.{existing} -1, reactions.{type} +1
+        RS->>M: if claimed: Post $inc reactions.{old countedType} -1, reactions.{type} +1
         RS->>RS: userCache.getUserFromCache(userTo)
     end
     opt userTo.notifications.reactions && userTo != userFrom
-        RS->>M: insertNotification (type 'reactions')
+        RS->>M: insertNotificationOnce (type 'reactions')
         RS-->>C: socket 'insert notification'
-        RS->>RS: emailQueue 'reactionsEmail'
+        RS->>RS: emailQueue 'reactionsEmail' (only for a new notification)
     end
 ```
+
+`countedType` makes the job safe to retry: only the run that switches it changes the counters. See [queues §5.4](../05-queues-and-workers.md#54-worker-pattern).
 
 Clients also emit the socket event `reaction`, which the server rebroadcasts as `update like` (see [sockets](../06-realtime-sockets.md)).
 
@@ -54,7 +57,7 @@ Clients also emit the socket event `reaction`, which the server rebroadcasts as 
 `DELETE /post/reaction/:postId/:previousReaction/:postReactions`. Only `postId` is used; the other two segments are kept so existing clients still match the route.
 
 - Cache: remove the user's reaction from the list and decrement its counter.
-- Queue `removeReactionFromDB` → `Reaction.findOneAndDelete({postId, username})`, then `$inc reactions.{its type} -1` if one was deleted.
+- Queue `removeReactionFromDB` → `Reaction.findOneAndDelete({postId, username})`, then `$inc reactions.{its countedType} -1` if one was deleted (its `type` for a reaction saved before `countedType` existed; nothing if it was never counted).
 
 ## Reads
 

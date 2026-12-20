@@ -90,7 +90,7 @@ The field names are generic. Here is what they mean per job (types live in each 
 | `addPostToDB` | `{ key: userId, value: IPostDocument }` |
 | `updatePostInDB` | `{ key: postId, value: IPostDocument }` |
 | `deletePostFromDB` | `{ keyOne: postId, keyTwo: userId }` |
-| `addReactionToDB` | `IReactionJob { postId, userTo, userFrom, username, type, reactionObject }` (the worker looks up the user's current reaction) |
+| `addReactionToDB` | `IReactionJob { postId, userTo, userFrom, username, type, reactionObject }` (the counters change from the reaction's `countedType`, see §5.4) |
 | `removeReactionFromDB` | `{ postId, username }` |
 | `addCommentToDB` | `ICommentJob { postId, userTo, userFrom, username, comment }` |
 | `addFollowerToDB` | `{ keyOne: currentUserId (follower), keyTwo: followeeId, username, followerDocumentId }` |
@@ -120,6 +120,14 @@ async savePostToDB(job: Job): Promise<void> {
 
 Workers hold no logic. Business side effects such as notifications and emails live in the **DB services**.
 
+**Jobs that need their post** (`addCommentToDB`, `addReactionToDB`) receive the worker's lock `token` as a second argument. Jobs in different queues are not ordered, so such a job can run before `addPostToDB` has saved the post. The service checks for the post before it writes anything and throws `PostNotSavedError`; the worker then calls [`waitForPost`](../src/shared/globals/helpers/wait-for-post.ts), which moves the job to the delayed set for 5 s (`DelayedError`, which does not use one of the 3 attempts). After 10 minutes of waiting it fails for good (`UnrecoverableError`), since the post's own job failed or the post was deleted.
+
+**Retries are safe** for these two jobs, which a retry after a partial run used to get wrong:
+
+- `addCommentToDB` upserts the comment by its id and sets `commentsCount` with `$max` to the number of saved comments (comments are only deleted with their post, so the count only grows and jobs may finish in any order).
+- `addReactionToDB` keeps `countedType` on the reaction: the type the post's counters include for it (`''` until counted). The counters change only in the run that switches `countedType` to the new type (`findOneAndUpdate` with `countedType: { $ne: type }`), so a retry neither counts twice nor loses the change. A reaction saved before the field existed gets `countedType` = its type first. `removeReactionFromDB` takes off `countedType` (or the type, for such a reaction).
+- Both save their notification with `notificationService.insertNotificationOnce` (an upsert on recipient, sender, type, item and reaction) and queue the email only when it was new. The socket emit is repeated on a retry, which is harmless.
+
 ## 5.5 Notification fan-out from workers
 
 Three services produce notifications after persisting: comment, reaction and follower. The flow is the same each time:
@@ -138,10 +146,10 @@ sequenceDiagram
         S->>UC: getUserFromCache(userTo)
     end
     alt userTo.notifications.(type) && userFrom != userTo
-        S->>M: NotificationModel#insertNotification(...)
+        S->>M: insertNotificationOnce(...) (comment, reaction) or NotificationModel#insertNotification(...) (follow)
         M-->>S: all notifications of userTo
         S->>IO: emit('insert notification', notifications, { userTo })
-        S->>EQ: addEmailJob('(type)Email', { receiverEmail, template, subject })
+        S->>EQ: addEmailJob('(type)Email', { receiverEmail, template, subject }) (comment, reaction: only for a new notification)
     end
 ```
 
