@@ -1,0 +1,178 @@
+@baseUrl = http://localhost:5000
+@urlPath = api/v1
+
+# Same dummy user as 02-auth.http. If you ran the password reset there, use qwerty2.
+@username = testuser
+@password = qwerty1
+@page = 1
+# A 1x1 PNG as a base64 data URL, used as the post image
+@image = data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==
+
+# Values below come from earlier responses (VS Code REST Client request variables).
+# Run the requests top to bottom. Create-post responses don't return the post id,
+# so each "my posts" request reads it: the newest post comes first.
+@userId = {{signin.response.body.$.user._id}}
+@uId = {{signin.response.body.$.user.uId}}
+@profilePicture = {{signin.response.body.$.user.profilePicture}}
+@postId = {{myPosts.response.body.$.posts[0]._id}}
+@imagePostId = {{myPostsWithImage.response.body.$.posts[0]._id}}
+@imgId = {{myPostsWithImage.response.body.$.posts[0].imgId}}
+@imgVersion = {{myPostsWithImage.response.body.$.posts[0].imgVersion}}
+@postToDeleteId = {{myPostsBeforeDelete.response.body.$.posts[0]._id}}
+
+# Privacy - Public | Private | Followers
+# Feelings - like | love | wow | happy | sad | angry
+
+###
+# @name signin
+POST {{baseUrl}}/{{urlPath}}/signin
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "username": "{{username}}",
+  "password": "{{password}}"
+}
+
+### Text post
+POST {{baseUrl}}/{{urlPath}}/post
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "post": "Hello from the test user! My first post.",
+  "bgColor": "#f44336",
+  "privacy": "Public",
+  "gifUrl": "",
+  "profilePicture": "{{profilePicture}}",
+  "feelings": "happy"
+}
+
+###
+# @name myPosts
+GET {{baseUrl}}/{{urlPath}}/user/profile/posts/{{username}}/{{userId}}/{{uId}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+### Update the text post
+PUT {{baseUrl}}/{{urlPath}}/post/{{postId}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "post": "Hello from the test user! My first post (edited).",
+  "bgColor": "#4caf50",
+  "privacy": "Followers",
+  "gifUrl": "",
+  "profilePicture": "{{profilePicture}}",
+  "feelings": "love",
+  "imgId": "",
+  "imgVersion": ""
+}
+
+### Post with an image (uploaded to Openinary)
+POST {{baseUrl}}/{{urlPath}}/post/image/post
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "post": "A post with a picture",
+  "bgColor": "",
+  "privacy": "Public",
+  "gifUrl": "",
+  "profilePicture": "{{profilePicture}}",
+  "feelings": "wow",
+  "image": "{{image}}"
+}
+
+###
+# @name myPostsWithImage
+GET {{baseUrl}}/{{urlPath}}/user/profile/posts/{{username}}/{{userId}}/{{uId}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+### Update the image post, keeping its image (imgId and imgVersion are sent back)
+PUT {{baseUrl}}/{{urlPath}}/post/image/{{imagePostId}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "post": "A post with a picture (edited, same image)",
+  "bgColor": "",
+  "privacy": "Public",
+  "gifUrl": "",
+  "profilePicture": "{{profilePicture}}",
+  "feelings": "wow",
+  "imgId": "{{imgId}}",
+  "imgVersion": "{{imgVersion}}",
+  "image": "{{image}}"
+}
+
+### Update the image post with a new image (no imgId/imgVersion: the image is uploaded again)
+PUT {{baseUrl}}/{{urlPath}}/post/image/{{imagePostId}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "post": "A post with a picture (edited, new image)",
+  "bgColor": "",
+  "privacy": "Public",
+  "gifUrl": "",
+  "profilePicture": "{{profilePicture}}",
+  "feelings": "happy",
+  "image": "{{image}}"
+}
+
+### A post that the next requests delete
+POST {{baseUrl}}/{{urlPath}}/post
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "post": "This post will be deleted",
+  "bgColor": "#9e9e9e",
+  "privacy": "Private",
+  "gifUrl": "",
+  "profilePicture": "{{profilePicture}}",
+  "feelings": "sad"
+}
+
+###
+# @name myPostsBeforeDelete
+GET {{baseUrl}}/{{urlPath}}/user/profile/posts/{{username}}/{{userId}}/{{uId}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+###
+DELETE {{baseUrl}}/{{urlPath}}/post/{{postToDeleteId}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+### Feed: all posts
+GET {{baseUrl}}/{{urlPath}}/post/all/{{page}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+### Feed: posts with images
+GET {{baseUrl}}/{{urlPath}}/post/images/{{page}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+### Feed: posts with videos (empty: this file creates no video post)
+GET {{baseUrl}}/{{urlPath}}/post/videos/{{page}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true

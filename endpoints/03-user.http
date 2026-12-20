@@ -1,0 +1,133 @@
+@baseUrl = http://localhost:5000
+@urlPath = api/v1
+
+# Same dummy user as 02-auth.http. If you ran the password reset there, use qwerty2.
+@username = testuser
+@password = qwerty1
+# Temporary password for the change-password request (4-8 characters).
+# The last request changes it back, so 02-auth.http keeps working.
+@tempPassword = qwerty3
+@searchQuery = test
+@page = 1
+
+# The ids below come from the sign-in response (VS Code REST Client request variables).
+# Run "signin" first; every other request reuses its session cookie and these ids.
+@userId = {{signin.response.body.$.user._id}}
+@uId = {{signin.response.body.$.user.uId}}
+
+###
+# @name signin
+POST {{baseUrl}}/{{urlPath}}/signin
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "username": "{{username}}",
+  "password": "{{password}}"
+}
+
+###
+GET {{baseUrl}}/{{urlPath}}/user/profile
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+###
+GET {{baseUrl}}/{{urlPath}}/user/profile/{{userId}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+### Posts are empty until you create some with 04-posts.http
+GET {{baseUrl}}/{{urlPath}}/user/profile/posts/{{username}}/{{userId}}/{{uId}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+### Lists other users only: empty until a second user exists (signup again or `npm run seeds:dev`)
+GET {{baseUrl}}/{{urlPath}}/user/all/{{page}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+### Other users you don't follow yet: empty until a second user exists
+GET {{baseUrl}}/{{urlPath}}/user/profile/user/suggestions
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+### Case-insensitive match on usernames
+GET {{baseUrl}}/{{urlPath}}/user/profile/search/{{searchQuery}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+###
+PUT {{baseUrl}}/{{urlPath}}/user/profile/basic-info
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "quote": "Testing all the things",
+  "work": "QA Engineer at Example Corp",
+  "school": "Example University",
+  "location": "Kyiv, Ukraine"
+}
+
+###
+PUT {{baseUrl}}/{{urlPath}}/user/profile/social-links
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "instagram": "https://instagram.com/testuser",
+  "twitter": "https://twitter.com/testuser",
+  "facebook": "https://facebook.com/testuser",
+  "youtube": "https://youtube.com/@testuser"
+}
+
+### Keep everything on: 09-notification.http and the notification emails need these enabled
+PUT {{baseUrl}}/{{urlPath}}/user/profile/settings
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "messages": true,
+  "reactions": true,
+  "comments": true,
+  "follows": true
+}
+
+### Check that basic info, social links and settings were saved
+GET {{baseUrl}}/{{urlPath}}/user/profile
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+### Sends a "Password update confirmation" email (Mailpit: http://localhost:8025)
+PUT {{baseUrl}}/{{urlPath}}/user/profile/change-password
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "currentPassword": "{{password}}",
+  "newPassword": "{{tempPassword}}",
+  "confirmPassword": "{{tempPassword}}"
+}
+
+### Change the password back to the original
+PUT {{baseUrl}}/{{urlPath}}/user/profile/change-password
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "currentPassword": "{{tempPassword}}",
+  "newPassword": "{{password}}",
+  "confirmPassword": "{{password}}"
+}

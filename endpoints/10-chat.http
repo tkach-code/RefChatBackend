@@ -1,0 +1,185 @@
+@baseUrl = http://localhost:5000
+@urlPath = api/v1
+
+# User B (the second user at the end of 02-auth.http) chats with user A.
+# Messages to A send a notification email to Mailpit (http://localhost:8025) while A's message notifications are on.
+@usernameA = testuser
+@passwordA = qwerty1
+@usernameB = testusr2
+@passwordB = qwerty1
+# A 1x1 PNG as a base64 data URL, sent as a chat image
+@image = data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==
+
+# Values below come from earlier responses (VS Code REST Client request variables).
+# Run the requests top to bottom.
+@userIdA = {{signinA.response.body.$.user._id}}
+@userNameA = {{signinA.response.body.$.user.username}}
+@avatarColorA = {{signinA.response.body.$.user.avatarColor}}
+@profilePictureA = {{signinA.response.body.$.user.profilePicture}}
+@userIdB = {{signinB.response.body.$.user._id}}
+@userNameB = {{signinB.response.body.$.user.username}}
+@conversationId = {{firstMessage.response.body.$.conversationId}}
+# The newest message is last
+@messageId = {{messages.response.body.$.messages[-1:]._id}}
+
+###
+# @name signinA
+POST {{baseUrl}}/{{urlPath}}/signin
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "username": "{{usernameA}}",
+  "password": "{{passwordA}}"
+}
+
+### From here on, requests run as user B
+# @name signinB
+POST {{baseUrl}}/{{urlPath}}/signin
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "username": "{{usernameB}}",
+  "password": "{{passwordB}}"
+}
+
+### B opens a chat with A
+POST {{baseUrl}}/{{urlPath}}/chat/message/add-chat-users
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "userOne": "{{userNameB}}",
+  "userTwo": "{{userNameA}}"
+}
+
+### First message: no conversationId yet, the response returns a new one
+# @name firstMessage
+POST {{baseUrl}}/{{urlPath}}/chat/message
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "conversationId": "",
+  "receiverId": "{{userIdA}}",
+  "receiverUsername": "{{userNameA}}",
+  "receiverAvatarColor": "{{avatarColorA}}",
+  "receiverProfilePicture": "{{profilePictureA}}",
+  "body": "Hi! This is the second test user.",
+  "gifUrl": "",
+  "isRead": false,
+  "selectedImage": ""
+}
+
+### Next message in the same conversation, with an image
+POST {{baseUrl}}/{{urlPath}}/chat/message
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "conversationId": "{{conversationId}}",
+  "receiverId": "{{userIdA}}",
+  "receiverUsername": "{{userNameA}}",
+  "receiverAvatarColor": "{{avatarColorA}}",
+  "receiverProfilePicture": "{{profilePictureA}}",
+  "body": "And here is a picture.",
+  "gifUrl": "",
+  "isRead": false,
+  "selectedImage": "{{image}}"
+}
+
+### Last message per conversation
+GET {{baseUrl}}/{{urlPath}}/chat/message/conversation-list
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+###
+# @name messages
+GET {{baseUrl}}/{{urlPath}}/chat/message/user/{{userIdA}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+### React to the newest message (type: add | remove)
+PUT {{baseUrl}}/{{urlPath}}/chat/message/reaction
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "conversationId": "{{conversationId}}",
+  "messageId": "{{messageId}}",
+  "reaction": "love",
+  "type": "add"
+}
+
+### Remove the reaction
+PUT {{baseUrl}}/{{urlPath}}/chat/message/reaction
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "conversationId": "{{conversationId}}",
+  "messageId": "{{messageId}}",
+  "reaction": "love",
+  "type": "remove"
+}
+
+### From here on, requests run as user A
+POST {{baseUrl}}/{{urlPath}}/signin
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "username": "{{usernameA}}",
+  "password": "{{passwordA}}"
+}
+
+### A reads B's messages
+PUT {{baseUrl}}/{{urlPath}}/chat/message/mark-as-read
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "senderId": "{{userIdB}}",
+  "receiverId": "{{userIdA}}"
+}
+
+### "isRead" should now be true
+GET {{baseUrl}}/{{urlPath}}/chat/message/user/{{userIdB}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+### Delete the newest message: /<messageId>/<senderId>/<receiverId>/<type>, type: deleteForMe | deleteForEveryone
+DELETE {{baseUrl}}/{{urlPath}}/chat/message/mark-as-deleted/{{messageId}}/{{userIdB}}/{{userIdA}}/deleteForMe
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+###
+GET {{baseUrl}}/{{urlPath}}/chat/message/user/{{userIdB}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+### Close the chat between the two users
+POST {{baseUrl}}/{{urlPath}}/chat/message/remove-chat-users
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "userOne": "{{userNameB}}",
+  "userTwo": "{{userNameA}}"
+}

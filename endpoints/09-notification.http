@@ -1,0 +1,58 @@
+@baseUrl = http://localhost:5000
+@urlPath = api/v1
+
+# User A's notifications. They are created when user B reacts (05), comments (06) or follows (07),
+# so run those files first. Notifications are never created for your own actions.
+@username = testuser
+@password = qwerty1
+
+# Values below come from earlier responses (VS Code REST Client request variables).
+# Run the requests top to bottom.
+@notificationId = {{notifications.response.body.$.notifications[0]._id}}
+
+###
+# @name signin
+POST {{baseUrl}}/{{urlPath}}/signin
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "username": "{{username}}",
+  "password": "{{password}}"
+}
+
+###
+# @name notifications
+GET {{baseUrl}}/{{urlPath}}/notifications
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+### Mark the first notification as read
+PUT {{baseUrl}}/{{urlPath}}/notification/{{notificationId}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{}
+
+### "read" should now be true (the update is saved by a queue job: wait a second or two)
+GET {{baseUrl}}/{{urlPath}}/notifications
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+### Delete the same notification
+DELETE {{baseUrl}}/{{urlPath}}/notification/{{notificationId}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{}
+
+###
+GET {{baseUrl}}/{{urlPath}}/notifications
+Content-Type: application/json
+Accept: application/json
+withCredentials: true

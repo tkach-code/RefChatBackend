@@ -1,0 +1,80 @@
+@baseUrl = http://localhost:5000
+@urlPath = api/v1
+
+# User A owns the post (from 02-auth.http), user B comments on it (the second user at the end of 02-auth.http).
+# B commenting on A's post also creates a notification for A (see 09-notification.http).
+@usernameA = testuser
+@passwordA = qwerty1
+@usernameB = testusr2
+@passwordB = qwerty1
+
+# Values below come from earlier responses (VS Code REST Client request variables).
+# Run the requests top to bottom. The post is A's newest post from 04-posts.http.
+@userIdA = {{signinA.response.body.$.user._id}}
+@uIdA = {{signinA.response.body.$.user.uId}}
+@postId = {{postsA.response.body.$.posts[0]._id}}
+@profilePictureB = {{signinB.response.body.$.user.profilePicture}}
+@commentId = {{comments.response.body.$.comments[0]._id}}
+
+###
+# @name signinA
+POST {{baseUrl}}/{{urlPath}}/signin
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "username": "{{usernameA}}",
+  "password": "{{passwordA}}"
+}
+
+###
+# @name postsA
+GET {{baseUrl}}/{{urlPath}}/user/profile/posts/{{usernameA}}/{{userIdA}}/{{uIdA}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+### From here on, requests run as user B
+# @name signinB
+POST {{baseUrl}}/{{urlPath}}/signin
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "username": "{{usernameB}}",
+  "password": "{{passwordB}}"
+}
+
+###
+POST {{baseUrl}}/{{urlPath}}/post/comment
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "userTo": "{{userIdA}}",
+  "postId": "{{postId}}",
+  "comment": "Nice post! Greetings from the second test user.",
+  "profilePicture": "{{profilePictureB}}"
+}
+
+### Newest comment first
+# @name comments
+GET {{baseUrl}}/{{urlPath}}/post/comments/{{postId}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+###
+GET {{baseUrl}}/{{urlPath}}/post/commentsnames/{{postId}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+###
+GET {{baseUrl}}/{{urlPath}}/post/single/comment/{{postId}}/{{commentId}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true

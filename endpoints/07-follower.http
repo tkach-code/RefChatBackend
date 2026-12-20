@@ -1,0 +1,100 @@
+@baseUrl = http://localhost:5000
+@urlPath = api/v1
+
+# User B (the second user at the end of 02-auth.http) follows, unfollows, blocks and unblocks user A.
+# B following A also creates a notification for A (see 09-notification.http).
+@usernameA = testuser
+@passwordA = qwerty1
+@usernameB = testusr2
+@passwordB = qwerty1
+
+# Values below come from earlier responses (VS Code REST Client request variables).
+# Run the requests top to bottom.
+@userIdA = {{signinA.response.body.$.user._id}}
+@userIdB = {{signinB.response.body.$.user._id}}
+
+###
+# @name signinA
+POST {{baseUrl}}/{{urlPath}}/signin
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "username": "{{usernameA}}",
+  "password": "{{passwordA}}"
+}
+
+### From here on, requests run as user B
+# @name signinB
+POST {{baseUrl}}/{{urlPath}}/signin
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "username": "{{usernameB}}",
+  "password": "{{passwordB}}"
+}
+
+### B follows A (the path id is the user being followed)
+PUT {{baseUrl}}/{{urlPath}}/user/follow/{{userIdA}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{}
+
+### Users B follows
+GET {{baseUrl}}/{{urlPath}}/user/following
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+### Users following A
+GET {{baseUrl}}/{{urlPath}}/user/followers/{{userIdA}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+### B unfollows A: /unfollow/<user being unfollowed>/<current user>
+PUT {{baseUrl}}/{{urlPath}}/user/unfollow/{{userIdA}}/{{userIdB}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{}
+
+###
+GET {{baseUrl}}/{{urlPath}}/user/following
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+### B blocks A
+PUT {{baseUrl}}/{{urlPath}}/user/block/{{userIdA}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{}
+
+### A should be in B's "blocked" list
+GET {{baseUrl}}/{{urlPath}}/user/profile
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+### B unblocks A
+PUT {{baseUrl}}/{{urlPath}}/user/unblock/{{userIdA}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{}
+
+###
+GET {{baseUrl}}/{{urlPath}}/user/profile
+Content-Type: application/json
+Accept: application/json
+withCredentials: true

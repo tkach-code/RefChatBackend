@@ -1,0 +1,118 @@
+@baseUrl = http://localhost:5000
+@urlPath = api/v1
+
+# User A owns the post (from 02-auth.http), user B reacts to it (the second user at the end of 02-auth.http).
+# B reacting to A's post also creates a notification for A (see 09-notification.http).
+@usernameA = testuser
+@passwordA = qwerty1
+@usernameB = testusr2
+@passwordB = qwerty1
+# Counts sent with a reaction: the client sends the post's counts after its change
+@reactionsLike = {"like": 1, "love": 0, "happy": 0, "sad": 0, "wow": 0, "angry": 0}
+@reactionsLove = {"like": 0, "love": 1, "happy": 0, "sad": 0, "wow": 0, "angry": 0}
+@noReactions = {"like":0,"love":0,"happy":0,"sad":0,"wow":0,"angry":0}
+
+# Values below come from earlier responses (VS Code REST Client request variables).
+# Run the requests top to bottom. The post is A's newest post from 04-posts.http.
+@userIdA = {{signinA.response.body.$.user._id}}
+@uIdA = {{signinA.response.body.$.user.uId}}
+@postId = {{postsA.response.body.$.posts[0]._id}}
+@userNameB = {{signinB.response.body.$.user.username}}
+@profilePictureB = {{signinB.response.body.$.user.profilePicture}}
+
+###
+# @name signinA
+POST {{baseUrl}}/{{urlPath}}/signin
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "username": "{{usernameA}}",
+  "password": "{{passwordA}}"
+}
+
+###
+# @name postsA
+GET {{baseUrl}}/{{urlPath}}/user/profile/posts/{{usernameA}}/{{userIdA}}/{{uIdA}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+### From here on, requests run as user B
+# @name signinB
+POST {{baseUrl}}/{{urlPath}}/signin
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "username": "{{usernameB}}",
+  "password": "{{passwordB}}"
+}
+
+### Add a reaction (type: like | love | wow | happy | sad | angry)
+POST {{baseUrl}}/{{urlPath}}/post/reaction
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "userTo": "{{userIdA}}",
+  "postId": "{{postId}}",
+  "type": "like",
+  "previousReaction": "",
+  "postReactions": {{reactionsLike}},
+  "profilePicture": "{{profilePictureB}}"
+}
+
+###
+GET {{baseUrl}}/{{urlPath}}/post/reactions/{{postId}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+###
+GET {{baseUrl}}/{{urlPath}}/post/single/reaction/username/{{userNameB}}/{{postId}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+### Reads MongoDB only: empty until the queue job has saved the reaction (a second or two)
+GET {{baseUrl}}/{{urlPath}}/post/reactions/username/{{userNameB}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+### Change the reaction from like to love
+POST {{baseUrl}}/{{urlPath}}/post/reaction
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "userTo": "{{userIdA}}",
+  "postId": "{{postId}}",
+  "type": "love",
+  "previousReaction": "like",
+  "postReactions": {{reactionsLove}},
+  "profilePicture": "{{profilePictureB}}"
+}
+
+###
+GET {{baseUrl}}/{{urlPath}}/post/reactions/{{postId}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+### Remove the reaction: the last path segment is the post's counts after removal, as JSON
+DELETE {{baseUrl}}/{{urlPath}}/post/reaction/{{postId}}/love/{{%noReactions}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+###
+GET {{baseUrl}}/{{urlPath}}/post/reactions/{{postId}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true

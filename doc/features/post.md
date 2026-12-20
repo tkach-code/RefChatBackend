@@ -15,7 +15,7 @@
 
 ## Post shape
 
-`IPostDocument` fields: `post` (text), `bgColor`, `feelings`, `privacy` (`Public` \| `Private` \| `Followers`, per [`endpoints/posts.http`](../../endpoints/posts.http)), `gifUrl`, `profilePicture`, `imgId`/`imgVersion`, `videoId`/`videoVersion`, `commentsCount`, `reactions {like, love, happy, wow, sad, angry}`, plus the author's denormalized `userId`, `username`, `email` and `avatarColor`.
+`IPostDocument` fields: `post` (text), `bgColor`, `feelings`, `privacy` (`Public` \| `Private` \| `Followers`, per [`endpoints/04-posts.http`](../../endpoints/04-posts.http)), `gifUrl`, `profilePicture`, `imgId`/`imgVersion`, `videoId`/`videoVersion`, `commentsCount`, `reactions {like, love, happy, wow, sad, angry}`, plus the author's denormalized `userId`, `username`, `email` and `avatarColor`.
 
 The client builds the media URL as `{OPENINARY_PUBLIC_URL}/t/{imgId}` (or `{videoId}`): the id is the Openinary path, e.g. `posts/{uuid}.png`. The `*Version` field is the upload time in seconds and is not part of the URL.
 

@@ -4,7 +4,7 @@
 
 - Base path: `/api/v1` (the root-level health and ops routes are the exception).
 - Auth: 🔓 public · 🔒 requires the `session` cookie holding a valid JWT (see [02-request-lifecycle.md](02-request-lifecycle.md#22-authentication)).
-- Sample requests: [`endpoints/*.http`](../endpoints) (VS Code REST Client / JetBrains HTTP client format).
+- Sample requests: [`endpoints/*.http`](../endpoints), numbered in the order to run them. They use VS Code REST Client request variables (`# @name`) to pass ids between requests, and the second test user created at the end of `02-auth.http`.
 - **Side effects** legend: **C** = Redis cache write · **Q** = queue job · **S** = socket emit · **E** = email · **U** = Openinary upload.
 
 ## Ops and health (root, no prefix)

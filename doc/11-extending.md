@@ -68,7 +68,7 @@ flowchart LR
    export const bookmarkRoutes: BookmarkRoutes = new BookmarkRoutes();
    ```
 10. **Mount.** In [`src/routes.ts`](../src/routes.ts) add `app.use(BASE_PATH, authMiddleware.verifyUser, bookmarkRoutes.routes());`.
-11. **Tests and samples.** Add `controllers/test/*.test.ts` (see [below](#write-the-controller-tests)), a `src/mocks/bookmark.mock.ts` if needed, and `endpoints/bookmark.http`. Update [07-api-reference.md](07-api-reference.md) and add a `doc/features/bookmarks.md` page.
+11. **Tests and samples.** Add `controllers/test/*.test.ts` (see [below](#write-the-controller-tests)), a `src/mocks/bookmark.mock.ts` if needed, and `endpoints/NN-bookmark.http` (numbered after the files it depends on). Update [07-api-reference.md](07-api-reference.md) and add a `doc/features/bookmarks.md` page.
 
 ## Add an endpoint to an existing feature
 

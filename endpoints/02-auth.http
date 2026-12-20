@@ -1,0 +1,101 @@
+@baseUrl = http://localhost:5000
+@urlPath = api/v1
+
+# Dummy test user. Username and passwords must be 4-8 characters long.
+@username = testuser
+@password = qwerty1
+@newPassword = qwerty2
+@email = testuser@example.com
+@avatarColor = #9c27b0
+# A 1x1 PNG as a base64 data URL (uploaded to Openinary as the profile picture)
+@avatarImage = data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==
+# Copy the token from the "Reset your password" email in Mailpit (http://localhost:8025),
+# it is the `token` query parameter of the reset link sent by forgot-password.
+@resetToken = paste-token-from-mailpit
+
+# Run the requests top to bottom: the session cookie set by signup/signin
+# is reused by the following requests.
+
+###
+POST {{baseUrl}}/{{urlPath}}/signup
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "username": "{{username}}",
+  "password": "{{password}}",
+  "email": "{{email}}",
+  "avatarColor": "{{avatarColor}}",
+  "avatarImage": "{{avatarImage}}"
+}
+
+###
+GET {{baseUrl}}/{{urlPath}}/currentuser
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+###
+GET {{baseUrl}}/{{urlPath}}/signout
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+###
+POST {{baseUrl}}/{{urlPath}}/signin
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "username": "{{username}}",
+  "password": "{{password}}"
+}
+
+###
+POST {{baseUrl}}/{{urlPath}}/forgot-password
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "email": "{{email}}"
+}
+
+###
+POST {{baseUrl}}/{{urlPath}}/reset-password/{{resetToken}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "password": "{{newPassword}}",
+  "confirmPassword": "{{newPassword}}"
+}
+
+### Sign in with the new password after a successful reset
+POST {{baseUrl}}/{{urlPath}}/signin
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "username": "{{username}}",
+  "password": "{{newPassword}}"
+}
+
+### Second user, needed from 05-reactions.http on (reactions, comments, follows, notifications and chat
+### happen between two users). Run it once; it returns 400 "Invalid credentials" if the user already exists.
+POST {{baseUrl}}/{{urlPath}}/signup
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "username": "testusr2",
+  "password": "qwerty1",
+  "email": "testusr2@example.com",
+  "avatarColor": "#2196f3",
+  "avatarImage": "{{avatarImage}}"
+}

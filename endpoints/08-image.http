@@ -1,0 +1,98 @@
+@baseUrl = http://localhost:5000
+@urlPath = api/v1
+
+# Same dummy user as 02-auth.http. If you ran the password reset there, use qwerty2.
+@username = testuser
+@password = qwerty1
+# A 1x1 PNG as a base64 data URL
+@image = data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==
+
+# Values below come from earlier responses (VS Code REST Client request variables).
+# Run the requests top to bottom.
+@userId = {{signin.response.body.$.user._id}}
+# An Openinary URL the user already has: the profile picture from signup
+@existingImageUrl = {{signin.response.body.$.user.profilePicture}}
+# Openinary paths contain a slash (e.g. background/<uuid>.png): reference it as {{%bgImageId}} in URLs
+@bgImageId = {{profile.response.body.$.user.bgImageId}}
+@imageId = {{images.response.body.$.images[-1:]._id}}
+
+###
+# @name signin
+POST {{baseUrl}}/{{urlPath}}/signin
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "username": "{{username}}",
+  "password": "{{password}}"
+}
+
+### Images from 04-posts.http (image post); the signup avatar is not listed here
+GET {{baseUrl}}/{{urlPath}}/images/{{userId}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+### New profile picture
+POST {{baseUrl}}/{{urlPath}}/images/profile
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "image": "{{image}}"
+}
+
+### Background image from a new upload (base64 data URL)
+POST {{baseUrl}}/{{urlPath}}/images/background
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "image": "{{image}}"
+}
+
+### Background image from an existing Openinary URL ({OPENINARY_PUBLIC_URL}/t/<path>): nothing is uploaded
+POST {{baseUrl}}/{{urlPath}}/images/background
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "image": "{{existingImageUrl}}"
+}
+
+### Profile with the new profilePicture, bgImageId and bgImageVersion
+# @name profile
+GET {{baseUrl}}/{{urlPath}}/user/profile
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+### Delete the current background image. Wait a second or two after setting it:
+### the image record is saved by a queue job, and the delete looks it up in MongoDB.
+DELETE {{baseUrl}}/{{urlPath}}/images/background/{{%bgImageId}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+### Newest image last
+# @name images
+GET {{baseUrl}}/{{urlPath}}/images/{{userId}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+### Delete the newest image in the list
+DELETE {{baseUrl}}/{{urlPath}}/images/{{imageId}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+###
+GET {{baseUrl}}/{{urlPath}}/images/{{userId}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
