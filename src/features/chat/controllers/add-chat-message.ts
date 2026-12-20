@@ -68,7 +68,7 @@ export class Add {
     Add.prototype.emitSocketIOEvent(messageData);
 
     if (!isRead) {
-      Add.prototype.messageNotification({
+      await Add.prototype.messageNotification({
         currentUser: req.currentUser!,
         message: body,
         receiverName: receiverUsername,

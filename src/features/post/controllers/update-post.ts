@@ -43,7 +43,7 @@ export class Update {
     const { imgId, imgVersion } = req.body;
     await assertPostOwner(Helpers.params(req).postId, `${req.currentUser!.userId}`);
     if (imgId && imgVersion) {
-      Update.prototype.updatePost(req);
+      await Update.prototype.updatePost(req);
     } else {
       await Update.prototype.addImageToExistingPost(req);
     }
@@ -55,7 +55,7 @@ export class Update {
     const { videoId, videoVersion } = req.body;
     await assertPostOwner(Helpers.params(req).postId, `${req.currentUser!.userId}`);
     if (videoId && videoVersion) {
-      Update.prototype.updatePost(req);
+      await Update.prototype.updatePost(req);
     } else {
       await Update.prototype.addImageToExistingPost(req);
     }
