@@ -2,6 +2,7 @@ import { INotification, INotificationDocument } from '@notification/interfaces/n
 import { NotificationModel } from '@notification/models/notification.schema';
 import mongoose from 'mongoose';
 import { omit } from 'lodash';
+import { hiddenUserIds } from '@global/helpers/visibility';
 
 // What makes a notification unique: a job retried after it saved the notification finds it again.
 const NOTIFICATION_KEY: (keyof INotification)[] = ['userTo', 'userFrom', 'notificationType', 'createdItemId', 'reaction'];
@@ -22,9 +23,16 @@ class NotificationService {
     return { inserted: result.upsertedCount === 1, notifications };
   }
 
+  /**
+   * The user's notifications, leaving out those from users in a block with them. They are kept, not
+   * deleted, so they come back after an unblock, as the users' comments and reactions do.
+   */
   public async getNotifications(userId: string): Promise<INotificationDocument[]> {
+    const hidden: mongoose.Types.ObjectId[] = [...(await hiddenUserIds(userId))]
+      .filter((id) => mongoose.isValidObjectId(id))
+      .map((id) => new mongoose.Types.ObjectId(id));
     const notifications: INotificationDocument[] = await NotificationModel.aggregate([
-      { $match: { userTo: new mongoose.Types.ObjectId(userId) } },
+      { $match: { userTo: new mongoose.Types.ObjectId(userId), ...(hidden.length ? { userFrom: { $nin: hidden } } : {}) } },
       { $lookup: { from: 'User', localField: 'userFrom', foreignField: '_id', as: 'userFrom' } },
       { $unwind: '$userFrom' },
       { $lookup: { from: 'Auth', localField: 'userFrom.authId', foreignField: '_id', as: 'authId' } },

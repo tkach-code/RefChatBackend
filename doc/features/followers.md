@@ -65,5 +65,5 @@ The follower is always the current user (the `:followerId` segment is ignored). 
 - Cache: `updateBlockedUserPropInCache` updates the JSON arrays `users:{me}.blocked` and `users:{other}.blockedBy` with a Lua script: atomic, no duplicates, and nothing for a user hash that is not cached.
 - A block ends the follows between the two users in both directions (`removeFollow` twice).
 - Queue `blockedUsers`: both job names are handled by `blockedUserWorker.addBlockedUserToDB`, which branches on `type`. `blockUserService` uses `UserModel.bulkWrite` with `$push`, guarded by `$ne`, to block, and `$pull` to unblock.
-- Real-time: clients emit `block user` / `unblock user`, which are relayed as `blocked user id` / `unblocked user id` to the blocker's own sockets only. The blocked user is not told.
+- Real-time: clients emit `block user` / `unblock user`, which are relayed as `blocked user id` / `unblocked user id` to the blocker's own sockets only. The blocked user is not told. The server sends both users a fresh `user online` list and notification list (`insert notification`), leaving out each other while the block lasts.
 - **The server enforces blocks both ways**: profiles, posts, comments, reactions, follows and chat. See [13-privacy-and-blocking.md](../13-privacy-and-blocking.md).

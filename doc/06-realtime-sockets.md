@@ -51,7 +51,7 @@ Private events go only to the rooms of the users involved: `io.to(userRoom(id))`
 | `blocked user id` / `unblocked user id` | `ISocketData { blockedUser, blockedBy }` | `blockedBy` only (the blocker's other tabs); the blocked user is not told | relays of `block user` / `unblock user` |
 | `update user` | the user, or `{ bgImageId, bgImageVersion, userId: user }` | the user's own sockets get `ownUser`; everyone else except users in a block with the user gets `publicUser` ([13.4](13-privacy-and-blocking.md#134-what-users-see-of-each-other)) | [add-image](../src/features/images/controllers/add-image.ts) |
 | `delete image` | image id | everyone except users in a block with the owner | [delete-image](../src/features/images/controllers/delete-image.ts) |
-| `insert notification` | `INotificationDocument[]`, `{ userTo }` | `userTo` | comment, reaction and follower services |
+| `insert notification` | `INotificationDocument[]`, `{ userTo }` | `userTo` | comment, reaction and follower services; also both users after a block or unblock. The list is the whole list without senders in a block with `userTo`, so clients replace theirs |
 | `update notification` | `notificationId` | the recipient | [update-notification](../src/features/notifications/controllers/update-notification.ts) |
 | `delete notification` | `notificationId` | the recipient | [delete-notification](../src/features/notifications/controllers/delete-notification.ts) |
 | `message received` | `IMessageData` | sender and receiver | [add-chat-message](../src/features/chat/controllers/add-chat-message.ts) |

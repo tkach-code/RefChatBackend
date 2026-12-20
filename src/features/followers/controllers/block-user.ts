@@ -7,11 +7,33 @@ import { Helpers } from '@global/helpers/helpers';
 import { BadRequestError } from '@global/helpers/error-handler';
 import { removeFollow } from '@follower/controllers/unfollow-user';
 import { sendOnlineUsersTo } from '@socket/user';
+import { socketIONotificationObject } from '@socket/notification';
+import { userRoom } from '@socket/auth';
+import { notificationService } from '@service/db/notification.service';
+import { config } from '@root/config';
+import Logger from 'bunyan';
+
+const log: Logger = config.createLogger('blockUser');
 
 const followerCache: FollowerCache = new FollowerCache();
 
 // A block works both ways (visibility.ts): the two users stop seeing each other, and any follow
 // between them ends.
+
+// Sends each user their notification list again ('insert notification' carries the whole list), so
+// notifications from the other user disappear at a block and come back at an unblock.
+async function sendNotificationsTo(userIds: string[]): Promise<void> {
+  try {
+    await Promise.all(
+      userIds.map(async (userId) => {
+        const notifications = await notificationService.getNotifications(userId);
+        socketIONotificationObject.to(userRoom(userId)).emit('insert notification', notifications, { userTo: userId });
+      })
+    );
+  } catch (error) {
+    log.error(error);
+  }
+}
 export class AddUser {
   public async block(req: Request, res: Response): Promise<void> {
     const followerId: string = AddUser.prototype.otherUser(req);
@@ -19,6 +41,7 @@ export class AddUser {
     await AddUser.prototype.updateBlockedUser(followerId, userId, 'block');
     await Promise.all([removeFollow(userId, followerId), removeFollow(followerId, userId)]);
     void sendOnlineUsersTo([userId, followerId]);
+    void sendNotificationsTo([userId, followerId]);
     blockedUserQueue.addBlockedUserJob('addBlockedUserToDB', { keyOne: userId, keyTwo: followerId, type: 'block' });
     res.status(HTTP_STATUS.OK).json({ message: 'User blocked' });
   }
@@ -28,6 +51,7 @@ export class AddUser {
     const userId = `${req.currentUser!.userId}`;
     await AddUser.prototype.updateBlockedUser(followerId, userId, 'unblock');
     void sendOnlineUsersTo([userId, followerId]);
+    void sendNotificationsTo([userId, followerId]);
     blockedUserQueue.addBlockedUserJob('removeBlockedUserFromDB', { keyOne: userId, keyTwo: followerId, type: 'unblock' });
     res.status(HTTP_STATUS.OK).json({ message: 'User unblocked' });
   }

@@ -26,7 +26,6 @@ The rules in [13-privacy-and-blocking.md](13-privacy-and-blocking.md) cover the 
 | Sev | Issue | Where |
 |---|---|---|
 | 🟡 | **A block of a user who is not in the Redis cache waits for its job.** The Lua update skips a missing user hash, so the block takes effect once the queued Mongo job has run (seconds). Users are cached at signup, so this needs an evicted hash. | [`follower.cache.ts`](../src/shared/services/redis/follower.cache.ts) |
-| 🟡 | **Notifications from before a block stay**, with the other user's name and picture. New ones can't be created. | [`notification.service.ts`](../src/shared/services/db/notification.service.ts) |
 | 🟡 | **`/user/all` pages can be short**, by the number of users in a block with the viewer on that page, and `totalUsers` counts them. Feeds don't have this problem (they walk the feed), but a deep feed page reads every post id before it: fine at this scale, a per-viewer index if feeds grow large. | [`get-profile.ts`](../src/features/user/controllers/get-profile.ts), [`post.cache.ts`](../src/shared/services/redis/post.cache.ts) |
 | 🟡 | **A private post's image can show in the gallery for a moment.** The gallery filter looks the image's post up in Mongo; if the image job runs before the post job, the image has no post yet and shows. | [`get-images.ts`](../src/features/images/controllers/get-images.ts) |
 

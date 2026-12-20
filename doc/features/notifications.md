@@ -29,7 +29,7 @@ The post context (`post` text, `imgId`, `imgVersion`, `gifUrl`) and the `comment
 
 ## Read
 
-`GET /notifications` → `notificationService.getNotifications(userId)`: match `userTo`, `$lookup` `User` then `Auth` for the sender, and project `userFrom: { profilePicture, username, avatarColor, uId }`. The result is **not sorted and not paginated**.
+`GET /notifications` → `notificationService.getNotifications(userId)`: match `userTo`, leaving out senders in a block with the user (`hiddenUserIds`; the notifications are kept and come back at an unblock), `$lookup` `User` then `Auth` for the sender, and project `userFrom: { profilePicture, username, avatarColor, uId }`. The result is **not sorted and not paginated**.
 
 ## Mark read / delete
 
