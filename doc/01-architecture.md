@@ -175,7 +175,7 @@ What this means for development:
 
 Imports use aliases, not relative paths. They are defined **twice**, and both must stay in sync:
 
-- [`tsconfig.json`](../tsconfig.json) `compilerOptions.paths`, used by `tsc`, `tsconfig-paths` (dev) and `tsc-alias` (build output),
+- [`tsconfig.json`](../tsconfig.json) `compilerOptions.paths`, used by `tsc`, `tsx` (dev, reads them itself) and `tsc-alias` (build output),
 - [`jest.config.ts`](../jest.config.ts) `moduleNameMapper`, used by tests.
 
 | Alias | Path |
@@ -210,5 +210,5 @@ Imports use aliases, not relative paths. They are defined **twice**, and both mu
 | Email | nodemailer, ejs | `shared/services/emails` |
 | Logging | bunyan (`config.createLogger(name)`) | everywhere |
 | Monitoring | @prometheus-io/client (Prometheus metrics) | `/metrics`, [`metrics.ts`](../src/shared/globals/helpers/metrics.ts) |
-| Tests | jest, ts-jest | `features/*/controllers/test`, `src/mocks` |
-| Runtime | pm2 (cluster), nodemon (dev) | `package.json` scripts |
+| Tests | jest, @swc/jest | `features/*/controllers/test`, `src/mocks` |
+| Runtime | pm2 (cluster), tsx watch (dev) | `package.json` scripts |

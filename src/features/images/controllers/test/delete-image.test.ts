@@ -12,12 +12,8 @@ jest.useFakeTimers();
 jest.mock('@service/queues/base.queue');
 jest.mock('@service/redis/user.cache');
 
-Object.defineProperties(imageServer, {
-  socketIOImageObject: {
-    value: new Server(),
-    writable: true
-  }
-});
+// Set the module's socket object the way the server does at startup.
+new imageServer.SocketIOImageHandler().listen(new Server());
 
 describe('Delete', () => {
   beforeEach(() => {

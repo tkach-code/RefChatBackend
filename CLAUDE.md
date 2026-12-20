@@ -10,7 +10,7 @@ A real-time social network backend built with Node.js, TypeScript, Express, Mong
 
 ```bash
 npm install
-npm run dev            # nodemon + tsconfig-paths, piped through bunyan; port 5000
+npm run dev            # tsx watch (reads tsconfig paths), piped through bunyan; port 5000
 npm run dev:worker     # queue workers alone (src/worker.ts); run the API with RUN_WORKERS=false
 npm run build          # tsc (TypeScript 7) + tsc-alias (rewrites path aliases) + copy .ejs templates -> ./build
 npm run typecheck      # tsc --noEmit (TypeScript 7); tests only transpile, so this is the type check
@@ -26,7 +26,7 @@ A `Makefile` wraps these (`make help` lists targets): `make setup` (install + `.
 
 Run a single test file or test: `make test-file FILE=src/features/auth/controllers/test/signin.test.ts T="should throw"` (or `npx cross-env NODE_OPTIONS=--experimental-vm-modules jest <file> -t "..."`: Jest needs that flag to load ESM-only packages such as `jose`).
 
-TypeScript runs side by side: `@typescript/native` (an alias of `typescript@7`) provides `tsc` for build and typecheck, while the `typescript` dependency is the alias `@typescript/typescript6` because typescript-eslint, ts-jest and ts-node need the classic compiler API that TypeScript 7 no longer ships. Don't replace the alias with plain `typescript@7`: lint, tests and `npm run dev` would break.
+TypeScript runs side by side: `@typescript/native` (an alias of `typescript@7`) provides `tsc` for build and typecheck, while the `typescript` dependency is the alias `@typescript/typescript6` because typescript-eslint needs the classic compiler API that TypeScript 7 no longer ships. Don't replace the alias with plain `typescript@7`: lint would break. `npm run dev` (tsx) and tests (@swc/jest) only strip types and need neither.
 
 npm scripts and Makefile recipes must run under both `sh` and `cmd.exe` (npm on Windows always uses `cmd.exe`; `make` from PowerShell does too): use `cross-env` for env vars, double-quoted globs (`\"src/**/*.ts\"` in package.json), bare bin names (`bunyan`, not `./node_modules/.bin/bunyan`), and in the Makefile make functions or `node -e` instead of shell syntax (`[ ]`, `if`, `rm`).
 
@@ -56,7 +56,7 @@ Each queue registers job processors by name (`processJob`) in its constructor; `
 
 ## Tests
 
-Controller unit tests only (`src/**/test/*.ts`). Pattern: build fake `req`/`res` with helpers from `src/mocks/*.mock.ts` (e.g. `authMockRequest`, `authMockResponse`), `jest.mock('@service/queues/base.queue')` plus mocks of the specific queue/cache/socket modules, and `jest.spyOn` on cache/DB service methods. Call handlers as `Controller.prototype.method(req, res)`.
+Controller unit tests only (`src/**/test/*.ts`). Pattern: build fake `req`/`res` with helpers from `src/mocks/*.mock.ts` (e.g. `authMockRequest`, `authMockResponse`), `jest.mock('@service/queues/base.queue')` plus mocks of the specific queue/cache/socket modules, and `jest.spyOn` on cache/DB service methods. Call handlers as `Controller.prototype.method(req, res)`. Tests compile with @swc/jest, whose module exports are read-only live bindings: never overwrite an export (`Object.defineProperty` on a module throws). Set a socket object the way the server does, `new SocketIOPostHandler(new Server())` (image and notification: `new SocketIOImageHandler().listen(new Server())`), and replace modules with `jest.mock`.
 
 ## Deployment
 

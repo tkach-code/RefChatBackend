@@ -11,12 +11,8 @@ jest.mock('@service/queues/base.queue');
 jest.mock('@socket/user');
 jest.mock('@service/redis/user.cache');
 
-Object.defineProperties(userServer, {
-  socketIOUserObject: {
-    value: new Server(),
-    writable: true
-  }
-});
+// Set the module's socket object the way the server does at startup.
+new userServer.SocketIOUserHandler(new Server());
 
 describe('EditBasicInfo', () => {
   beforeEach(() => {

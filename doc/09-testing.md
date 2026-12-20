@@ -8,7 +8,7 @@ Only **controllers** have tests. They are unit tests and every dependency is moc
 
 - Test location: `src/features/<feature>/controllers/test/*.test.ts`. Jest's `testMatch` is `<rootDir>/src/**/test/*.ts`.
 - Shared fixtures: [`src/mocks/*.mock.ts`](../src/mocks), with one file per domain (`auth`, `user`, `post`, `reactions`, `followers`, `image`, `notification`, `chat`).
-- Config: [`jest.config.ts`](../jest.config.ts) (ts-jest preset, node env, path alias mapping, coverage on by default).
+- Config: [`jest.config.ts`](../jest.config.ts) (@swc/jest transform with legacy decorators, node env, path alias mapping, coverage on by default). SWC only strips types; `npm run typecheck` checks them.
 
 ## 9.2 Running
 
@@ -33,9 +33,7 @@ jest.mock('@service/queues/base.queue');            // 1. stop BullMQ from conne
 jest.mock('@service/redis/post.cache');             // 2. auto-mock the cache class
 jest.mock('@global/helpers/media-upload');          // 3. no real uploads
 
-Object.defineProperties(postServer, {               // 4. give the socket emitter a real (unconnected) Server
-  socketIOPostObject: { value: new Server(), writable: true }
-});
+new postServer.SocketIOPostHandler(new Server());  // 4. give the socket emitter a real (unconnected) Server
 
 describe('Create', () => {
   beforeEach(() => jest.restoreAllMocks());
@@ -63,7 +61,7 @@ describe('Create', () => {
 | Any controller that imports a queue | `jest.mock('@service/queues/base.queue')`. **Always do this**, or BullMQ tries to connect. |
 | Cache calls | `jest.mock('@service/redis/<x>.cache')` + `jest.spyOn(XCache.prototype, 'method').mockResolvedValue(...)` |
 | DB service reads | `jest.spyOn(xService, 'method').mockResolvedValue(...)` (or `jest.mock('@service/db/x.service')`) |
-| Socket emitter | `Object.defineProperties(module, { socketIOXObject: { value: new Server(), writable: true } })` then `jest.spyOn(..., 'emit')` |
+| Socket emitter | `new module.SocketIOXHandler(new Server())` (image, notification: `new module.SocketIOXHandler().listen(new Server())`), then `jest.spyOn(module.socketIOXObject, 'emit')`. Don't overwrite the export: @swc/jest compiles exports as read-only getters, so `Object.defineProperty` on a module throws |
 | Validation failures | `await expect(Ctl.prototype.m(req, res)).rejects.toMatchObject({ statusCode: 400 })`. Older tests use `expect.assertions(n)` and `await Ctl.prototype.m(req, res).catch((error: CustomError) => { … })`. |
 | Fake request | `authMockRequest(sessionData, body, currentUser?, params?)` or `postMockRequest(body, currentUser, params)` |
 | Fake response | `authMockResponse()` / `postMockResponse()`: `status` and `json` are `jest.fn()` returning `res` |

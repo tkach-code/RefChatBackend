@@ -1,7 +1,6 @@
 import type { Config } from '@jest/types';
 
 const config: Config.InitialOptions = {
-  preset: 'ts-jest',
   testEnvironment: 'node',
   verbose: true,
   coverageDirectory: 'coverage',
@@ -9,8 +8,20 @@ const config: Config.InitialOptions = {
   testPathIgnorePatterns: ['/node_modules/'],
   // Docker Compose service data: keep Jest from crawling database files
   modulePathIgnorePatterns: ['<rootDir>/.data/'],
+  // SWC only strips types: `npm run typecheck` checks them.
+  // Legacy decorators match tsconfig's experimentalDecorators (@joiValidation).
   transform: {
-    '^.+\\.ts?$': 'ts-jest'
+    '^.+\\.ts$': [
+      '@swc/jest',
+      {
+        jsc: {
+          parser: { syntax: 'typescript', decorators: true },
+          transform: { legacyDecorator: true },
+          target: 'es2024'
+        },
+        module: { type: 'commonjs' }
+      }
+    ]
   },
   testMatch: ['<rootDir>/src/**/test/*.ts'],
   collectCoverageFrom: ['src/**/*.ts', '!src/**/test/*.ts?(x)', '!**/node_modules/**'],

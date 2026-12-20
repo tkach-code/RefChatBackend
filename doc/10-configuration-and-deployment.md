@@ -39,7 +39,7 @@ docker compose up -d                  # MongoDB 9 :27017, Redis 8 :6379, Mailpit
 cp .env.development.example .env      # fill in values; NODE_ENV=development
 node tools/openinary-key.js           # = make openinary-key: copies the Openinary API key into .env
 npm install
-npm run dev                           # nodemon + ts paths, logs piped through bunyan, port 5000
+npm run dev                           # tsx watch, logs piped through bunyan, port 5000
 ```
 
 - With `NODE_ENV=development` the session cookie is `SameSite=Lax` and not `Secure`, so plain HTTP works; nothing needs editing in [`setupServer.ts`](../src/setupServer.ts).
@@ -50,8 +50,8 @@ npm run dev                           # nodemon + ts paths, logs piped through b
 
 | Script | What it does |
 |---|---|
-| `dev` | `nodemon -r tsconfig-paths/register src/app.ts \| bunyan` |
-| `dev:worker` | `nodemon -r tsconfig-paths/register src/worker.ts \| bunyan`: the queue workers alone (run the API with `RUN_WORKERS=false`) |
+| `dev` | `tsx watch --clear-screen=false src/app.ts \| bunyan`: restarts on changes to imported files. On Windows the restart ends the old process at once, without the shutdown handler |
+| `dev:worker` | `tsx watch --clear-screen=false src/worker.ts \| bunyan`: the queue workers alone (run the API with `RUN_WORKERS=false`) |
 | `build` | `tsc` (TypeScript 7) → `build/`, then `tsc-alias` rewrites aliases to relative paths |
 | `typecheck` | `tsc --noEmit` with TypeScript 7. Part of `make check`; tests transpile per file (`isolatedModules`) and don't type-check |
 | `start` | `NODE_ENV=production pm2 start ./build/src/app.js -i 5 --attach --watch \| bunyan` |
@@ -60,7 +60,7 @@ npm run dev                           # nodemon + ts paths, logs piped through b
 | `test` | jest with coverage, `-w=1 --forceExit --detectOpenHandles`, run with `NODE_OPTIONS=--experimental-vm-modules` so Jest can load ESM-only packages (`jose`) |
 | `lint:check` / `lint:fix` | ESLint 10 flat config (`eslint.config.mjs`, typescript-eslint, prettier): single quotes, semicolons required |
 | `prettier:check` / `prettier:fix` | printWidth 140, singleQuote, no trailing commas |
-| `seeds:dev` / `seeds:prod` | Create 10 fake users through `POST {API_URL}/signup` (generates canvas avatars) |
+| `seeds:dev` / `seeds:prod` | `tsx src/seeds.ts` / `node ./build/src/seeds.js`: create 10 fake users through `POST {API_URL}/signup` (generates canvas avatars) |
 
 ## 10.3 Deployment
 

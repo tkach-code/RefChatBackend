@@ -15,12 +15,8 @@ jest.mock('@service/queues/base.queue');
 jest.mock('@service/redis/post.cache');
 jest.mock('@global/helpers/media-upload');
 
-Object.defineProperties(postServer, {
-  socketIOPostObject: {
-    value: new Server(),
-    writable: true
-  }
-});
+// Set the module's socket object the way the server does at startup.
+new postServer.SocketIOPostHandler(new Server());
 
 describe('Create', () => {
   beforeEach(() => {

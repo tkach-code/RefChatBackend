@@ -37,11 +37,11 @@ openinary-key: ## Copy the API key Openinary prints on first start into .env
 ##@ Run
 
 .PHONY: dev
-dev: ## Start the dev server with nodemon (port 5000)
+dev: ## Start the dev server with tsx watch (port 5000)
 	$(NPM) run dev
 
 .PHONY: dev-worker
-dev-worker: ## Start the queue workers alone with nodemon (run the API with RUN_WORKERS=false)
+dev-worker: ## Start the queue workers alone with tsx watch (run the API with RUN_WORKERS=false)
 	$(NPM) run dev:worker
 
 .PHONY: build

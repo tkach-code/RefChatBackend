@@ -137,7 +137,7 @@ To give a new domain its own handler:
 
 1. Create `src/shared/sockets/bookmark.ts` with `export let socketIOBookmarkObject: Server;` and a handler class whose constructor or `listen(io)` assigns it. Copy [`sockets/image.ts`](../src/shared/sockets/image.ts) for emit-only use, or [`sockets/post.ts`](../src/shared/sockets/post.ts) when you also listen for client events.
 2. Create it and call `listen()` in `ChatServer.socketIOConnections` in [`setupServer.ts`](../src/setupServer.ts).
-3. In tests, set the emitter with `Object.defineProperties` (see [09-testing.md](09-testing.md)).
+3. In tests, set the emitter through the handler, `new SocketIOXHandler(new Server())` (see [09-testing.md](09-testing.md)).
 
 **Client → server:** add `socket.on('event', handler)` inside the handler's `io.on('connection')`.
 
@@ -197,7 +197,7 @@ jest.useFakeTimers();
 jest.mock('@service/queues/base.queue');
 jest.mock('@service/redis/bookmark.cache');
 
-Object.defineProperties(postServer, { socketIOPostObject: { value: new Server(), writable: true } });
+new postServer.SocketIOPostHandler(new Server());
 
 describe('Add.bookmark', () => {
   beforeEach(() => jest.restoreAllMocks());

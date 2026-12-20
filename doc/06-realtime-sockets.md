@@ -32,7 +32,7 @@ Each handler module **exports a module-level reference to the `Server`**. Contro
 | `socketIOImageObject` | [`sockets/image.ts`](../src/shared/sockets/image.ts) | image controllers |
 | `socketIONotificationObject` | [`sockets/notification.ts`](../src/shared/sockets/notification.ts) | notification controllers; comment, reaction and follower **services** |
 
-These are all the same `io` instance under different names. The references are assigned when the server starts; before that they are `undefined`. This is why tests overwrite them with `Object.defineProperties(module, { socketIOPostObject: { value: new Server(), writable: true } })` (see [09-testing.md](09-testing.md)).
+These are all the same `io` instance under different names. The references are assigned when the server starts; before that they are `undefined`. This is why tests set them the same way, with an unconnected server: `new SocketIOPostHandler(new Server())`, or `new SocketIOImageHandler().listen(new Server())` for image and notification (see [09-testing.md](09-testing.md)).
 
 ## 6.3 Events: server → client
 

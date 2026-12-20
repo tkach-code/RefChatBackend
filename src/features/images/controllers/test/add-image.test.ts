@@ -18,12 +18,8 @@ jest.mock('@service/redis/user.cache');
 jest.mock('@socket/user');
 jest.mock('@global/helpers/media-upload');
 
-Object.defineProperties(imageServer, {
-  socketIOImageObject: {
-    value: new Server(),
-    writable: true
-  }
-});
+// Set the module's socket object the way the server does at startup.
+new imageServer.SocketIOImageHandler().listen(new Server());
 
 describe('Add', () => {
   beforeEach(() => {

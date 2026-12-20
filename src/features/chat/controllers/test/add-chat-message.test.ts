@@ -19,12 +19,8 @@ jest.mock('@service/redis/user.cache');
 jest.mock('@service/redis/message.cache');
 jest.mock('@service/queues/email.queue');
 
-Object.defineProperties(chatServer, {
-  socketIOChatObject: {
-    value: new Server(),
-    writable: true
-  }
-});
+// Set the module's socket object the way the server does at startup.
+new chatServer.SocketIOChatHandler(new Server());
 
 describe('Add', () => {
   beforeEach(() => {

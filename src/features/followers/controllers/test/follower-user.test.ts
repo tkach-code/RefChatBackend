@@ -18,12 +18,8 @@ jest.mock('@service/redis/follower.cache');
 jest.mock('@service/db/user.service');
 jest.mock('@service/db/follower.service');
 
-Object.defineProperties(followerServer, {
-  socketIOFollowerObject: {
-    value: new Server(),
-    writable: true
-  }
-});
+// Set the module's socket object the way the server does at startup.
+new followerServer.SocketIOFollowerHandler(new Server());
 
 describe('Add', () => {
   beforeEach(() => {

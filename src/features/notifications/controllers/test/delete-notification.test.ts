@@ -11,12 +11,8 @@ jest.useFakeTimers();
 jest.mock('@service/queues/base.queue');
 jest.mock('@service/db/notification.service');
 
-Object.defineProperties(notificationServer, {
-  socketIONotificationObject: {
-    value: new Server(),
-    writable: true
-  }
-});
+// Set the module's socket object the way the server does at startup.
+new notificationServer.SocketIONotificationHandler().listen(new Server());
 
 describe('Delete', () => {
   beforeEach(() => {
