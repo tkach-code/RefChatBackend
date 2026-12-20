@@ -6,13 +6,18 @@ import { addCommentSchema } from '@comment/schemes/comment';
 import { ICommentDocument, ICommentJob } from '@comment/interfaces/comment.interface';
 import { CommentCache } from '@service/redis/comment.cache';
 import { commentQueue } from '@service/queues/comment.queue';
+import { assertCanSeePost, getViewer, IPostAccess } from '@global/helpers/visibility';
 
 const commentCache: CommentCache = new CommentCache();
 
 export class Add {
   @joiValidation(addCommentSchema)
   public async comment(req: Request, res: Response): Promise<void> {
-    const { userTo, postId, profilePicture, comment } = req.body;
+    const { postId, profilePicture, comment } = req.body;
+    // 404 for a post the user may not see (privacy, or a block with its author). The notification
+    // goes to the post's author: the client's userTo is ignored, so it can't reach someone else.
+    const post: IPostAccess = await assertCanSeePost(await getViewer(`${req.currentUser!.userId}`), postId);
+    const userTo: string = post.userId;
     const commentObjectId: ObjectId = new ObjectId();
     const commentData: ICommentDocument = {
       _id: commentObjectId,

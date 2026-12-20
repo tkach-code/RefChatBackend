@@ -64,7 +64,7 @@ erDiagram
         string videoVersion
         string feelings
         string gifUrl
-        string privacy
+        string privacy "Public | Followers | Private"
         number commentsCount
         object reactions "like, love, happy, wow, sad, angry counters"
         Date createdAt

@@ -27,7 +27,7 @@ sequenceDiagram
     C->>A: POST /images/profile {image: dataURL}
     A->>CL: uploadImage(image, 'profile') → {publicId: profile/{uuid}.png, version, url}
     A->>UC: users:{me}.profilePicture = {OPENINARY_PUBLIC_URL}/t/{publicId}
-    A->>IO: emit('update user', user)
+    A->>IO: emit('update user', user) to everyone except users across a block
     A->>IQ: addUserProfileImageToDB {key, value: url, imgId, imgVersion}
     A-->>C: 200
     IQ-->>IQ: User.profilePicture = url, then Image.create

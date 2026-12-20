@@ -1,16 +1,46 @@
 import { BaseCache } from '@service/redis/base.cache';
 import Logger from 'bunyan';
-import { remove } from 'lodash';
 import mongoose from 'mongoose';
 import { config } from '@root/config';
 import { ServerError } from '@global/helpers/error-handler';
 import { IFollowerData } from '@follower/interfaces/follower.interface';
 import { UserCache } from '@service/redis/user.cache';
 import { IUserDocument } from '@user/interfaces/user.interface';
-import { Helpers } from '@global/helpers/helpers';
 
 const log: Logger = config.createLogger('followersCache');
 const userCache: UserCache = new UserCache();
+
+// KEYS: following:<follower>, followers:<followee>, users:<follower>, users:<followee>
+// ARGV: followee id, follower id
+const REMOVE_FOLLOW_SCRIPT = `
+local removed = redis.call('LREM', KEYS[1], 0, ARGV[1])
+local removedBack = redis.call('LREM', KEYS[2], 0, ARGV[2])
+if removed > 0 or removedBack > 0 then
+  if redis.call('EXISTS', KEYS[3]) == 1 then redis.call('HINCRBY', KEYS[3], 'followingCount', -1) end
+  if redis.call('EXISTS', KEYS[4]) == 1 then redis.call('HINCRBY', KEYS[4], 'followersCount', -1) end
+  return 1
+end
+return 0
+`;
+
+// KEYS: users:<id>. ARGV: field (blocked or blockedBy), user id, 'block' or 'unblock'.
+// Skips a user who is not cached: HSET would create a hash with only this field, which reads as a
+// cached user; the Mongo job records the block, and readers fall back to Mongo.
+const UPDATE_BLOCKED_SCRIPT = `
+if redis.call('EXISTS', KEYS[1]) == 0 then return 0 end
+local raw = redis.call('HGET', KEYS[1], ARGV[1])
+local ok, list = pcall(cjson.decode, raw or '[]')
+if not ok or type(list) ~= 'table' then list = {} end
+local ids = {}
+for _, id in ipairs(list) do
+  if tostring(id) ~= ARGV[2] then table.insert(ids, tostring(id)) end
+end
+if ARGV[3] == 'block' then table.insert(ids, ARGV[2]) end
+local encoded = '[]'
+if #ids > 0 then encoded = cjson.encode(ids) end
+redis.call('HSET', KEYS[1], ARGV[1], encoded)
+return 1
+`;
 
 export class FollowerCache extends BaseCache {
   constructor() {
@@ -87,19 +117,27 @@ export class FollowerCache extends BaseCache {
     }
   }
 
+  /**
+   * Removes the follow follower → followee from both cached lists, and lowers both counts if it was
+   * there. Atomic and safe to repeat. Returns whether the cached lists held the follow.
+   */
+  public async removeFollowInCache(followerId: string, followeeId: string): Promise<boolean> {
+    try {
+      const removed: unknown = await this.client.EVAL(REMOVE_FOLLOW_SCRIPT, {
+        keys: [`following:${followerId}`, `followers:${followeeId}`, `users:${followerId}`, `users:${followeeId}`],
+        arguments: [`${followeeId}`, `${followerId}`]
+      });
+      return Number(removed) > 0;
+    } catch (error) {
+      log.error(error);
+      throw new ServerError('Server error. Try again.');
+    }
+  }
+
+  /** Adds value to (block) or removes it from (unblock) the JSON id list `prop` of user `key`. Atomic, no duplicates. */
   public async updateBlockedUserPropInCache(key: string, prop: string, value: string, type: 'block' | 'unblock'): Promise<void> {
     try {
-      const response: string = (await this.client.HGET(`users:${key}`, prop)) as string;
-      const multi: ReturnType<typeof this.client.multi> = this.client.multi();
-      let blocked: string[] = Helpers.parseJson(response) as string[];
-      if (type === 'block') {
-        blocked = [...blocked, value];
-      } else {
-        remove(blocked, (id: string) => id === value);
-        blocked = [...blocked];
-      }
-      multi.HSET(`users:${key}`, `${prop}`, JSON.stringify(blocked));
-      await multi.exec();
+      await this.client.EVAL(UPDATE_BLOCKED_SCRIPT, { keys: [`users:${key}`], arguments: [prop, `${value}`, type] });
     } catch (error) {
       log.error(error);
       throw new ServerError('Server error. Try again.');

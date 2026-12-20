@@ -3,6 +3,7 @@ import { authUserPayload } from '@root/mocks/auth.mock';
 import { fileDocumentMock, imagesMockRequest, imagesMockResponse } from '@root/mocks/image.mock';
 import { Get } from '@image/controllers/get-images';
 import { imageService } from '@service/db/image.service';
+jest.mock('@global/helpers/visibility', () => jest.requireActual('@root/mocks/visibility.mock').visibilityMock());
 
 jest.useFakeTimers();
 

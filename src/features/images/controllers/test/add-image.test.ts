@@ -17,6 +17,7 @@ jest.mock('@service/queues/base.queue');
 jest.mock('@service/redis/user.cache');
 jest.mock('@socket/user');
 jest.mock('@global/helpers/media-upload');
+jest.mock('@global/helpers/visibility', () => jest.requireActual('@root/mocks/visibility.mock').visibilityMock());
 
 // Set the module's socket object the way the server does at startup.
 new imageServer.SocketIOImageHandler().listen(new Server());

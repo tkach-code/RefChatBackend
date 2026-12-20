@@ -1,9 +1,8 @@
 import { FollowerModel } from '@follower/models/follower.schema';
 import { UserModel } from '@user/models/user.schema';
 import { ObjectId, BulkWriteResult } from 'mongodb';
-import mongoose, { Query } from 'mongoose';
-import { IFollowerData, IFollowerDocument } from '@follower/interfaces/follower.interface';
-import { IQueryDeleted, IQueryComplete } from '@post/interfaces/post.interface';
+import mongoose from 'mongoose';
+import { IFollowerData } from '@follower/interfaces/follower.interface';
 import { IUserDocument } from '@user/interfaces/user.interface';
 import { INotificationDocument, INotificationTemplate } from '@notification/interfaces/notification.interface';
 import { NotificationModel } from '@notification/models/notification.schema';
@@ -93,31 +92,19 @@ class FollowerService {
     }
   }
 
+  // Safe to retry: the counts change only when the follow was still there.
   public async removeFollowerFromDB(followeeId: string, followerId: string): Promise<void> {
-    const followeeObjectId: ObjectId = new mongoose.Types.ObjectId(followeeId);
-    const followerObjectId: ObjectId = new mongoose.Types.ObjectId(followerId);
-
-    const unfollow: Query<IQueryComplete & IQueryDeleted, IFollowerDocument> = FollowerModel.deleteOne({
-      followeeId: followeeObjectId,
-      followerId: followerObjectId
+    const { deletedCount } = await FollowerModel.deleteOne({
+      followeeId: new mongoose.Types.ObjectId(followeeId),
+      followerId: new mongoose.Types.ObjectId(followerId)
     });
-
-    const users: Promise<BulkWriteResult> = UserModel.bulkWrite([
-      {
-        updateOne: {
-          filter: { _id: followerId },
-          update: { $inc: { followingCount: -1 } }
-        }
-      },
-      {
-        updateOne: {
-          filter: { _id: followeeId },
-          update: { $inc: { followersCount: -1 } }
-        }
-      }
+    if (!deletedCount) {
+      return;
+    }
+    await UserModel.bulkWrite([
+      { updateOne: { filter: { _id: followerId }, update: { $inc: { followingCount: -1 } } } },
+      { updateOne: { filter: { _id: followeeId }, update: { $inc: { followersCount: -1 } } } }
     ]);
-
-    await Promise.all([unfollow, users]);
   }
 
   public async getFolloweeData(userObjectId: ObjectId): Promise<IFollowerData[]> {
@@ -197,6 +184,12 @@ class FollowerService {
       }
     ]);
     return map(followee, (result) => result.followeeId.toString());
+  }
+
+  // The ids of the users who follow userId.
+  public async getFollowerIds(userId: string): Promise<string[]> {
+    const ids: mongoose.Types.ObjectId[] = await FollowerModel.distinct('followerId', { followeeId: new mongoose.Types.ObjectId(userId) });
+    return ids.map((id) => `${id}`);
   }
 }
 

@@ -36,20 +36,20 @@ These are all the same `io` instance under different names. The references are a
 
 ## 6.3 Events: server → client
 
-Private events go only to the rooms of the users involved: `io.to(userRoom(id))` (one user) or `io.to(chatRooms(senderId, receiverId))` (both people in a conversation). Public social events are still broadcast with `io.emit`. Each socket joins `user:<userId>` on connect (see [Authentication](#authentication)), so a user with several tabs open gets the event in each of them.
+Private events go only to the rooms of the users involved: `io.to(userRoom(id))` (one user) or `io.to(chatRooms(senderId, receiverId))` (both people in a conversation). Post events go to the post's audience ([13-privacy-and-blocking.md](13-privacy-and-blocking.md): `emitToAudience`), and `update user` to everyone except users in a block with that user. The remaining public social events are still broadcast with `io.emit`. Each socket joins `user:<userId>` on connect (see [Authentication](#authentication)), so a user with several tabs open gets the event in each of them.
 
 | Event | Payload | Delivered to | Emitted from |
 |---|---|---|---|
-| `add post` | `IPostDocument` | everyone | [create-post](../src/features/post/controllers/create-post.ts) |
-| `update post` | `IPostDocument`, `'posts'` | everyone | [update-post](../src/features/post/controllers/update-post.ts) |
+| `add post` | `IPostDocument` | who may see the post (author; followers for `Followers`; everyone but users in a block with the author for `Public`) | [create-post](../src/features/post/controllers/create-post.ts) |
+| `update post` | `IPostDocument`, `'posts'` | who may see the post. Everyone else gets `delete post` with its id, so a post that became less visible disappears | [update-post](../src/features/post/controllers/update-post.ts) |
 | `delete post` | `postId` | everyone | [delete-post](../src/features/post/controllers/delete-post.ts) |
-| `update like` | `IReactionDocument` | everyone | relay of client `reaction` |
-| `update comment` | `ICommentDocument` | everyone | relay of client `comment` |
+| `update like` | `IReactionDocument` | who may see the post, minus users in a block with the sender | relay of client `reaction` (dropped if the sender may not see the post) |
+| `update comment` | `ICommentDocument` | as `update like` | relay of client `comment` |
 | `add follower` | `IFollowerData` (the followee) | everyone | [follower-user](../src/features/followers/controllers/follower-user.ts) |
 | `remove follower` | `IFollowers` | everyone | relay of client `unfollow user` |
 | `user online` | `string[]` of user ids online in **any** process | everyone | on `setup` / `disconnect`, and when a dead process's sockets are swept |
 | `blocked user id` / `unblocked user id` | `ISocketData { blockedUser, blockedBy }` | `blockedBy` and `blockedUser` | relays of `block user` / `unblock user` |
-| `update user` | `IUserDocument`, or `{ bgImageId, bgImageVersion, userId }` | everyone | [add-image](../src/features/images/controllers/add-image.ts) |
+| `update user` | `IUserDocument`, or `{ bgImageId, bgImageVersion, userId }` | everyone except users in a block with the user | [add-image](../src/features/images/controllers/add-image.ts) |
 | `delete image` | image id | everyone | [delete-image](../src/features/images/controllers/delete-image.ts) |
 | `insert notification` | `INotificationDocument[]`, `{ userTo }` | `userTo` | comment, reaction and follower services |
 | `update notification` | `notificationId` | the recipient | [update-notification](../src/features/notifications/controllers/update-notification.ts) |
@@ -69,8 +69,8 @@ Private events go only to the rooms of the users involved: `io.to(userRoom(id))`
 | `setup` | ignored (was `{ userId }`) | `SocketIOUserHandler` | count this socket for the **authenticated** user in Redis (once per socket), broadcast `user online` |
 | `disconnect` | — | `SocketIOUserHandler` | if the socket sent `setup`, uncount it, broadcast `user online` |
 | `block user` / `unblock user` | `ISocketData` | `SocketIOUserHandler` | relayed as `blocked user id` / `unblocked user id` to the two users; ignored unless `blockedBy` is the sender |
-| `reaction` | `IReactionDocument` | `SocketIOPostHandler` | rebroadcast as `update like` |
-| `comment` | `ICommentDocument` | `SocketIOPostHandler` | rebroadcast as `update comment` |
+| `reaction` | `IReactionDocument` (needs `postId`) | `SocketIOPostHandler` | relayed as `update like` to the post's audience |
+| `comment` | `ICommentDocument` (needs `postId`) | `SocketIOPostHandler` | relayed as `update comment` to the post's audience |
 | `unfollow user` | `IFollowers` | `SocketIOFollowerHandler` | rebroadcast as `remove follower` |
 
 ## 6.5 Flow example: online presence

@@ -15,6 +15,7 @@ import { notificationTemplate } from '@service/emails/templates/notifications/no
 import { emailQueue } from '@service/queues/email.queue';
 import { MessageCache } from '@service/redis/message.cache';
 import { chatQueue } from '@service/queues/chat.queue';
+import { assertNotBlocked } from '@chat/controllers/chat-access';
 
 const userCache: UserCache = new UserCache();
 const messageCache: MessageCache = new MessageCache();
@@ -33,6 +34,8 @@ export class Add {
       isRead,
       selectedImage
     } = req.body;
+    // 403 across a block, before anything is uploaded or saved.
+    await assertNotBlocked(`${req.currentUser!.userId}`, `${receiverId}`);
     let fileUrl = '';
     const messageObjectId: ObjectId = new ObjectId();
     const conversationObjectId: ObjectId = !conversationId ? new ObjectId() : new mongoose.Types.ObjectId(conversationId);

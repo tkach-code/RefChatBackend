@@ -37,4 +37,4 @@ Both emit first (`update notification` / `delete notification` with the id), the
 
 ## Socket delivery
 
-`insert notification` is **broadcast to every client** with `(notifications, { userTo })`. Clients must ignore events where `userTo` is not them. If you add a notification type, follow [11-extending.md → Add a notification type](../11-extending.md#add-a-notification-type).
+`insert notification` goes only to the `user:<userTo>` room, with `(notifications, { userTo })`. For comments and reactions `userTo` is the post's author, not a value from the client. If you add a notification type, follow [11-extending.md → Add a notification type](../11-extending.md#add-a-notification-type).

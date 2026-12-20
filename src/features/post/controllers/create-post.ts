@@ -5,7 +5,8 @@ import { ObjectId } from 'mongodb';
 import HTTP_STATUS from 'http-status-codes';
 import { IPostDocument } from '@post/interfaces/post.interface';
 import { PostCache } from '@service/redis/post.cache';
-import { socketIOPostObject } from '@socket/post';
+import { emitPostAdded } from '@post/controllers/post-events';
+import { DEFAULT_PRIVACY } from '@global/helpers/post-privacy';
 import { postQueue } from '@service/queues/post.queue';
 import { IMediaUploadResult, uploadImage, uploadVideo } from '@global/helpers/media-upload';
 import { imageQueue } from '@service/queues/image.queue';
@@ -27,7 +28,7 @@ export class Create {
       post,
       bgColor,
       feelings,
-      privacy,
+      privacy: privacy || DEFAULT_PRIVACY,
       gifUrl,
       commentsCount: 0,
       imgVersion: '',
@@ -37,7 +38,7 @@ export class Create {
       createdAt: new Date(),
       reactions: { like: 0, love: 0, happy: 0, sad: 0, wow: 0, angry: 0 }
     } as IPostDocument;
-    socketIOPostObject.emit('add post', createdPost);
+    await emitPostAdded(createdPost);
     await postCache.savePostToCache({
       key: postObjectId,
       currentUserId: `${req.currentUser!.userId}`,
@@ -65,7 +66,7 @@ export class Create {
       post,
       bgColor,
       feelings,
-      privacy,
+      privacy: privacy || DEFAULT_PRIVACY,
       gifUrl,
       commentsCount: 0,
       imgVersion: result.version,
@@ -75,7 +76,7 @@ export class Create {
       createdAt: new Date(),
       reactions: { like: 0, love: 0, happy: 0, sad: 0, wow: 0, angry: 0 }
     } as IPostDocument;
-    socketIOPostObject.emit('add post', createdPost);
+    await emitPostAdded(createdPost);
     await postCache.savePostToCache({
       key: postObjectId,
       currentUserId: `${req.currentUser!.userId}`,
@@ -108,7 +109,7 @@ export class Create {
       post,
       bgColor,
       feelings,
-      privacy,
+      privacy: privacy || DEFAULT_PRIVACY,
       gifUrl,
       commentsCount: 0,
       imgVersion: '',
@@ -118,7 +119,7 @@ export class Create {
       createdAt: new Date(),
       reactions: { like: 0, love: 0, happy: 0, sad: 0, wow: 0, angry: 0 }
     } as IPostDocument;
-    socketIOPostObject.emit('add post', createdPost);
+    await emitPostAdded(createdPost);
     await postCache.savePostToCache({
       key: postObjectId,
       currentUserId: `${req.currentUser!.userId}`,

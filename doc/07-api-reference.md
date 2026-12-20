@@ -6,6 +6,7 @@
 - Auth: 🔓 public · 🔒 requires the `session` cookie holding a valid JWT (see [02-request-lifecycle.md](02-request-lifecycle.md#22-authentication)).
 - Sample requests: [`endpoints/*.http`](../endpoints), numbered in the order to run them. They use VS Code REST Client request variables (`# @name`) to pass ids between requests, and the second test user created at the end of `02-auth.http`.
 - Ownership: endpoints that change or delete a post, notification, image or chat message answer **403** when it belongs to another user and **404** when it does not exist. A chat message can be deleted for everyone only by its author, and a message reaction needs the user to be part of the conversation.
+- Privacy and blocks ([13-privacy-and-blocking.md](13-privacy-and-blocking.md)): a user, post, or a post's comments and reactions that the current user may not see answer **404**, as if missing; lists leave them out. Chat with a user across a block answers **403**.
 - **Side effects** legend: **M** = MongoDB write in the request · **C** = Redis cache write · **Q** = queue job · **S** = socket emit · **E** = email · **U** = Openinary upload.
 
 ## Ops and health (root, no prefix)
@@ -40,8 +41,8 @@ Feature guide: [features/user.md](features/user.md)
 |---|---|---|---|---|
 | GET | `/user/all/:page` | [`Get.all`](../src/features/user/controllers/get-profile.ts) | — | Users (PAGE_SIZE 12) + current user's followers. Cache → DB. |
 | GET | `/user/profile` | `Get.profile` | — | Current user. Cache → DB. |
-| GET | `/user/profile/:userId` | `Get.profileByUserId` | — | Cache → DB |
-| GET | `/user/profile/posts/:username/:userId/:uId` | `Get.profileAndPosts` | — | User + their posts |
+| GET | `/user/profile/:userId` | `Get.profileByUserId` | — | Cache → DB. 404 across a block |
+| GET | `/user/profile/posts/:username/:userId/:uId` | `Get.profileAndPosts` | — | User + the posts the current user may see. 404 across a block |
 | GET | `/user/profile/user/suggestions` | `Get.randomUserSuggestions` | — | Up to 10 random non-followed users |
 | GET | `/user/profile/search/:query` | [`Search.user`](../src/features/user/controllers/search-user.ts) | — | Mongo regex on `Auth.username` |
 | PUT | `/user/profile/change-password` | [`Update.password`](../src/features/user/controllers/change-password.ts) | `changePasswordSchema` | Mongo direct, Q/E `changePassword` |
@@ -55,13 +56,13 @@ Feature guide: [features/post.md](features/post.md)
 
 | Method | Path | Controller | Body | Side effects |
 |---|---|---|---|---|
-| GET | `/post/all/:page` | [`Get.posts`](../src/features/post/controllers/get-posts.ts) | — | → `{ posts, totalPosts }` (PAGE_SIZE 10) |
+| GET | `/post/all/:page` | [`Get.posts`](../src/features/post/controllers/get-posts.ts) | — | → `{ posts, totalPosts }` (PAGE_SIZE 10): only posts the current user may see; `totalPosts` counted in Mongo |
 | GET | `/post/images/:page` | `Get.postsWithImages` | — | posts with `imgId` or `gifUrl` |
 | GET | `/post/videos/:page` | `Get.postsWithVideos` | — | posts with `videoId` |
-| POST | `/post` | [`Create.post`](../src/features/post/controllers/create-post.ts) | `postSchema` | S `add post`, C, Q `addPostToDB` → 201 |
+| POST | `/post` | [`Create.post`](../src/features/post/controllers/create-post.ts) | `postSchema` (`privacy`: `Public` (default), `Followers` or `Private`) | S `add post` (to the post's audience), C, Q `addPostToDB` → 201 |
 | POST | `/post/image/post` | `Create.postWithImage` | `postWithImageSchema` (image required) | U, S, C, Q `addPostToDB` + `addImageToDB` → 201 |
 | POST | `/post/video/post` | `Create.postWithVideo` | `postWithVideoSchema` (video required) | U (video), S, C, Q → 201 |
-| PUT | `/post/:postId` | [`Update.posts`](../src/features/post/controllers/update-post.ts) | `postSchema` | C, S `update post`, Q `updatePostInDB` |
+| PUT | `/post/:postId` | [`Update.posts`](../src/features/post/controllers/update-post.ts) | `postSchema` (no `privacy`: kept) | C, S `update post` to the audience and `delete post` to everyone else, Q `updatePostInDB` |
 | PUT | `/post/image/:postId` | `Update.postWithImage` | `postWithImageSchema` | Keep the existing image (imgId+imgVersion) or upload a new one |
 | PUT | `/post/video/:postId` | `Update.postWithVideo` | `postWithVideoSchema` | Same, for video |
 | DELETE | `/post/:postId` | [`Delete.post`](../src/features/post/controllers/delete-post.ts) | — | S `delete post`, C (removes the post, comments and reactions keys), Q `deletePostFromDB` |
@@ -75,7 +76,7 @@ Feature guide: [features/reactions.md](features/reactions.md)
 | GET | `/post/reactions/:postId` | [`Get.reactions`](../src/features/reactions/controllers/get-reactions.ts) | — | → `{ reactions, count }` |
 | GET | `/post/single/reaction/username/:username/:postId` | `Get.singleReactionByUsername` | — | → `{ reactions: obj, count }` |
 | GET | `/post/reactions/username/:username` | `Get.reactionsByUsername` | — | Mongo only |
-| POST | `/post/reaction` | [`Add.reaction`](../src/features/reactions/controllers/add-reactions.ts) | `addReactionSchema` {userTo, postId, type (one of the six types), profilePicture?; previousReaction and postReactions are ignored} | C, Q `addReactionToDB` (→ notification + email) |
+| POST | `/post/reaction` | [`Add.reaction`](../src/features/reactions/controllers/add-reactions.ts) | `addReactionSchema` {postId, type (one of the six types), profilePicture?; userTo, previousReaction and postReactions are ignored}. 404 if the user may not see the post | C, Q `addReactionToDB` (→ notification + email) |
 | DELETE | `/post/reaction/:postId/:previousReaction/:postReactions` | [`Remove.reaction`](../src/features/reactions/controllers/remove-reaction.ts) | — (only `postId` is used) | C, Q `removeReactionFromDB` |
 
 ## Comments
@@ -87,7 +88,7 @@ Feature guide: [features/comments.md](features/comments.md)
 | GET | `/post/comments/:postId` | [`Get.comments`](../src/features/comments/controllers/get-comments.ts) | — | → `{ comments }` |
 | GET | `/post/commentsnames/:postId` | `Get.commentsNamesFromCache` | — | → `{ comments: { count, names } }` |
 | GET | `/post/single/comment/:postId/:commentId` | `Get.singleComment` | — | → `{ comments: obj }` |
-| POST | `/post/comment` | [`Add.comment`](../src/features/comments/controllers/add-comment.ts) | `addCommentSchema` {userTo, postId, comment, profilePicture?} | C, Q `addCommentToDB` (→ notification + email) |
+| POST | `/post/comment` | [`Add.comment`](../src/features/comments/controllers/add-comment.ts) | `addCommentSchema` {postId, comment, profilePicture?; userTo is ignored: the notification goes to the post's author}. 404 if the user may not see the post | C, Q `addCommentToDB` (→ notification + email) |
 
 ## Followers and blocking
 
@@ -96,10 +97,10 @@ Feature guide: [features/followers.md](features/followers.md)
 | Method | Path | Controller | Side effects |
 |---|---|---|---|
 | GET | `/user/following` | [`Get.userFollowing`](../src/features/followers/controllers/get-followers.ts) | Cache `following:{me}` → DB |
-| GET | `/user/followers/:userId` | `Get.userFollowers` | Cache `followers:{userId}` → DB |
-| PUT | `/user/follow/:followerId` | [`Add.follower`](../src/features/followers/controllers/follower-user.ts) | C counts + lists, S `add follower`, Q `addFollowerToDB`. `:followerId` is the user **being followed**. 400 if it is yourself or you already follow them. |
-| PUT | `/user/unfollow/:followeeId/:followerId` | [`Remove.follower`](../src/features/followers/controllers/unfollow-user.ts) | C, Q `removeFollowerFromDB` |
-| PUT | `/user/block/:followerId` | [`AddUser.block`](../src/features/followers/controllers/block-user.ts) | C `blocked`/`blockedBy`, Q `addBlockedUserToDB` |
+| GET | `/user/followers/:userId` | `Get.userFollowers` | Cache `followers:{userId}` → DB. 404 across a block; users across a block left out (also from `/user/following`) |
+| PUT | `/user/follow/:followerId` | [`Add.follower`](../src/features/followers/controllers/follower-user.ts) | C counts + lists, S `add follower`, Q `addFollowerToDB`. `:followerId` is the user **being followed**. 400 if it is yourself or you already follow them, 404 across a block. |
+| PUT | `/user/unfollow/:followeeId/:followerId` | [`Remove.follower`](../src/features/followers/controllers/unfollow-user.ts) | C (Lua: both lists, counts only if the follow was there), Q `removeFollowerFromDB`. The follower is always the current user: `:followerId` is ignored |
+| PUT | `/user/block/:followerId` | [`AddUser.block`](../src/features/followers/controllers/block-user.ts) | C `blocked`/`blockedBy` (Lua, no duplicates), ends follows both ways (C, Q `removeFollowerFromDB` ×2), Q `addBlockedUserToDB`. 400 for yourself or an invalid id |
 | PUT | `/user/unblock/:followerId` | `AddUser.unblock` | C, Q `removeBlockedUserFromDB` |
 
 ## Images
@@ -108,7 +109,7 @@ Feature guide: [features/images.md](features/images.md)
 
 | Method | Path | Controller | Body | Side effects |
 |---|---|---|---|---|
-| GET | `/images/:userId` | [`Get.images`](../src/features/images/controllers/get-images.ts) | — | Mongo only |
+| GET | `/images/:userId` | [`Get.images`](../src/features/images/controllers/get-images.ts) | — | Mongo only. 404 across a block; for others, images of posts they may not see are left out |
 | POST | `/images/profile` | [`Add.profileImage`](../src/features/images/controllers/add-image.ts) | `addImageSchema` {image} | U (public_id = userId, overwrite), C `profilePicture`, S `update user`, Q `addUserProfileImageToDB` |
 | POST | `/images/background` | `Add.backgroundImage` | `addImageSchema` {image: data URL **or** an existing Openinary URL (`{OPENINARY_PUBLIC_URL}/t/...`, else 400)} | U (if data URL), C, S, Q `updateBGImageInDB` |
 | DELETE | `/images/:imageId` | [`Delete.image`](../src/features/images/controllers/delete-image.ts) | — | S `delete image`, Q `removeImageFromDB` |
@@ -130,11 +131,11 @@ Feature guide: [features/chat.md](features/chat.md)
 
 | Method | Path | Controller | Body | Side effects |
 |---|---|---|---|---|
-| GET | `/chat/message/conversation-list` | [`Get.conversationList`](../src/features/chat/controllers/get-chat-message.ts) | — | Last message per conversation |
-| GET | `/chat/message/user/:receiverId` | `Get.messages` | — | All messages with the receiver |
-| POST | `/chat/message` | [`Add.message`](../src/features/chat/controllers/add-chat-message.ts) | `addChatSchema` | U (optional image), S `message received` + `chat list`, C, Q `addChatMessageToDB`, E (if unread and enabled) → `{ conversationId }` |
+| GET | `/chat/message/conversation-list` | [`Get.conversationList`](../src/features/chat/controllers/get-chat-message.ts) | — | Last message per conversation, without conversations across a block |
+| GET | `/chat/message/user/:receiverId` | `Get.messages` | — | All messages with the receiver. 403 across a block |
+| POST | `/chat/message` | [`Add.message`](../src/features/chat/controllers/add-chat-message.ts) | `addChatSchema` | U (optional image), S `message received` + `chat list`, C, Q `addChatMessageToDB`, E (if unread and enabled) → `{ conversationId }`. 403 across a block |
 | POST | `/chat/message/add-chat-users` | `Add.addChatUsers` | `{ userOne, userTwo }` (not validated) | C `chatUsers`, S `add chat users` |
 | POST | `/chat/message/remove-chat-users` | `Add.removeChatUsers` | `{ userOne, userTwo }` | C, S `remove chat users` |
 | PUT | `/chat/message/mark-as-read` | [`Update.message`](../src/features/chat/controllers/update-chat-message.ts) | `markChatSchema` {senderId, receiverId} | C, S `message read` + `chat list`, Q `markMessagesAsReadInDB` |
-| PUT | `/chat/message/reaction` | [`Message.reaction`](../src/features/chat/controllers/add-message-reaction.ts) | `{ conversationId, messageId, reaction, type: 'add'\|'remove' }` (not validated) | C, S `message reaction`, Q `updateMessageReaction` |
+| PUT | `/chat/message/reaction` | [`Message.reaction`](../src/features/chat/controllers/add-message-reaction.ts) | `{ conversationId, messageId, reaction, type: 'add'\|'remove' }` (not validated) | C, S `message reaction`, Q `updateMessageReaction`. 403 across a block |
 | DELETE | `/chat/message/mark-as-deleted/:messageId/:senderId/:receiverId/:type` | [`Delete.markMessageAsDeleted`](../src/features/chat/controllers/delete-chat-message.ts) | — (`type`: `deleteForMe` \| `deleteForEveryone`) | C, S `message deleted` + `chat list`, Q `markMessageAsDeletedInDB` |

@@ -11,6 +11,7 @@ import mongoose from 'mongoose';
 import { Helpers } from '@global/helpers/helpers';
 import { IPostDocument } from '@post/interfaces/post.interface';
 import { postService } from '@service/db/post.service';
+import { assertCanSeeUser, canSeePost, canSeeUser, getViewer, IViewer } from '@global/helpers/visibility';
 
 const PAGE_SIZE = 12;
 
@@ -36,8 +37,13 @@ export class Get {
       skip,
       userId: `${req.currentUser!.userId}`
     });
-    const followers: IFollowerData[] = await Get.prototype.followers(`${req.currentUser!.userId}`);
-    res.status(HTTP_STATUS.OK).json({ message: 'Get users', users: allUsers.users, totalUsers: allUsers.totalUsers, followers });
+    const viewer: IViewer = await getViewer(`${req.currentUser!.userId}`);
+    // Users in a block with the viewer are left out, so a page can hold a few fewer than PAGE_SIZE.
+    const users = allUsers.users.filter((user: IUserDocument) => canSeeUser(viewer, `${user._id}`));
+    const followers: IFollowerData[] = (await Get.prototype.followers(`${req.currentUser!.userId}`)).filter((follower) =>
+      canSeeUser(viewer, `${follower._id}`)
+    );
+    res.status(HTTP_STATUS.OK).json({ message: 'Get users', users, totalUsers: allUsers.totalUsers, followers });
   }
 
   public async profile(req: Request, res: Response): Promise<void> {
@@ -48,6 +54,7 @@ export class Get {
 
   public async profileByUserId(req: Request, res: Response): Promise<void> {
     const { userId } = Helpers.params(req);
+    assertCanSeeUser(await getViewer(`${req.currentUser!.userId}`), userId);
     const cachedUser: IUserDocument = (await userCache.getUserFromCache(userId)) as IUserDocument;
     const existingUser: IUserDocument = cachedUser ? cachedUser : await userService.getUserById(userId);
     res.status(HTTP_STATUS.OK).json({ message: 'Get user profile by id', user: existingUser });
@@ -56,6 +63,8 @@ export class Get {
   public async profileAndPosts(req: Request, res: Response): Promise<void> {
     const { userId, username, uId } = Helpers.params(req);
     const userName: string = Helpers.firstLetterUppercase(username);
+    const viewer: IViewer = await getViewer(`${req.currentUser!.userId}`);
+    assertCanSeeUser(viewer, userId);
     const cachedUser: IUserDocument = (await userCache.getUserFromCache(userId)) as IUserDocument;
     const cachedUserPosts: IPostDocument[] = await postCache.getUserPostsFromCache(parseInt(uId, 10));
 
@@ -64,7 +73,9 @@ export class Get {
       ? cachedUserPosts
       : await postService.getPosts({ username: userName }, 0, 100, { createdAt: -1 });
 
-    res.status(HTTP_STATUS.OK).json({ message: 'Get user profile and posts', user: existingUser, posts: userPosts });
+    // Checked per post: the posts come from uId and username, which need not match userId.
+    const posts: IPostDocument[] = userPosts.filter((post) => canSeePost(viewer, { userId: `${post.userId}`, privacy: `${post.privacy}` }));
+    res.status(HTTP_STATUS.OK).json({ message: 'Get user profile and posts', user: existingUser, posts });
   }
 
   public async randomUserSuggestions(req: Request, res: Response): Promise<void> {
@@ -76,7 +87,9 @@ export class Get {
       const users: IUserDocument[] = await userService.getRandomUsers(req.currentUser!.userId);
       randomUsers = [...users];
     }
-    res.status(HTTP_STATUS.OK).json({ message: 'User suggestions', users: randomUsers });
+    const viewer: IViewer = await getViewer(`${req.currentUser!.userId}`);
+    const users: IUserDocument[] = randomUsers.filter((user) => canSeeUser(viewer, `${user._id}`));
+    res.status(HTTP_STATUS.OK).json({ message: 'User suggestions', users });
   }
 
   private async allUsers({ start, end, limit, skip, userId }: IUserAll): Promise<IAllUsers> {

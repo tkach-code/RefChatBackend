@@ -58,7 +58,6 @@ Accept: application/json
 withCredentials: true
 
 {
-  "userTo": "{{userIdA}}",
   "postId": "{{postId}}",
   "type": "like",
   "previousReaction": "",
@@ -91,7 +90,6 @@ Accept: application/json
 withCredentials: true
 
 {
-  "userTo": "{{userIdA}}",
   "postId": "{{postId}}",
   "type": "love",
   "previousReaction": "like",

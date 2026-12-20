@@ -59,7 +59,7 @@ classDiagram
 | `reactions` | `removeReactionFromDB` | [remove-reaction](../src/features/reactions/controllers/remove-reaction.ts) | → `reactionService.removeReactionDataFromDB` |
 | `comments` | `addCommentToDB` | [add-comment](../src/features/comments/controllers/add-comment.ts) | → `commentService.addCommentToDB` (+ notification, email) |
 | `followers` | `addFollowerToDB` | [follower-user](../src/features/followers/controllers/follower-user.ts) | → `followerService.addFollowerToDB` (+ notification, email) |
-| `followers` | `removeFollowerFromDB` | [unfollow-user](../src/features/followers/controllers/unfollow-user.ts) | → `followerService.removeFollowerFromDB` |
+| `followers` | `removeFollowerFromDB` | [unfollow-user](../src/features/followers/controllers/unfollow-user.ts), and twice from block | → `followerService.removeFollowerFromDB` (lowers the counts only when it deleted the follow, so it is safe to repeat) |
 | `blockedUsers` | `addBlockedUserToDB` | [block-user](../src/features/followers/controllers/block-user.ts) `block` | `blockedUserWorker.addBlockedUserToDB` → `blockUserService.blockUser` |
 | `blockedUsers` | `removeBlockedUserFromDB` | block-user `unblock` | **same worker method**; it branches on `type` → `blockUserService.unblockUser` |
 | `notifications` | `updateNotification` | [update-notification](../src/features/notifications/controllers/update-notification.ts) | → `notificationService.updateNotification` (mark read) |

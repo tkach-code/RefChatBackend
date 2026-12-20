@@ -39,11 +39,8 @@ classDiagram
     }
     class PostCache {
         +savePostToCache(data)
-        +getPostsFromCache(key, start, end)
-        +getPostsWithImagesFromCache(...)
-        +getPostsWithVideosFromCache(...)
+        +getFeedFromCache(keep, skip, limit)
         +getUserPostsFromCache(uId)
-        +getTotalPostsInCache()
         +getTotalUserPostsInCache(uId)
         +updatePostInCache(postId, post)
         +deletePostFromCache(postId, userId)
@@ -125,7 +122,7 @@ flowchart LR
 | Key | Type | Written by | Read by | Contents |
 |---|---|---|---|---|
 | `user` | ZSET | `saveUserToCache` (signup) | user lists, random suggestions, counts | member `userId`, score `uId` |
-| `users:{userId}` | HASH | signup; profile, settings and image updates; follow counts; block lists; `postsCount` | nearly everything | All user + auth fields. `blocked`, `blockedBy`, `notifications` and `social` are JSON strings. Other values are stringified. |
+| `users:{userId}` | HASH | signup; profile, settings and image updates; follow counts; block lists; `postsCount` | nearly everything | All user + auth fields. `blocked`, `blockedBy`, `notifications` and `social` are JSON strings. Other values are stringified. `blocked`/`blockedBy` are changed only by a Lua script (atomic, no duplicates, skips a missing hash). |
 | `post` | ZSET | `savePostToCache` | feed, counts | member `postId`, score = post `createdAt` in ms |
 | `userPosts:{uId}` | ZSET | `savePostToCache` | one author's posts and count | member `postId`, score = post `createdAt` in ms |
 | `post:feed:createdAt` | STRING | `reindexPostFeed` | `reindexPostFeed` | Marker: set once the feed was re-scored from `uId` to `createdAt` |
@@ -158,7 +155,7 @@ skip  = (page - 1) * PAGE_SIZE;  limit = PAGE_SIZE;   // Mongo: $skip / $limit
 start = skip;  end = skip + PAGE_SIZE - 1;            // Redis: ZRANGE start end REV (end is inclusive)
 ```
 
-Both paths return at most `PAGE_SIZE` items per page (10 posts, 12 users), and pages do not overlap. The image and video feeds filter the cached page after reading it, so they can return fewer.
+Both paths return at most `PAGE_SIZE` items per page (10 posts, 12 users), and pages do not overlap. A feed page holds only the posts the viewer may see ([13-privacy-and-blocking.md](13-privacy-and-blocking.md)), so it is not a fixed range of the shared `post` ZSET: `getFeedFromCache(keep, skip, limit)` walks the feed newest first, 100 ids per round trip, applying `keep` (visibility, plus image or video for those feeds) until it has `skip + limit` matches. It returns `null` when the feed is not cached, and the controller then asks Mongo with the same rule.
 
 - The `post` ZSET is scored by the post's `createdAt` (ms), so `ZRANGE post … REV` is a newest-first feed, the same order as the Mongo fallback (`createdAt: -1`).
 - Each author also has a `userPosts:{uId}` ZSET with the same scores. `getUserPostsFromCache(uId)` and `getTotalUserPostsInCache(uId)` read it.

@@ -20,6 +20,7 @@ jest.mock('@service/redis/follower.cache');
 jest.mock('@service/redis/user.cache');
 jest.mock('@service/db/user.service');
 jest.mock('@service/db/follower.service');
+jest.mock('@global/helpers/visibility', () => jest.requireActual('@root/mocks/visibility.mock').visibilityMock());
 
 describe('Get', () => {
   beforeEach(() => {

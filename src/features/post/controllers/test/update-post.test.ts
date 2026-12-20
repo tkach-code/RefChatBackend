@@ -16,6 +16,7 @@ jest.mock('@service/queues/base.queue');
 jest.mock('@service/redis/post.cache');
 jest.mock('@service/db/post.service');
 jest.mock('@global/helpers/media-upload');
+jest.mock('@global/helpers/visibility', () => jest.requireActual('@root/mocks/visibility.mock').visibilityMock());
 
 // Set the module's socket object the way the server does at startup.
 new postServer.SocketIOPostHandler(new Server());

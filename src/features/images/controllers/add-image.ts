@@ -8,6 +8,7 @@ import { mediaVersion, publicIdFromUrl } from '@global/helpers/media-url';
 import { BadRequestError } from '@global/helpers/error-handler';
 import { IUserDocument } from '@user/interfaces/user.interface';
 import { socketIOImageObject } from '@socket/image';
+import { emitToAudience, userAudience } from '@global/helpers/visibility';
 import { imageQueue } from '@service/queues/image.queue';
 import { IBgUploadResponse } from '@image/interfaces/image.interface';
 import { Helpers } from '@global/helpers/helpers';
@@ -24,7 +25,8 @@ export class Add {
       'profilePicture',
       url
     )) as IUserDocument;
-    socketIOImageObject.emit('update user', cachedUser);
+    // Not to users in a block with this user, who may not see the profile.
+    emitToAudience(socketIOImageObject, await userAudience(`${req.currentUser!.userId}`), 'update user', cachedUser);
     imageQueue.addImageJob('addUserProfileImageToDB', {
       key: `${req.currentUser!.userId}`,
       value: url,
@@ -48,7 +50,7 @@ export class Add {
       version
     ) as Promise<IUserDocument>;
     const response: [IUserDocument, IUserDocument] = (await Promise.all([bgImageId, bgImageVersion])) as [IUserDocument, IUserDocument];
-    socketIOImageObject.emit('update user', {
+    emitToAudience(socketIOImageObject, await userAudience(`${req.currentUser!.userId}`), 'update user', {
       bgImageId: publicId,
       bgImageVersion: version,
       userId: response[0]

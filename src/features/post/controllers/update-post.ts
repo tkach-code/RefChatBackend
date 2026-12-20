@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import { PostCache } from '@service/redis/post.cache';
 import HTTP_STATUS from 'http-status-codes';
 import { postQueue } from '@service/queues/post.queue';
-import { socketIOPostObject } from '@socket/post';
+import { emitPostUpdated } from '@post/controllers/post-events';
 import { joiValidation } from '@global/decorators/joi-validation.decorators';
 import { postSchema, postWithImageSchema, postWithVideoSchema } from '@post/schemes/post.schemes';
 import { IPostDocument } from '@post/interfaces/post.interface';
@@ -22,7 +22,8 @@ export class Update {
     const updatedPost: IPostDocument = {
       post,
       bgColor,
-      privacy,
+      // Left out (or empty): the post keeps its privacy.
+      privacy: privacy || undefined,
       feelings,
       gifUrl,
       profilePicture,
@@ -33,7 +34,7 @@ export class Update {
     } as IPostDocument;
 
     const postUpdated: IPostDocument = await postCache.updatePostInCache(postId, updatedPost);
-    socketIOPostObject.emit('update post', postUpdated, 'posts');
+    await emitPostUpdated(postUpdated);
     postQueue.addPostJob('updatePostInDB', { key: postId, value: postUpdated });
     res.status(HTTP_STATUS.OK).json({ message: 'Post updated successfully' });
   }
@@ -68,7 +69,8 @@ export class Update {
     const updatedPost: IPostDocument = {
       post,
       bgColor,
-      privacy,
+      // Left out (or empty): the post keeps its privacy.
+      privacy: privacy || undefined,
       feelings,
       gifUrl,
       profilePicture,
@@ -79,7 +81,7 @@ export class Update {
     } as IPostDocument;
 
     const postUpdated: IPostDocument = await postCache.updatePostInCache(postId, updatedPost);
-    socketIOPostObject.emit('update post', postUpdated, 'posts');
+    await emitPostUpdated(postUpdated);
     postQueue.addPostJob('updatePostInDB', { key: postId, value: postUpdated });
   }
 
@@ -90,7 +92,8 @@ export class Update {
     const updatedPost: IPostDocument = {
       post,
       bgColor,
-      privacy,
+      // Left out (or empty): the post keeps its privacy.
+      privacy: privacy || undefined,
       feelings,
       gifUrl,
       profilePicture,
@@ -101,7 +104,7 @@ export class Update {
     } as IPostDocument;
 
     const postUpdated: IPostDocument = await postCache.updatePostInCache(postId, updatedPost);
-    socketIOPostObject.emit('update post', postUpdated, 'posts');
+    await emitPostUpdated(postUpdated);
     postQueue.addPostJob('updatePostInDB', { key: postId, value: postUpdated });
     if (image) {
       imageQueue.addImageJob('addImageToDB', {

@@ -6,6 +6,7 @@ import { addReactionSchema } from '@reaction/schemes/reactions';
 import { IReactionDocument, IReactionJob } from '@reaction/interfaces/reaction.interface';
 import { ReactionCache } from '@service/redis/reaction.cache';
 import { reactionQueue } from '@service/queues/reaction.queue';
+import { assertCanSeePost, getViewer, IPostAccess } from '@global/helpers/visibility';
 
 const reactionCache: ReactionCache = new ReactionCache();
 
@@ -13,7 +14,10 @@ export class Add {
   @joiValidation(addReactionSchema)
   public async reaction(req: Request, res: Response): Promise<void> {
     // previousReaction and postReactions from the client are ignored: the server knows the user's current reaction.
-    const { userTo, postId, type, profilePicture } = req.body;
+    const { postId, type, profilePicture } = req.body;
+    // As for comments: 404 for a post the user may not see, and the notification goes to its author.
+    const post: IPostAccess = await assertCanSeePost(await getViewer(`${req.currentUser!.userId}`), postId);
+    const userTo: string = post.userId;
     const reactionObject: IReactionDocument = {
       _id: new ObjectId(),
       postId,

@@ -18,6 +18,7 @@ jest.mock('@socket/user');
 jest.mock('@service/redis/user.cache');
 jest.mock('@service/redis/message.cache');
 jest.mock('@service/queues/email.queue');
+jest.mock('@global/helpers/visibility', () => jest.requireActual('@root/mocks/visibility.mock').visibilityMock());
 
 // Set the module's socket object the way the server does at startup.
 new chatServer.SocketIOChatHandler(new Server());

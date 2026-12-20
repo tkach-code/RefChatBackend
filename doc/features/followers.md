@@ -49,11 +49,11 @@ sequenceDiagram
     end
 ```
 
-There is no check for an existing follow, so following twice duplicates list entries and counts.
+Following a user you already follow, yourself, or a user across a block is refused (400, 400, 404).
 
 ## Unfollow
 
-The cache does `LREM` on both lists and `HINCRBY -1` on both counters. The queued `removeFollowerFromDB` runs `deleteOne` + `$inc -1`. Clients emit the socket event `unfollow user`, which is rebroadcast as `remove follower`.
+The follower is always the current user (the `:followerId` segment is ignored). `removeFollow(follower, followee)` in [`unfollow-user.ts`](../../src/features/followers/controllers/unfollow-user.ts) runs `followerCache.removeFollowInCache`, a Lua script that does `LREM` on both lists and lowers both counters only if the follow was there. It then queues `removeFollowerFromDB`, which lowers the Mongo counts only when it deleted the document. Both are safe to repeat, and block uses the same function. Clients emit the socket event `unfollow user`, which is rebroadcast as `remove follower`.
 
 ## Lists
 
@@ -61,7 +61,9 @@ The cache does `LREM` on both lists and `HINCRBY -1` on both counters. The queue
 
 ## Block / unblock
 
-- Cache: `updateBlockedUserPropInCache` updates the JSON arrays `users:{me}.blocked` and `users:{other}.blockedBy`. The controller does **not await** this.
+- `:followerId` must be a valid id and not yourself (400).
+- Cache: `updateBlockedUserPropInCache` updates the JSON arrays `users:{me}.blocked` and `users:{other}.blockedBy` with a Lua script: atomic, no duplicates, and nothing for a user hash that is not cached.
+- A block ends the follows between the two users in both directions (`removeFollow` twice).
 - Queue `blockedUsers`: both job names are handled by `blockedUserWorker.addBlockedUserToDB`, which branches on `type`. `blockUserService` uses `UserModel.bulkWrite` with `$push`, guarded by `$ne`, to block, and `$pull` to unblock.
 - Real-time: clients emit `block user` / `unblock user`, which are rebroadcast as `blocked user id` / `unblocked user id`.
-- **Blocking is only recorded.** Nothing on the server filters posts, chat or follows by `blocked` or `blockedBy`. Clients are expected to enforce it.
+- **The server enforces blocks both ways**: profiles, posts, comments, reactions, follows and chat. See [13-privacy-and-blocking.md](../13-privacy-and-blocking.md).

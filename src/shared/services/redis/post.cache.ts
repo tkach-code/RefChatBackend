@@ -19,6 +19,17 @@ const postScore = (createdAt: unknown): number => {
   return Number.isNaN(time) ? Date.now() : time;
 };
 
+// How many post ids getFeedFromCache reads per round trip.
+const FEED_CHUNK = 100;
+
+// Hash fields are strings: parse the ones that are not.
+const parseCachedPost = (post: IPostDocument): IPostDocument => {
+  post.commentsCount = Helpers.parseJson(`${post.commentsCount}`) as number;
+  post.reactions = Helpers.parseJson(`${post.reactions}`) as IReactions;
+  post.createdAt = new Date(Helpers.parseJson(`${post.createdAt}`)) as Date;
+  return post;
+};
+
 export type PostCacheMultiType = string | number | Buffer | unknown[] | IPostDocument | IPostDocument[];
 
 export class PostCache extends BaseCache {
@@ -89,81 +100,38 @@ export class PostCache extends BaseCache {
     }
   }
 
-  public async getPostsFromCache(key: string, start: number, end: number): Promise<IPostDocument[]> {
+  /**
+   * The posts at [skip, skip + limit) of the feed, newest first, among those `keep` accepts; null when
+   * the feed is not cached. What a viewer may see differs per viewer, so a page is not a fixed range of
+   * the shared feed: this walks the feed in chunks until the page is full.
+   */
+  public async getFeedFromCache(keep: (post: IPostDocument) => boolean, skip: number, limit: number): Promise<IPostDocument[] | null> {
     try {
-      const reply: string[] = await this.client.ZRANGE(key, start, end, { REV: true });
-      const multi: ReturnType<typeof this.client.multi> = this.client.multi();
-      for (const value of reply) {
-        multi.HGETALL(`posts:${value}`);
+      if (!(await this.client.EXISTS(FEED_KEY))) {
+        return null;
       }
-      const replies: PostCacheMultiType = (await multi.exec()) as PostCacheMultiType;
-      const postReplies: IPostDocument[] = [];
-      for (const post of replies as IPostDocument[]) {
-        post.commentsCount = Helpers.parseJson(`${post.commentsCount}`) as number;
-        post.reactions = Helpers.parseJson(`${post.reactions}`) as IReactions;
-        post.createdAt = new Date(Helpers.parseJson(`${post.createdAt}`)) as Date;
-        postReplies.push(post);
-      }
-
-      return postReplies;
-    } catch (error) {
-      log.error(error);
-      throw new ServerError('Server error. Try again.');
-    }
-  }
-
-  public async getTotalPostsInCache(): Promise<number> {
-    try {
-      const count: number = await this.client.ZCARD('post');
-      return count;
-    } catch (error) {
-      log.error(error);
-      throw new ServerError('Server error. Try again.');
-    }
-  }
-
-  public async getPostsWithImagesFromCache(key: string, start: number, end: number): Promise<IPostDocument[]> {
-    try {
-      const reply: string[] = await this.client.ZRANGE(key, start, end, { REV: true });
-      const multi: ReturnType<typeof this.client.multi> = this.client.multi();
-      for (const value of reply) {
-        multi.HGETALL(`posts:${value}`);
-      }
-      const replies: PostCacheMultiType = (await multi.exec()) as PostCacheMultiType;
-      const postWithImages: IPostDocument[] = [];
-      for (const post of replies as IPostDocument[]) {
-        if ((post.imgId && post.imgVersion) || post.gifUrl) {
-          post.commentsCount = Helpers.parseJson(`${post.commentsCount}`) as number;
-          post.reactions = Helpers.parseJson(`${post.reactions}`) as IReactions;
-          post.createdAt = new Date(Helpers.parseJson(`${post.createdAt}`)) as Date;
-          postWithImages.push(post);
+      const matched: IPostDocument[] = [];
+      for (let start = 0; matched.length < skip + limit; start += FEED_CHUNK) {
+        const ids: string[] = await this.client.ZRANGE(FEED_KEY, start, start + FEED_CHUNK - 1, { REV: true });
+        const multi: ReturnType<typeof this.client.multi> = this.client.multi();
+        for (const id of ids) {
+          multi.HGETALL(`posts:${id}`);
+        }
+        const replies = (ids.length ? await multi.exec() : []) as unknown as IPostDocument[];
+        for (const reply of replies) {
+          // A post hash can be gone while its id is still in the feed (deleted in between).
+          if (reply && Object.keys(reply).length) {
+            const post: IPostDocument = parseCachedPost(reply);
+            if (keep(post)) {
+              matched.push(post);
+            }
+          }
+        }
+        if (ids.length < FEED_CHUNK) {
+          break;
         }
       }
-      return postWithImages;
-    } catch (error) {
-      log.error(error);
-      throw new ServerError('Server error. Try again.');
-    }
-  }
-
-  public async getPostsWithVideosFromCache(key: string, start: number, end: number): Promise<IPostDocument[]> {
-    try {
-      const reply: string[] = await this.client.ZRANGE(key, start, end, { REV: true });
-      const multi: ReturnType<typeof this.client.multi> = this.client.multi();
-      for (const value of reply) {
-        multi.HGETALL(`posts:${value}`);
-      }
-      const replies: PostCacheMultiType = (await multi.exec()) as PostCacheMultiType;
-      const postWithVideos: IPostDocument[] = [];
-      for (const post of replies as IPostDocument[]) {
-        if (post.videoId && post.videoVersion) {
-          post.commentsCount = Helpers.parseJson(`${post.commentsCount}`) as number;
-          post.reactions = Helpers.parseJson(`${post.reactions}`) as IReactions;
-          post.createdAt = new Date(Helpers.parseJson(`${post.createdAt}`)) as Date;
-          postWithVideos.push(post);
-        }
-      }
-      return postWithVideos;
+      return matched.slice(skip, skip + limit);
     } catch (error) {
       log.error(error);
       throw new ServerError('Server error. Try again.');
@@ -263,22 +231,14 @@ export class PostCache extends BaseCache {
 
   public async updatePostInCache(key: string, updatedPost: IPostDocument): Promise<IPostDocument> {
     const { post, bgColor, feelings, privacy, gifUrl, imgVersion, imgId, videoId, videoVersion, profilePicture } = updatedPost;
-    const dataToSave = {
-      post: `${post}`,
-      bgColor: `${bgColor}`,
-      feelings: `${feelings}`,
-      privacy: `${privacy}`,
-      gifUrl: `${gifUrl}`,
-      videoId: `${videoId}`,
-      videoVersion: `${videoVersion}`,
-      profilePicture: `${profilePicture}`,
-      imgVersion: `${imgVersion}`,
-      imgId: `${imgId}`
-    };
+    const dataToSave = { post, bgColor, feelings, privacy, gifUrl, videoId, videoVersion, profilePicture, imgVersion, imgId };
 
     try {
+      // A field the update leaves out keeps its value (privacy in particular must not become "undefined").
       for (const [itemKey, itemValue] of Object.entries(dataToSave)) {
-        await this.client.HSET(`posts:${key}`, `${itemKey}`, `${itemValue}`);
+        if (itemValue !== undefined) {
+          await this.client.HSET(`posts:${key}`, `${itemKey}`, `${itemValue}`);
+        }
       }
       const multi: ReturnType<typeof this.client.multi> = this.client.multi();
       multi.HGETALL(`posts:${key}`);

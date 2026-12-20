@@ -1,9 +1,17 @@
 import Joi, { ObjectSchema } from 'joi';
+import { POST_PRIVACY } from '@global/helpers/post-privacy';
+
+// Empty means Public on create and "keep the current value" on update.
+const privacy = Joi.string()
+  .valid(...POST_PRIVACY)
+  .optional()
+  .allow(null, '')
+  .messages({ 'any.only': `Privacy must be one of ${POST_PRIVACY.join(', ')}` });
 
 const postSchema: ObjectSchema = Joi.object().keys({
   post: Joi.string().optional().allow(null, ''),
   bgColor: Joi.string().optional().allow(null, ''),
-  privacy: Joi.string().optional().allow(null, ''),
+  privacy,
   feelings: Joi.string().optional().allow(null, ''),
   gifUrl: Joi.string().optional().allow(null, ''),
   profilePicture: Joi.string().optional().allow(null, ''),
@@ -23,7 +31,7 @@ const postWithImageSchema: ObjectSchema = Joi.object().keys({
   post: Joi.string().optional().allow(null, ''),
   video: Joi.string().optional().allow(null, ''),
   bgColor: Joi.string().optional().allow(null, ''),
-  privacy: Joi.string().optional().allow(null, ''),
+  privacy,
   feelings: Joi.string().optional().allow(null, ''),
   gifUrl: Joi.string().optional().allow(null, ''),
   profilePicture: Joi.string().optional().allow(null, ''),
@@ -41,7 +49,7 @@ const postWithVideoSchema: ObjectSchema = Joi.object().keys({
   image: Joi.string().optional().allow(null, ''),
   post: Joi.string().optional().allow(null, ''),
   bgColor: Joi.string().optional().allow(null, ''),
-  privacy: Joi.string().optional().allow(null, ''),
+  privacy,
   feelings: Joi.string().optional().allow(null, ''),
   gifUrl: Joi.string().optional().allow(null, ''),
   profilePicture: Joi.string().optional().allow(null, ''),

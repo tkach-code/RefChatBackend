@@ -8,6 +8,7 @@ import { userService } from '@service/db/user.service';
 jest.useFakeTimers();
 jest.mock('@service/queues/base.queue');
 jest.mock('@service/redis/user.cache');
+jest.mock('@global/helpers/visibility', () => jest.requireActual('@root/mocks/visibility.mock').visibilityMock());
 
 describe('Search', () => {
   beforeEach(() => {

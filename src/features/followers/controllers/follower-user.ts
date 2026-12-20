@@ -10,7 +10,8 @@ import mongoose from 'mongoose';
 import { socketIOFollowerObject } from '@socket/follower';
 import { followerQueue } from '@service/queues/follower.queue';
 import { Helpers } from '@global/helpers/helpers';
-import { BadRequestError } from '@global/helpers/error-handler';
+import { BadRequestError, NotFoundError } from '@global/helpers/error-handler';
+import { isBlockedBetween } from '@global/helpers/visibility';
 import { followerService } from '@service/db/follower.service';
 
 const followerCache: FollowerCache = new FollowerCache();
@@ -22,6 +23,10 @@ export class Add {
     const currentUserId = `${req.currentUser!.userId}`;
     if (!mongoose.isValidObjectId(followerId) || followerId === currentUserId) {
       throw new BadRequestError('Invalid user to follow');
+    }
+    // A block hides the users from each other: to the follower the other user does not exist.
+    if (await isBlockedBetween(currentUserId, `${followerId}`)) {
+      throw new NotFoundError('User not found');
     }
     // The cached following list decides; Mongo only when the list is not cached.
     const inCache: boolean | null = await followerCache.isInListInCache(`following:${currentUserId}`, `${followerId}`);

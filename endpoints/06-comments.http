@@ -54,7 +54,6 @@ Accept: application/json
 withCredentials: true
 
 {
-  "userTo": "{{userIdA}}",
   "postId": "{{postId}}",
   "comment": "Nice post! Greetings from the second test user.",
   "profilePicture": "{{profilePictureB}}"

@@ -9,6 +9,7 @@ import { existingUser } from '@root/mocks/user.mock';
 jest.useFakeTimers();
 jest.mock('@service/queues/base.queue');
 jest.mock('@service/redis/comment.cache');
+jest.mock('@global/helpers/visibility', () => jest.requireActual('@root/mocks/visibility.mock').visibilityMock());
 
 describe('Add', () => {
   beforeEach(() => {

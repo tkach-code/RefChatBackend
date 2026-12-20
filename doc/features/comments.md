@@ -21,7 +21,8 @@ sequenceDiagram
     participant CQ as commentQueue
     participant CS as commentService
     participant M as MongoDB
-    C->>A: POST /post/comment {userTo, postId, comment, profilePicture}
+    C->>A: POST /post/comment {postId, comment, profilePicture}
+    A->>A: assertCanSeePost (404 if not), userTo = post author
     A->>CC: LPUSH comments:{postId} JSON, posts:{postId}.commentsCount + 1
     A->>CQ: addCommentToDB {postId, userTo, userFrom, username, comment}
     A-->>C: 200
@@ -42,7 +43,7 @@ sequenceDiagram
 
 The job is safe to retry and waits for its post when it runs first; see [queues §5.4](../05-queues-and-workers.md#54-worker-pattern).
 
-There is no edit or delete for comments. Clients also emit the socket event `comment`, which is rebroadcast as `update comment`.
+There is no edit or delete for comments. Clients also emit the socket event `comment`, which is relayed as `update comment` to the users who may see the post. The reads answer 404 for a post the user may not see and leave out comments by users across a block ([privacy and blocking](../13-privacy-and-blocking.md)).
 
 ## Reads
 

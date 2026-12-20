@@ -7,7 +7,8 @@
 Only **controllers** have tests. They are unit tests and every dependency is mocked. There are no tests for services, caches, workers, sockets, or for integration against real Redis or Mongo.
 
 - Test location: `src/features/<feature>/controllers/test/*.test.ts`. Jest's `testMatch` is `<rootDir>/src/**/test/*.ts`.
-- Shared fixtures: [`src/mocks/*.mock.ts`](../src/mocks), with one file per domain (`auth`, `user`, `post`, `reactions`, `followers`, `image`, `notification`, `chat`).
+- Shared fixtures: [`src/mocks/*.mock.ts`](../src/mocks), with one file per domain (`auth`, `user`, `post`, `reactions`, `followers`, `image`, `notification`, `chat`, `visibility`).
+- Privacy and blocking: [`src/test/privacy-and-blocking.test.ts`](../src/test/privacy-and-blocking.test.ts) checks each enforcement point, and [`visibility.test.ts`](../src/shared/globals/helpers/test/visibility.test.ts) the rules module ([13-privacy-and-blocking.md](13-privacy-and-blocking.md)).
 - Config: [`jest.config.ts`](../jest.config.ts) (@swc/jest transform with legacy decorators, node env, path alias mapping, coverage on by default). SWC only strips types; `npm run typecheck` checks them.
 
 ## 9.2 Running
@@ -61,6 +62,7 @@ describe('Create', () => {
 | Any controller that imports a queue | `jest.mock('@service/queues/base.queue')`. **Always do this**, or BullMQ tries to connect. |
 | Cache calls | `jest.mock('@service/redis/<x>.cache')` + `jest.spyOn(XCache.prototype, 'method').mockResolvedValue(...)` |
 | DB service reads | `jest.spyOn(xService, 'method').mockResolvedValue(...)` (or `jest.mock('@service/db/x.service')`) |
+| Controllers that check privacy or blocks | `jest.mock('@global/helpers/visibility', () => jest.requireActual('@root/mocks/visibility.mock').visibilityMock());`. The rules stay real; the lookups default to no blocks and a Public post by `POST_AUTHOR_ID`. Set others with `jest.mocked(visibility.getViewer).mockResolvedValue(testViewer(id, { hidden: [...] }))` or `getPostAccess`. Without this the controller reaches Redis. |
 | Socket emitter | `new module.SocketIOXHandler(new Server())` (image, notification: `new module.SocketIOXHandler().listen(new Server())`), then `jest.spyOn(module.socketIOXObject, 'emit')`. Don't overwrite the export: @swc/jest compiles exports as read-only getters, so `Object.defineProperty` on a module throws |
 | Validation failures | `await expect(Ctl.prototype.m(req, res)).rejects.toMatchObject({ statusCode: 400 })`. Older tests use `expect.assertions(n)` and `await Ctl.prototype.m(req, res).catch((error: CustomError) => { … })`. |
 | Fake request | `authMockRequest(sessionData, body, currentUser?, params?)` or `postMockRequest(body, currentUser, params)` |

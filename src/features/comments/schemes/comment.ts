@@ -1,9 +1,8 @@
 import Joi, { ObjectSchema } from 'joi';
 
 const addCommentSchema: ObjectSchema = Joi.object().keys({
-  userTo: Joi.string().required().messages({
-    'any.required': 'userTo is a required property'
-  }),
+  // Ignored: notifications go to the post's author. Accepted so existing clients still validate.
+  userTo: Joi.string().optional().allow(null, ''),
   postId: Joi.string().required().messages({
     'any.required': 'postId is a required property'
   }),

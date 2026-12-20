@@ -1,3 +1,4 @@
+import { DEFAULT_PRIVACY, POST_PRIVACY } from '@global/helpers/post-privacy';
 import mongoose, { model, Model, Schema } from 'mongoose';
 import { IPostDocument } from '@post/interfaces/post.interface';
 
@@ -15,7 +16,7 @@ const postSchema: Schema = new Schema({
   videoId: { type: String, default: '' },
   feelings: { type: String, default: '' },
   gifUrl: { type: String, default: '' },
-  privacy: { type: String, default: '' },
+  privacy: { type: String, enum: POST_PRIVACY, default: DEFAULT_PRIVACY },
   commentsCount: { type: Number, default: 0 },
   reactions: {
     like: { type: Number, default: 0 },

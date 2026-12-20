@@ -14,7 +14,7 @@ Links point to the line on GitHub (`#Lnn`).
 
 | Sev | Issue | Where |
 |---|---|---|
-| 🟠 | Post `privacy` and user `blocked`/`blockedBy` are stored but never enforced on the server. | feeds, chat |
+| 🔴 | **Other users' profiles include private fields.** `GET /user/profile/:userId`, `/user/all`, suggestions, both follow lists (`userProfile`), and the `update user` and `add follower` socket events carry the whole cached user, including `email`, `blocked` and `blockedBy`. Anyone can read anyone's email and see whom they blocked; a blocked user can see the block in their own `blockedBy`. Fix idea: a public projection of the user for everyone but the user themself. | [`user.cache.ts`](../src/shared/services/redis/user.cache.ts), [`get-profile.ts`](../src/features/user/controllers/get-profile.ts) |
 
 ## Correctness
 
@@ -22,23 +22,25 @@ Links point to the line on GitHub (`#Lnn`).
 |---|---|---|
 | 🟡 | **A reaction removed right after it was added can stay in Mongo.** `addReactionToDB` and `removeReactionFromDB` for the same user and post are separate jobs in one queue with concurrency 10, so the remove can run first, find nothing, and the add then saves the reaction (and counts it). The Redis cache, which clients read first, is right; Mongo keeps a reaction the user removed. Fix idea: have the remove leave a marker (for example a `removedAt` on the reaction, or a short-lived tombstone) that a later add for the same reaction honours. BullMQ job ids only de-duplicate jobs, they don't order them. | [`reaction.service.ts`](../src/shared/services/db/reaction.service.ts) |
 
+## Privacy and blocking gaps
+
+The rules in [13-privacy-and-blocking.md](13-privacy-and-blocking.md) cover the content endpoints and the post events. Not yet:
+
+| Sev | Issue | Where |
+|---|---|---|
+| 🟠 | **Post counters include hidden users.** A post's `commentsCount` and `reactions` counts still count comments and reactions by users in a block with the viewer, though the lists leave them out. | [`post.cache.ts`](../src/shared/services/redis/post.cache.ts) |
+| 🟠 | **Some broadcasts still reach everyone.** `user online` lists users in a block with the receiver; `add follower` (with the followee's whole user), the client relay `remove follower`, `delete image` and `add/remove chat users` go to every socket. | [`sockets/user.ts`](../src/shared/sockets/user.ts), [`follower-user.ts`](../src/features/followers/controllers/follower-user.ts) |
+| 🟡 | **A block of a user who is not in the Redis cache waits for its job.** The Lua update skips a missing user hash, so the block takes effect once the queued Mongo job has run (seconds). Users are cached at signup, so this needs an evicted hash. | [`follower.cache.ts`](../src/shared/services/redis/follower.cache.ts) |
+| 🟡 | **Notifications from before a block stay**, with the other user's name and picture. New ones can't be created. | [`notification.service.ts`](../src/shared/services/db/notification.service.ts) |
+| 🟡 | **`/user/all` pages can be short**, by the number of users in a block with the viewer on that page, and `totalUsers` counts them. Feeds don't have this problem (they walk the feed), but a deep feed page reads every post id before it: fine at this scale, a per-viewer index if feeds grow large. | [`get-profile.ts`](../src/features/user/controllers/get-profile.ts), [`post.cache.ts`](../src/shared/services/redis/post.cache.ts) |
+| 🟡 | **A private post's image can show in the gallery for a moment.** The gallery filter looks the image's post up in Mongo; if the image job runs before the post job, the image has no post yet and shows. | [`get-images.ts`](../src/features/images/controllers/get-images.ts) |
+
 ## Operations and developer experience
 
 | Sev | Issue | Where |
 |---|---|---|
 | 🟠 | **No production deployment.** The AWS/Terraform setup was removed on 2026-12-20, and how to deploy is still to be decided. It will need MongoDB, Redis, an SMTP server and Openinary (`OPENINARY_URL`, `OPENINARY_PUBLIC_URL`, `OPENINARY_API_KEY`). Media uploaded to Cloudinary before the switch to Openinary was not migrated. Jobs left under the old Bull `bull:*` keys must be drained before the first BullMQ deploy (see [05-queues-and-workers.md](05-queues-and-workers.md)). | [10-configuration-and-deployment.md](10-configuration-and-deployment.md#103-deployment) |
 | 🟠 | Redis is effectively a primary store, but there is no re-hydration from Mongo, so a production Redis needs persistence (AOF or RDB snapshots). | [04-redis-cache.md §4.5](04-redis-cache.md#45-consistency-model) |
-
-## Open: needs a design decision
-
-Each of these needs a decision before it can be implemented, so here are the options and their trade-offs.
-
-### Post privacy and block enforcement (🟠)
-
-`privacy` and `blocked`/`blockedBy` are stored but no read path filters on them.
-
-- Decide the rules first: the allowed `privacy` values (today any string; the Joi schemas and the model accept anything), who sees each, and whether blocking hides posts, comments, reactions, profiles, follows and chat in both directions.
-- Then filter in the feed and profile reads (the cached feed is one shared ZSET, so filtering is per request against the viewer's following and blocked sets), and reject follow, chat and reaction writes between blocked users.
 
 ## Planned work
 

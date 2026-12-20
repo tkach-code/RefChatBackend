@@ -13,6 +13,7 @@ jest.useFakeTimers();
 jest.mock('@service/queues/base.queue');
 jest.mock('@service/redis/message.cache');
 jest.mock('@service/db/chat.service');
+jest.mock('@global/helpers/visibility', () => jest.requireActual('@root/mocks/visibility.mock').visibilityMock());
 
 // Set the module's socket object the way the server does at startup.
 new chatServer.SocketIOChatHandler(new Server());

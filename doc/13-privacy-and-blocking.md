@@ -1,0 +1,80 @@
+# 13. Post privacy and blocking
+
+The rules live in one module, [`visibility.ts`](../src/shared/globals/helpers/visibility.ts). Every read path, write path and socket event that shows one user's content to another goes through it. The privacy values are in [`post-privacy.ts`](../src/shared/globals/helpers/post-privacy.ts), which has no imports, so the post model and schemas can use it.
+
+## 13.1 Rules
+
+**Post privacy.** `privacy` is one of:
+
+| Value | Who sees the post |
+|---|---|
+| `Public` | everyone |
+| `Followers` | the author and the users who follow the author |
+| `Private` | the author only |
+
+- Creating a post without `privacy` (or with `''`/`null`) makes it `Public`.
+- Updating a post without `privacy` keeps its current value.
+- Any other value answers 400 (`Privacy must be one of Public, Followers, Private`), and the Mongo model has the same `enum`.
+- A stored value outside the three (there are none after a fresh database) is treated like `Private`.
+
+**Blocking works both ways.** While either user has blocked the other, the two are *hidden* from each other:
+
+| Area | Effect |
+|---|---|
+| Profile | `GET /user/profile/:userId`, `/user/profile/posts/...`, `/user/followers/:userId` and `/images/:userId` answer **404** (`User not found`). The users are left out of `/user/all`, suggestions, search and both follow lists. |
+| Posts | each other's posts are left out of every feed and profile, and **404** for anything addressed by post id |
+| Comments, reactions | commenting or reacting on the other's posts answers **404** (`Post not found`). Their comments and reactions on *any* post are hidden from each other, including from `/post/commentsnames`, the reaction count and `/post/reactions/username/:username`. |
+| Following | `PUT /user/follow/:id` answers **404**. Blocking ends any follow between the two, in both directions, with the counts. |
+| Chat | sending a message, reading the messages (`GET /chat/message/user/:receiverId`) and reacting to a message answer **403** (`You cannot message this user`). The conversation is left out of both chat lists. |
+| Live events | `add post`, `update post`, the `update like`/`update comment` relays and `update user` do not reach the other user |
+
+The blocked user gets no notification, and unblocking restores visibility. If both users blocked each other, both must unblock.
+
+## 13.2 How it works
+
+```mermaid
+flowchart LR
+    req[request] --> viewer["getViewer(currentUser)<br/>following, hidden ids, hidden usernames"]
+    viewer --> post{"canSeePost(viewer, {userId, privacy})"}
+    viewer --> user{"canSeeUser(viewer, id)"}
+    post --> feed[feeds, profile posts, comment and reaction reads and writes, image gallery]
+    user --> lists[profiles, user lists, search, follow lists]
+    blk["hiddenUserIds(a)"] --> chat[follow, chat]
+    aud["postAudience(post)"] --> sock[post socket events]
+```
+
+- **Viewer.** `getViewer(userId)` builds the viewer once per request:
+  - `following`: the `following:{id}` list, or Mongo when that list is empty.
+  - `hidden`: the union of `users:{id}.blocked` and `.blockedBy`, or the Mongo user when the hash is missing.
+  - `hiddenUsernames`: the usernames of `hidden`, because comments and reactions name their author by username.
+  - Checking only the viewer's own two lists covers both directions, since a block always writes `blocked` on one user and `blockedBy` on the other.
+- **Post check.** `getPostAccess(postId)` reads `userId` and `privacy` from `posts:{id}`, else Mongo. `assertCanSeePost` turns "no such post" and "may not see it" into the same 404.
+- **Feeds.** Each viewer sees a different subset of the one shared feed ZSET, so a page is not a fixed index range.
+  - `postCache.getFeedFromCache(keep, skip, limit)` walks the feed newest first, 100 ids per round trip, until the page is full.
+  - When the feed is not cached, `postService.getFeed` runs the same rule as a Mongo filter.
+  - `totalPosts` comes from `postService.countFeed` in Mongo, so it can trail the cache by the few seconds a queued post job takes.
+- **Image gallery.** Post images are also saved to the user's gallery (`addImageToDB`). For anyone but the owner, `/images/:userId` shows an image only if no post uses it (profile and background images) or the viewer may see one of the posts that do.
+- **Socket events.** `postAudience(post)` returns either `{ only: userIds }` (Followers: author plus followers; Private: author) or `{ allExcept: userIds }` (Public: everyone except the users in a block with the author).
+  - `emitToAudience` sends to the matching `user:<id>` rooms. An empty `only` sends nothing, because `io.to([])` would reach every socket.
+  - When an update narrows a post, `emitOutsideAudience` sends `delete post` to everyone outside the new audience, so their clients drop it.
+  - The client-driven `reaction`/`comment` relays are dropped when the sender may not see the post. Otherwise they go to the post's audience minus the users in a block with the sender.
+- **Notifications.** Comment and reaction notifications go to the post's author from `getPostAccess`. The `userTo` the client sends is ignored, so a blocked user can't aim a notification at the blocker through someone else's post.
+- **Block writes.**
+  - `updateBlockedUserPropInCache` is one Lua script per user hash. It is atomic, never duplicates an id, and skips a user who is not cached, so it can't create a half-filled hash.
+  - `removeFollowInCache` (Lua: `LREM` both lists, lower both counts only if the follow was there) and `removeFollowerFromDB` (counts change only when the document was deleted) are safe to repeat. Unfollow uses them too.
+
+## 13.3 Adding a read path
+
+Anything that shows one user's content or profile to another must apply the rules:
+
+1. Build the viewer with `getViewer(req.currentUser.userId)`.
+2. For a user: `assertCanSeeUser(viewer, userId)` (404), or filter lists with `canSeeUser`.
+3. For a post or anything addressed by post id: `await assertCanSeePost(viewer, postId)` (404). Filter post lists with `canSeePost`.
+4. For comments, reactions and anything else that names its author by username: `withoutHiddenUsernames(viewer, items)`.
+5. For a socket event about a post: `emitToAudience(io, await postAudience(post), event, ...)`. Never use `io.emit`.
+
+In controller tests, replace the module with [`src/mocks/visibility.mock.ts`](../src/mocks/visibility.mock.ts) (see its header). Its lookups default to "no blocks, a Public post", and the rule functions are the real ones. [`privacy-and-blocking.test.ts`](../src/test/privacy-and-blocking.test.ts) covers each enforcement point, and [`visibility.test.ts`](../src/shared/globals/helpers/test/visibility.test.ts) covers the module.
+
+## 13.4 Not covered
+
+See [12-known-issues.md](12-known-issues.md#privacy-and-blocking-gaps) for what the rules do not reach yet: post counters, profile fields, online presence and a few broadcasts.

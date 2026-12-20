@@ -5,24 +5,20 @@ import { MessageCache } from '@service/redis/message.cache';
 import { chatService } from '@service/db/chat.service';
 import { IMessageData } from '@chat/interfaces/chat.interface';
 import { Helpers } from '@global/helpers/helpers';
+import { assertNotBlocked, conversationList } from '@chat/controllers/chat-access';
 
 const messageCache: MessageCache = new MessageCache();
 
 export class Get {
   public async conversationList(req: Request, res: Response): Promise<void> {
-    let list: IMessageData[];
-    const cachedList: IMessageData[] = await messageCache.getUserConversationList(`${req.currentUser!.userId}`);
-    if (cachedList.length) {
-      list = cachedList;
-    } else {
-      list = await chatService.getUserConversationList(new mongoose.Types.ObjectId(req.currentUser!.userId));
-    }
-
+    // Conversations with users in a block with the current user are left out.
+    const list: IMessageData[] = await conversationList(`${req.currentUser!.userId}`);
     res.status(HTTP_STATUS.OK).json({ message: 'User conversation list', list });
   }
 
   public async messages(req: Request, res: Response): Promise<void> {
     const { receiverId } = Helpers.params(req);
+    await assertNotBlocked(`${req.currentUser!.userId}`, `${receiverId}`);
 
     let messages: IMessageData[];
     const cachedMessages: IMessageData[] = await messageCache.getChatMessagesFromCache(`${req.currentUser!.userId}`, `${receiverId}`);

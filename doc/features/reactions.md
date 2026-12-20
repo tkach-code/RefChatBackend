@@ -28,7 +28,8 @@ sequenceDiagram
     participant RQ as reactionQueue
     participant RS as reactionService
     participant M as MongoDB
-    C->>A: POST /post/reaction {userTo, postId, type, profilePicture}
+    C->>A: POST /post/reaction {postId, type, profilePicture}
+    A->>A: assertCanSeePost (404 if not), userTo = post author
     A->>RC: savePostReactionToCache
     Note right of RC: find the user's old item in reactions:{postId}, LREM it<br/>LPUSH reactions:{postId} new JSON<br/>HSET posts:{postId}.reactions = stored counts −1 old, +1 new
     A->>RQ: addReactionToDB (IReactionJob)
@@ -50,7 +51,7 @@ sequenceDiagram
 
 `countedType` makes the job safe to retry: only the run that switches it changes the counters. See [queues §5.4](../05-queues-and-workers.md#54-worker-pattern).
 
-Clients also emit the socket event `reaction`, which the server rebroadcasts as `update like` (see [sockets](../06-realtime-sockets.md)).
+Clients also emit the socket event `reaction`, which the server relays as `update like` to the users who may see the post (see [sockets](../06-realtime-sockets.md)). The reads answer 404 for a post the user may not see and leave out reactions by users across a block ([privacy and blocking](../13-privacy-and-blocking.md)).
 
 ## Remove
 

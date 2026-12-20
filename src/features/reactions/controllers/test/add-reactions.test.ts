@@ -8,6 +8,7 @@ import { Add } from '@reaction/controllers/add-reactions';
 jest.useFakeTimers();
 jest.mock('@service/queues/base.queue');
 jest.mock('@service/redis/reaction.cache');
+jest.mock('@global/helpers/visibility', () => jest.requireActual('@root/mocks/visibility.mock').visibilityMock());
 
 describe('AddReaction', () => {
   beforeEach(() => {

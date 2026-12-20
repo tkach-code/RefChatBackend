@@ -19,9 +19,11 @@
 | `GET /user/all/:page` (12/page) | `ZRANGE user newSkip limit REV` excluding self → `HGETALL users:*`; total = `ZCARD user` | `getAllUsers` aggregate (`$lookup` Auth); total = `countDocuments` |
 | … followers part of the same response | `followers:{me}` list → user hashes | `followerService.getFollowerData` |
 | `GET /user/profile`, `/user/profile/:userId` | `HGETALL users:{id}` | `getUserById` |
-| `GET /user/profile/posts/:username/:userId/:uId` | user hash + `ZRANGE post uId uId BYSCORE` | `getPosts({ username })`, limit 100 |
+| `GET /user/profile/posts/:username/:userId/:uId` | user hash + `ZRANGE userPosts:{uId} REV`, then only the posts the current user may see | `getPosts({ username })`, limit 100, same filter |
 | `GET /user/profile/user/suggestions` | shuffle all `user` members, take 10, drop those in `followers:{me}` and self | `$sample` 10, drop already-followed |
 | `GET /user/profile/search/:query` | — | regex (escaped, case-insensitive) on `Auth.username` + `$lookup` User |
+
+Users across a block with the current user are left out of all, suggestions and search, and their profiles answer 404 ([13-privacy-and-blocking.md](../13-privacy-and-blocking.md)). Pages of `/user/all` can therefore hold a few fewer than 12.
 
 `getUserFromCache` returns a parsed object (see [Redis serialization](../04-redis-cache.md#43-serialization-rules)), or `null` when the `users:<id>` hash does not exist (`HGETALL` of a missing key is `{}`). Callers fall back to `userService.getUserById` on `null`; follower lists skip ids whose hash is gone.
 

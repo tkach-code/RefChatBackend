@@ -15,7 +15,7 @@
 
 ## Post shape
 
-`IPostDocument` fields: `post` (text), `bgColor`, `feelings`, `privacy` (`Public` \| `Private` \| `Followers`, per [`endpoints/04-posts.http`](../../endpoints/04-posts.http)), `gifUrl`, `profilePicture`, `imgId`/`imgVersion`, `videoId`/`videoVersion`, `commentsCount`, `reactions {like, love, happy, wow, sad, angry}`, plus the author's denormalized `userId`, `username`, `email` and `avatarColor`.
+`IPostDocument` fields: `post` (text), `bgColor`, `feelings`, `privacy` (`Public` \| `Followers` \| `Private`, validated; see [Privacy](#privacy)), `gifUrl`, `profilePicture`, `imgId`/`imgVersion`, `videoId`/`videoVersion`, `commentsCount`, `reactions {like, love, happy, wow, sad, angry}`, plus the author's denormalized `userId`, `username`, `email` and `avatarColor`.
 
 The client builds the media URL as `{OPENINARY_PUBLIC_URL}/t/{imgId}` (or `{videoId}`): the id is the Openinary path, e.g. `posts/{uuid}.png`. The `*Version` field is the upload time in seconds and is not part of the URL.
 
@@ -48,15 +48,17 @@ sequenceDiagram
 
 ## Read (feed)
 
-`Get.posts`, `postsWithImages` and `postsWithVideos` use `PAGE_SIZE = 10`. They read `ZRANGE post` from the cache and fall back to `postService.getPosts(query, skip, limit, {createdAt: -1})`.
+`Get.posts`, `postsWithImages` and `postsWithVideos` use `PAGE_SIZE = 10` and return only the posts the current user may see ([privacy and blocking](../13-privacy-and-blocking.md)).
 
-- Images filter: cache keeps posts with (`imgId` and `imgVersion`) or `gifUrl`. The DB query is `$or: [{imgId ≠ ''}, {gifUrl ≠ ''}]`.
-- Videos filter: `videoId` (and `videoVersion` in the cache).
-- Only `/post/all` returns `totalPosts`.
+- Cache: `postCache.getFeedFromCache(keep, skip, limit)` walks the `post` ZSET newest first and keeps the posts that pass `keep`: visibility, plus the kind of feed. It returns `null` when the feed is not cached.
+- Mongo: `postService.getFeed(viewer, kind, skip, limit)`, the same rule as a filter, sorted by `createdAt: -1`.
+- Images: (`imgId` and `imgVersion`) or `gifUrl` in the cache; `imgId` or `gifUrl` not empty in Mongo.
+- Videos: `videoId` (and `videoVersion` in the cache).
+- Only `/post/all` returns `totalPosts`: `postService.countFeed`, counted in Mongo (it can trail the cache by a few seconds).
 
-⚠ The order of the cached feed is **by author uId, not time**. Page sizes also differ between the cache and DB paths. See [Redis §4.4](../04-redis-cache.md#44-pagination-and-ordering).
+## Privacy
 
-`privacy` is stored but **not enforced** on any read.
+`privacy` is `Public` (the default when left out on create), `Followers` or `Private`; anything else answers 400. An update that leaves it out keeps the current value. `add post` and `update post` go only to the users who may see the post, and an update sends `delete post` to everyone else. See [13-privacy-and-blocking.md](../13-privacy-and-blocking.md).
 
 ## Update
 
