@@ -17,6 +17,7 @@ export interface AuthPayload {
   username: string;
   avatarColor: string;
   iat?: number;
+  exp?: number;
 }
 
 export interface IAuthDocument extends Document<string | ObjectId> {

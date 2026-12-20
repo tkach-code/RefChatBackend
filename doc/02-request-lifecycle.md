@@ -39,7 +39,7 @@ sequenceDiagram
     participant API
     participant MW as authMiddleware
     C->>API: POST /api/v1/signin {username, password}
-    API->>API: JwtHelper.sign({userId, uId, email, username, avatarColor}) (HS256, JWT_TOKEN)
+    API->>API: JwtHelper.sign({userId, uId, email, username, avatarColor}) (HS256, JWT_TOKEN, exp 7 days)
     API-->>C: 200 {user, token} + Set-Cookie: session=(signed jwt)
     C->>API: GET /api/v1/post/all/1 (cookie)
     API->>MW: verifyUser
@@ -50,7 +50,7 @@ sequenceDiagram
 ```
 
 - The JWT is stored **in the cookie session**, not in an `Authorization` header. The token is also returned in the response body, but the server only reads it from the cookie.
-- The JWT has **no expiry**. The cookie `maxAge` is 7 days.
+- The JWT expires after **7 days** (`exp`, the same as the cookie `maxAge`). `verifyUser` rejects expired tokens and tokens without `exp` with 401.
 - `req.currentUser` is typed by a global augmentation in [`auth.interface.ts`](../src/features/auth/interfaces/auth.interface.ts) (`AuthPayload`).
 - Signout sets `req.session = null`.
 - `checkAuthentication` on each protected route is a second check; `verifyUser` has already thrown if there is no valid token.
