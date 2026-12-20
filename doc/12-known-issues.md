@@ -21,7 +21,7 @@ Links point to the line on GitHub (`#Lnn`).
 | ✅ | ~~`JWT_TOKEN` falls back to `'1234'`, and `validateConfig()` never fails because every value has a default.~~ Fixed 2026-12-20: `JWT_TOKEN`, both cookie keys, `REDIS_HOST` and `CLIENT_URL` are required, and startup fails when one is empty. | [`config.ts`](../src/config.ts) |
 | ✅ | ~~JWTs have no `exp`. A token taken from a cookie stays valid until the secret is rotated.~~ Fixed 2026-12-20: tokens expire after 7 days, and tokens without `exp` are rejected (users signed in before the fix must sign in again). | [`signin.ts`](../src/features/auth/controllers/signin.ts), [`signup.ts`](../src/features/auth/controllers/signup.ts) |
 | ✅ | ~~Sockets have no authentication. `setup {userId}` trusts the client.~~ Fixed 2026-12-20: the handshake needs a valid JWT (session cookie or `auth.token`), and `setup` uses the authenticated user. | [`sockets/user.ts`](../src/shared/sockets/user.ts) |
-| ✅ | ~~Unauthenticated ops endpoints: `/queues` (Bull Board, which can retry or delete jobs), `/api-monitoring` and `/env`.~~ Fixed 2026-12-20: they need HTTP Basic auth (`OPS_USERNAME`/`OPS_PASSWORD`); with no password they are open only in development. Add `OPS_PASSWORD` to the deployed `.env.develop` to keep using them. | [`ops-auth.ts`](../src/shared/globals/helpers/ops-auth.ts) |
+| ✅ | ~~Unauthenticated ops endpoints: `/queues` (Bull Board, which can retry or delete jobs), `/api-monitoring` and `/env`.~~ Fixed 2026-12-20: they need HTTP Basic auth (`OPS_USERNAME`/`OPS_PASSWORD`); with no password they are open only in development. Set `OPS_PASSWORD` in any deployed environment to keep using them. | [`ops-auth.ts`](../src/shared/globals/helpers/ops-auth.ts) |
 | 🟠 | Post `privacy` and user `blocked`/`blockedBy` are stored but never enforced on the server. | feeds, chat |
 
 ## Correctness
@@ -52,9 +52,9 @@ Links point to the line on GitHub (`#Lnn`).
 
 | Sev | Issue | Where |
 |---|---|---|
-| ✅ | ~~`before_install.sh` sets `DIT=` but tests `$DIR`, so the old deployment directory is never removed.~~ Fixed 2026-12-20. | [`before_install.sh#L3`](../scripts/before_install.sh#L3) |
-| 🟠 | **Openinary is not part of the AWS deployment.** Terraform provisions no Openinary instance, so production needs one run separately, with `OPENINARY_URL`, `OPENINARY_PUBLIC_URL` and `OPENINARY_API_KEY` added to the deployed `.env.develop`. Media uploaded to Cloudinary before the switch was not migrated. | [08-email-and-media.md](08-email-and-media.md#82-media-openinary) |
-| 🟠 | Redis is effectively a primary store, but there is no re-hydration from Mongo, and Terraform configures no ElastiCache persistence. | [04-redis-cache.md §4.5](04-redis-cache.md#45-consistency-model) |
+| ✅ | ~~`before_install.sh` sets `DIT=` but tests `$DIR`, so the old deployment directory is never removed.~~ Fixed 2026-12-20; the script was removed later that day with the rest of the AWS deployment. | — |
+| 🟠 | **No production deployment.** The AWS/Terraform setup was removed on 2026-12-20, and how to deploy is still to be decided. It will need MongoDB, Redis, an SMTP server and Openinary (`OPENINARY_URL`, `OPENINARY_PUBLIC_URL`, `OPENINARY_API_KEY`). Media uploaded to Cloudinary before the switch to Openinary was not migrated. | [10-configuration-and-deployment.md](10-configuration-and-deployment.md#103-deployment) |
+| 🟠 | Redis is effectively a primary store, but there is no re-hydration from Mongo, so a production Redis needs persistence (AOF or RDB snapshots). | [04-redis-cache.md §4.5](04-redis-cache.md#45-consistency-model) |
 | 🟡 | Every `new XCache()` opens its own Redis connection (dozens per process). Consider one shared client. | [`base.cache.ts`](../src/shared/services/redis/base.cache.ts) |
 | 🟡 | Every API process is also a worker. Heavy jobs compete with request handling. There is no way to run workers separately. | [01-architecture.md §1.5](01-architecture.md#15-process-model) |
 | 🟡 | **`hpp` no longer protects the query string.** Express 5 recomputes `req.query` on every read, so hpp's rewrite of duplicated query parameters is lost (bodies are still protected). No handler reads `req.query` today; if one does, validate arrays there or set a custom `query parser`. | [`setupServer.ts`](../src/setupServer.ts) |
@@ -83,7 +83,7 @@ Auth and User documents are written by a queue job, so signin (which reads Mongo
 
 ### Presence across processes (🟡)
 
-`connectedUsersMap` and the online list live in one process, so pm2 cluster mode (5 instances) and multiple EC2 hosts each see a different list.
+`connectedUsersMap` and the online list live in one process, so pm2 cluster mode (5 instances) and multiple hosts each see a different list.
 
 - Keep presence in Redis: a hash `online:<userId>` → connection count (`HINCRBY` on connect and disconnect), or a set per user of socket ids with a TTL refreshed by a heartbeat, so a crashed process does not leave users online forever.
 - Broadcast changes through the Socket.IO Redis adapter, which is already in place.
@@ -126,8 +126,8 @@ Done 2026-12-20 on Node 26.15 / npm 12: every dependency is on its latest major 
 
 Done 2026-12-20: queues run on BullMQ 6 over ioredis. BullMQ can't read Bull's Redis data, so its keys use the `bullmq` prefix; jobs still waiting or failed under the old `bull:*` keys when you deploy are not picked up. Drain them first or retry them by hand, then delete the `bull:*` keys. Each queue now has one worker that dispatches on the job name, and workers close gracefully on shutdown. See [05-queues-and-workers.md](05-queues-and-workers.md).
 
-**Step 4.** ~~Update Terraform to latest version.~~ Done 2026-12-20: Terraform ≥ 1.17, AWS provider 6.x, Amazon Linux 2023 AMI with Node 26, ElastiCache on Valkey 9.2 (`cache.t4g.micro`, `default.valkey9`). Checked with `terraform validate` only, never planned or applied. Still open: `20-ec2_launch_config.tf` uses `aws_launch_configuration`, which AWS no longer offers to accounts created after 2024-10-01; move it to `aws_launch_template`.
+**Step 4.** ~~Update Terraform to latest version.~~ Dropped 2026-12-20: the Terraform code and the AWS deployment were removed; production deployment will be decided later.
 
 **Step 5.** Implement Kong gateway a front of project api.
 
-**Step 6.** ~~Replace Cloudinary with Openinary https://github.com/openinary/openinary.~~ Done 2026-12-20, see [08-email-and-media.md](08-email-and-media.md#82-media-openinary). Still open: running Openinary in AWS (see the table above).
+**Step 6.** ~~Replace Cloudinary with Openinary https://github.com/openinary/openinary.~~ Done 2026-12-20, see [08-email-and-media.md](08-email-and-media.md#82-media-openinary). Still open: running Openinary in production (see the table above).

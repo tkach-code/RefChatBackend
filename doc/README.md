@@ -22,7 +22,7 @@ Then read whatever you need:
 | Every HTTP endpoint with its controller and side effects | [07-api-reference.md](07-api-reference.md) |
 | Email (Mailpit, EJS templates) and media (Openinary) | [08-email-and-media.md](08-email-and-media.md) |
 | Unit-test conventions, mocks and running tests | [09-testing.md](09-testing.md) |
-| Environment variables, local setup, AWS/Terraform and CodeDeploy | [10-configuration-and-deployment.md](10-configuration-and-deployment.md) |
+| Environment variables, local setup, scripts and deployment needs | [10-configuration-and-deployment.md](10-configuration-and-deployment.md) |
 | **How-to recipes for extending the project** | [11-extending.md](11-extending.md) |
 | Known issues, gotchas and tech debt found during analysis | [12-known-issues.md](12-known-issues.md) |
 
@@ -64,9 +64,6 @@ RefChatBackend/
 │   │   └── sockets/            # Socket.IO handlers and exported emitter objects
 │   └── mocks/                  # Jest request/response/data mocks shared by controller tests
 ├── endpoints/*.http            # REST Client request samples for every API area
-├── deploy/*.tf                 # Terraform: VPC, ALB, ASG, ElastiCache, S3, CodeDeploy …
-├── deploy/userdata/            # EC2 bootstrap scripts
-├── scripts/*.sh + appspec.yml  # CodeDeploy lifecycle hooks
 └── doc/                        # ← you are here
 ```
 

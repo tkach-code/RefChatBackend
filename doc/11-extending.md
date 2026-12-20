@@ -170,7 +170,7 @@ See [08-email-and-media.md → Adding a new email](08-email-and-media.md#adding-
 
 1. Add a property, plus `this.X = process.env.X || ''` in the constructor, in [`src/config.ts`](../src/config.ts).
 2. Add it to [`.env.development.example`](../.env.development.example).
-3. Add it to the deployed `.env.develop` → `env-file.zip` in S3 (see [10-configuration-and-deployment.md](10-configuration-and-deployment.md#103-aws-infrastructure-terraform)).
+3. Set it in every deployed environment (see [10-configuration-and-deployment.md](10-configuration-and-deployment.md#103-deployment)).
 4. Document it in the env-var table.
 
 ## Write the controller tests

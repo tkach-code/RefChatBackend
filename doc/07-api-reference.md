@@ -12,7 +12,7 @@
 
 | Method | Path | Auth | Handler | Notes |
 |---|---|---|---|---|
-| GET | `/health` | 🔓 | [`healthRoutes`](../src/features/user/routes/healthRoutes.ts) | Plain-text pid + date. Used by the ALB target group. |
+| GET | `/health` | 🔓 | [`healthRoutes`](../src/features/user/routes/healthRoutes.ts) | Plain-text pid + date. For load-balancer health checks. |
 | GET | `/env` | 🔑 | `healthRoutes` | Prints `NODE_ENV` |
 | GET | `/queues` | 🔑 | Bull Board | Queue dashboard (can retry and delete jobs) |
 | GET | `/api-monitoring` | 🔑 | swagger-stats | Metrics UI |

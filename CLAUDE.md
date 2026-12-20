@@ -58,6 +58,6 @@ Controller unit tests only (`src/**/test/*.ts`). Pattern: build fake `req`/`res`
 
 ## Deployment
 
-`deploy/` holds Terraform for AWS (VPC, ALB, Route53/ACM, ElastiCache, ASG of EC2, bastion, S3, CodeDeploy). EC2 user-data pulls `env-file.zip` (containing `.env.develop`) from S3. CodeDeploy uses `appspec.yml` and `scripts/*.sh`, which run `npm run build && npm start` on the instance. See README for the full setup steps.
+No production deployment is defined yet: the AWS/Terraform setup was removed on 2026-12-20, and how to deploy is still to be decided. `npm run build && npm start` runs the build under pm2. See `doc/10-configuration-and-deployment.md` §10.3 for what a deployment needs.
 
 `endpoints/*.http` contain example requests for every API area.

@@ -138,21 +138,21 @@ Notes:
 
 ## 1.5 Process model
 
-In production, `npm start` runs `pm2 start ./build/src/app.js -i 5`: a **cluster of 5 processes** per EC2 instance, behind an AWS ALB, inside an auto-scaling group (see [10-configuration-and-deployment.md](10-configuration-and-deployment.md)).
+In production, `npm start` runs `pm2 start ./build/src/app.js -i 5`: a **cluster of 5 processes** per host. Several hosts can run behind a load balancer. No deployment is defined yet (see [10-configuration-and-deployment.md](10-configuration-and-deployment.md#103-deployment)).
 
 ```mermaid
 flowchart LR
-    alb["AWS ALB"] --> i1 & i2
-    subgraph i1["EC2 instance A (pm2 -i 5)"]
+    lb["Load balancer"] --> i1 & i2
+    subgraph i1["Host A (pm2 -i 5)"]
         p1["proc 1<br/>API + IO + workers"]
         p2["proc …5"]
     end
-    subgraph i2["EC2 instance B"]
+    subgraph i2["Host B"]
         p3["proc 1"]
         p4["proc …5"]
     end
-    p1 & p2 & p3 & p4 <--> redis[("ElastiCache Valkey")]
-    p1 & p2 & p3 & p4 <--> mongo[("MongoDB Atlas")]
+    p1 & p2 & p3 & p4 <--> redis[("Redis")]
+    p1 & p2 & p3 & p4 <--> mongo[("MongoDB")]
 ```
 
 What this means for development:

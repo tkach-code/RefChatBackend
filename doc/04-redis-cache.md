@@ -154,7 +154,7 @@ Both paths return at most `PAGE_SIZE` items per page (10 posts, 12 users), and p
 ## 4.5 Consistency model
 
 - Redis is written **synchronously** during the request; Mongo is written **asynchronously** by workers.
-- Redis is **never re-filled** from Mongo. After a Redis flush, reads fall back to Mongo, but writes such as new comments go only into fresh Redis lists. Endpoints that return a cache hit when the list is non-empty will then show only the new items. Treat Redis data as durable. ElastiCache in production has no persistence configured in Terraform.
+- Redis is **never re-filled** from Mongo. After a Redis flush, reads fall back to Mongo, but writes such as new comments go only into fresh Redis lists. Endpoints that return a cache hit when the list is non-empty will then show only the new items. Treat Redis data as durable. Whatever runs Redis in production needs persistence (AOF or RDB snapshots).
 - Counters (`postsCount`, `followersCount`, `commentsCount`, `reactions`) are maintained separately in Redis and Mongo and can drift.
 - Reaction counters are computed on the server in both stores: Redis adjusts the stored counts by the user's old and new reaction, Mongo uses `$inc` with the type found in the `Reaction` collection.
 
