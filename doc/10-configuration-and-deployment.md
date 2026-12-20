@@ -20,6 +20,7 @@ Loaded by `dotenv` in [`src/config.ts`](../src/config.ts) into the `config` sing
 | `SENDER_EMAIL` | From address | `no-reply@refchat.local` |
 | `SMTP_HOST`, `SMTP_PORT` | Mailpit SMTP server (all environments) | `localhost`, `1025` |
 | `OPS_USERNAME`, `OPS_PASSWORD` | HTTP Basic auth for `/queues`, `/api-monitoring` and `/env`. With no password those pages are open in development and return 404 elsewhere | `admin`, `''` |
+| `RUN_WORKERS` | `false`: the API process only enqueues jobs, and [`src/worker.ts`](../src/worker.ts) (`dev:worker` / `start:worker`) runs them. Anything else: the API runs the workers too | `true` |
 | `API_URL` | Used only by [`seeds.ts`](../src/seeds.ts) | — |
 
 `config.validateConfig()` runs at startup and throws, listing every missing value, when a **required** variable is unset or empty. The other variables fall back to the defaults above.
@@ -50,9 +51,11 @@ npm run dev                           # nodemon + ts paths, logs piped through b
 | Script | What it does |
 |---|---|
 | `dev` | `nodemon -r tsconfig-paths/register src/app.ts \| bunyan` |
+| `dev:worker` | `nodemon -r tsconfig-paths/register src/worker.ts \| bunyan`: the queue workers alone (run the API with `RUN_WORKERS=false`) |
 | `build` | `tsc` (TypeScript 7) → `build/`, then `tsc-alias` rewrites aliases to relative paths |
 | `typecheck` | `tsc --noEmit` with TypeScript 7. Part of `make check`; tests transpile per file (`isolatedModules`) and don't type-check |
 | `start` | `NODE_ENV=production pm2 start ./build/src/app.js -i 5 --attach --watch \| bunyan` |
+| `start:worker` | `NODE_ENV=production pm2 start ./build/src/worker.js --name worker --attach \| bunyan` |
 | `stop` / `delete` | `pm2 stop all` / `pm2 delete all` |
 | `test` | jest with coverage, `-w=1 --forceExit --detectOpenHandles`, run with `NODE_OPTIONS=--experimental-vm-modules` so Jest can load ESM-only packages (`jose`) |
 | `lint:check` / `lint:fix` | ESLint 10 flat config (`eslint.config.mjs`, typescript-eslint, prettier): single quotes, semicolons required |
@@ -65,7 +68,7 @@ No production deployment is defined in this repository. The AWS setup (Terraform
 
 Whatever the target, the server needs:
 
-- `npm run build`, then `npm start` (pm2, 5 processes; see [01-architecture.md §1.5](01-architecture.md#15-process-model)).
+- `npm run build`, then `npm start` (pm2, 5 processes; see [01-architecture.md §1.5](01-architecture.md#15-process-model)). To keep jobs off the API processes, set `RUN_WORKERS=false` for them and run `npm run start:worker` (one or more worker processes, on the same or another host).
 - MongoDB, Redis with persistence (Redis holds data that is not in Mongo, see [04-redis-cache.md §4.5](04-redis-cache.md#45-consistency-model)), an SMTP server and Openinary.
 - The required variables from §10.1, plus `NODE_ENV=production`, `OPS_PASSWORD` and the `OPENINARY_*` values.
 - HTTPS in front: in production the session cookie is `SameSite=None; Secure`, and `trust proxy` is set for one proxy hop.

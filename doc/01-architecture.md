@@ -122,6 +122,7 @@ sequenceDiagram
     end
     Note over DB,Mongo: on 'disconnected' → mongoose.connect again
     DB-)Redis: reindexPostFeed() (background)
+    App->>App: startWorkers() (only when RUN_WORKERS is not false)
     App->>Srv: new ChatServer(express()).start()
     Srv->>Srv: securityMiddleware (cookie-session, hpp, helmet, cors)
     Srv->>Srv: standardMiddleware (compression, json 50mb, urlencoded)
@@ -137,25 +138,27 @@ The server starts listening only after MongoDB and Redis are connected: the cach
 
 Notes:
 
-- **Importing a module starts work.** Importing any controller imports its queue module, and the queue's constructor **starts a BullMQ worker** right away. Every API process is therefore also a job worker. There is no separate worker process.
-- `databaseConnection()` is not awaited. The HTTP server may start before Mongo is connected.
+- **Importing a controller constructs its queue**, which registers the queue's job processors but starts nothing. `startWorkers()` then starts one BullMQ worker per queue, after MongoDB and Redis are connected. By default every API process is also a job worker; with `RUN_WORKERS=false` it only enqueues, and [`src/worker.ts`](../src/worker.ts) runs the workers in a process of its own (§1.5).
 - The HTTP port is hard-coded: `SERVER_PORT = 5000` in [`setupServer.ts`](../src/setupServer.ts).
 
 ## 1.5 Process model
 
 In production, `npm start` runs `pm2 start ./build/src/app.js -i 5`: a **cluster of 5 processes** per host. Several hosts can run behind a load balancer. No deployment is defined yet (see [10-configuration-and-deployment.md](10-configuration-and-deployment.md#103-deployment)).
 
+The queue workers run either **inside every API process** (the default) or in **separate worker processes**: start the API with `RUN_WORKERS=false` and run [`src/worker.ts`](../src/worker.ts) (`npm run start:worker`, or `make dev-worker` locally) as many times as needed. A worker process connects MongoDB and Redis, imports every queue and starts its workers, but has no HTTP or Socket.IO server; notifications that jobs emit go through the Socket.IO Redis emitter to the API processes ([05-queues-and-workers.md §5.5](05-queues-and-workers.md#55-notification-fan-out-from-workers)). Heavy jobs (image uploads, emails) then don't compete with request handling.
+
 ```mermaid
 flowchart LR
     lb["Load balancer"] --> i1 & i2
     subgraph i1["Host A (pm2 -i 5)"]
-        p1["proc 1<br/>API + IO + workers"]
+        p1["proc 1<br/>API + IO (+ workers unless RUN_WORKERS=false)"]
         p2["proc …5"]
     end
     subgraph i2["Host B"]
         p3["proc 1"]
         p4["proc …5"]
     end
+    w["worker.ts process(es)<br/>(optional)"] <--> redis
     p1 & p2 & p3 & p4 <--> redis[("Redis")]
     p1 & p2 & p3 & p4 <--> mongo[("MongoDB")]
 ```
@@ -163,7 +166,8 @@ flowchart LR
 What this means for development:
 
 - **Socket.IO broadcasts reach all processes** through `@socket.io/redis-adapter`. Online presence is kept in Redis, so it is shared by all processes ([06-realtime-sockets.md §6.5](06-realtime-sockets.md#65-flow-example-online-presence)). The only per-process socket state is the list of this process's own sockets that presence keeps to re-register them.
-- **Any process can run any job.** BullMQ shares out jobs across all processes; each process runs one worker per queue, with up to 5 concurrent jobs per registered job name.
+- **Any worker can run any job.** BullMQ shares out jobs across every process that runs workers; each runs one worker per queue, with up to 5 concurrent jobs per registered job name.
+- **Jobs in different queues are not ordered.** A comment job can run before the job that saves its post, which shows up when jobs pile up while no worker runs (see [12-known-issues.md](12-known-issues.md)).
 - The cookie session is stateless (signed cookie holding the JWT), so no sticky sessions are needed for REST.
 
 ## 1.6 Path aliases

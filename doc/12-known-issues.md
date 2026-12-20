@@ -16,13 +16,18 @@ Links point to the line on GitHub (`#Lnn`).
 |---|---|---|
 | 🟠 | Post `privacy` and user `blocked`/`blockedBy` are stored but never enforced on the server. | feeds, chat |
 
+## Correctness
+
+| Sev | Issue | Where |
+|---|---|---|
+| 🟠 | **Comment and reaction jobs can run before their post is saved, and don't recover.** Jobs in different queues are not ordered, so `addCommentToDB` or `addReactionToDB` can run before `addPostToDB` (seen 2026-12-20 when jobs piled up while no worker ran). `findOneAndUpdate` on the post then returns `null` and the job throws after its first write. The retries can't recover: a comment retry fails on a duplicate `_id`, so `commentsCount` and the notification are lost; a reaction retry finds the reaction it already upserted and adds nothing to the post's counters. Fix: make both jobs idempotent (upsert the comment, compute the reaction increment from state saved before the first attempt) and throw a retryable error before any write when the post is missing. | [`comment.service.ts`](../src/shared/services/db/comment.service.ts), [`reaction.service.ts`](../src/shared/services/db/reaction.service.ts) |
+
 ## Operations and developer experience
 
 | Sev | Issue | Where |
 |---|---|---|
 | 🟠 | **No production deployment.** The AWS/Terraform setup was removed on 2026-12-20, and how to deploy is still to be decided. It will need MongoDB, Redis, an SMTP server and Openinary (`OPENINARY_URL`, `OPENINARY_PUBLIC_URL`, `OPENINARY_API_KEY`). Media uploaded to Cloudinary before the switch to Openinary was not migrated. Jobs left under the old Bull `bull:*` keys must be drained before the first BullMQ deploy (see [05-queues-and-workers.md](05-queues-and-workers.md)). | [10-configuration-and-deployment.md](10-configuration-and-deployment.md#103-deployment) |
 | 🟠 | Redis is effectively a primary store, but there is no re-hydration from Mongo, so a production Redis needs persistence (AOF or RDB snapshots). | [04-redis-cache.md §4.5](04-redis-cache.md#45-consistency-model) |
-| 🟡 | Every API process is also a worker. Heavy jobs compete with request handling. There is no way to run workers separately. | [01-architecture.md §1.5](01-architecture.md#15-process-model) |
 | 🟡 | **`hpp` no longer protects the query string.** Express 5 recomputes `req.query` on every read, so hpp's rewrite of duplicated query parameters is lost (bodies are still protected). No handler reads `req.query` today; if one does, validate arrays there or set a custom `query parser`. | [`setupServer.ts`](../src/setupServer.ts) |
 
 ## Open: needs a design decision
@@ -35,13 +40,6 @@ Each of these needs a decision before it can be implemented, so here are the opt
 
 - Decide the rules first: the allowed `privacy` values (today any string; the Joi schemas and the model accept anything), who sees each, and whether blocking hides posts, comments, reactions, profiles, follows and chat in both directions.
 - Then filter in the feed and profile reads (the cached feed is one shared ZSET, so filtering is per request against the viewer's following and blocked sets), and reject follow, chat and reaction writes between blocked users.
-
-### Separate worker process (🟡)
-
-Every API process also runs every BullMQ worker.
-
-- Add an entry point (for example `src/worker.ts`) that connects Mongo and Redis and constructs the queues with workers, and a flag so the API process only enqueues (`BaseQueue` would skip `createWorker`). Run it as its own pm2 app or container.
-- Queue jobs that emit socket events (notifications) would then need the Socket.IO Redis emitter, because the worker has no server.
 
 ## Planned work
 

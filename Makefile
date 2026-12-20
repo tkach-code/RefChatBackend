@@ -40,6 +40,10 @@ openinary-key: ## Copy the API key Openinary prints on first start into .env
 dev: ## Start the dev server with nodemon (port 5000)
 	$(NPM) run dev
 
+.PHONY: dev-worker
+dev-worker: ## Start the queue workers alone with nodemon (run the API with RUN_WORKERS=false)
+	$(NPM) run dev:worker
+
 .PHONY: build
 build: ## Compile TypeScript to ./build
 	$(NPM) run build
@@ -47,6 +51,10 @@ build: ## Compile TypeScript to ./build
 .PHONY: start
 start: build ## Build, then run production via pm2 (5 instances)
 	$(NPM) start
+
+.PHONY: start-worker
+start-worker: build ## Build, then run the queue workers alone via pm2 (API needs RUN_WORKERS=false)
+	$(NPM) run start:worker
 
 .PHONY: stop
 stop: ## Stop all pm2 processes

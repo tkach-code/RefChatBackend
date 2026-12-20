@@ -11,9 +11,11 @@ A real-time social network backend built with Node.js, TypeScript, Express, Mong
 ```bash
 npm install
 npm run dev            # nodemon + tsconfig-paths, piped through bunyan; port 5000
+npm run dev:worker     # queue workers alone (src/worker.ts); run the API with RUN_WORKERS=false
 npm run build          # tsc (TypeScript 7) + tsc-alias (rewrites path aliases) + copy .ejs templates -> ./build
 npm run typecheck      # tsc --noEmit (TypeScript 7); tests only transpile, so this is the type check
 npm start              # production: pm2 cluster (5 instances) from ./build/src/app.js
+npm run start:worker   # production: queue workers alone via pm2 from ./build/src/worker.js
 npm test               # jest with coverage, single worker (-w=1)
 npm run lint:check     # / lint:fix
 npm run prettier:check # / prettier:fix
@@ -46,7 +48,7 @@ Detailed docs live in [`doc/`](doc/README.md): Redis key schema (`doc/04-redis-c
 3. enqueue a BullMQ job via a queue in `src/shared/services/queues/` (extends `BaseQueue`; 3 attempts, 5s backoff, keys under the `bullmq:` prefix),
 4. respond immediately.
 
-Each queue registers job processors by name (`processJob`) in its constructor; `BaseQueue` runs one BullMQ `Worker` per queue that dispatches on `job.name` to a worker method in `src/shared/workers/` (promise-based, no `done` callback), which calls the Mongo service in `src/shared/services/db/`. Adding a new job means: job name in the queue constructor + worker method + DB service method, and adding its data interface to `IBaseJobData` in `base.queue.ts`.
+Each queue registers job processors by name (`processJob`) in its constructor; `startWorkers()` (called by `app.ts` after the databases connect unless `RUN_WORKERS=false`, and always by the separate worker process `src/worker.ts`) runs one BullMQ `Worker` per queue that dispatches on `job.name` to a worker method in `src/shared/workers/` (promise-based, no `done` callback), which calls the Mongo service in `src/shared/services/db/`. Adding a new job means: job name in the queue constructor + worker method + DB service method, and adding its data interface to `IBaseJobData` in `base.queue.ts`. A new queue must also be imported in `src/worker.ts` (`src/test/worker.test.ts` checks). Jobs may run in a process without a Socket.IO server: emit from jobs only through `socketIONotificationObject` (a Redis emitter there).
 
 **Read path**: controllers read from Redis cache first and fall back to the DB service when the cache is empty.
 

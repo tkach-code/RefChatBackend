@@ -38,12 +38,14 @@ const connection = { url: config.REDIS_HOST };
 const bullAdapters: BullMQAdapter[] = [];
 const workers: Worker[] = [];
 const queues: Queue[] = [];
+const baseQueues: BaseQueue[] = [];
 export let serverAdapter: ExpressAdapter;
 
 export abstract class BaseQueue {
   queue: Queue;
   log: Logger;
   private worker?: Worker;
+  private concurrency = 0;
   private readonly processors = new Map<string, JobProcessor>();
 
   constructor(private readonly queueName: string) {
@@ -68,6 +70,7 @@ export abstract class BaseQueue {
 
     this.log = config.createLogger(`${queueName}Queue`);
     this.queue.on('error', (error: Error) => this.log.error(error));
+    baseQueues.push(this);
   }
 
   protected addJob(name: string, data: IBaseJobData): void {
@@ -76,13 +79,18 @@ export abstract class BaseQueue {
 
   // BullMQ has one processor per worker, not one per job name as Bull had: every queue gets a
   // single worker that dispatches on job.name, with the concurrency of all its job names combined.
+  // Registering a processor starts nothing: startWorkers() does, in the process that runs jobs.
   protected processJob(name: string, concurrency: number, processor: JobProcessor): void {
     this.processors.set(name, processor);
-    if (!this.worker) {
-      this.worker = this.createWorker(concurrency);
-    } else {
-      this.worker.concurrency += concurrency;
+    this.concurrency += concurrency;
+  }
+
+  /** Starts this queue's worker, once. Returns whether the queue has a worker. */
+  startWorker(): boolean {
+    if (!this.worker && this.processors.size) {
+      this.worker = this.createWorker(this.concurrency);
     }
+    return !!this.worker;
   }
 
   private createWorker(concurrency: number): Worker {
@@ -106,6 +114,15 @@ export abstract class BaseQueue {
     workers.push(worker);
     return worker;
   }
+}
+
+/**
+ * Starts a worker for every queue constructed so far. Called once MongoDB and Redis are connected:
+ * by the API (app.ts) when config.RUN_WORKERS is true, and by the worker process (worker.ts).
+ * Returns the queue names that got a worker.
+ */
+export function startWorkers(): string[] {
+  return baseQueues.filter((baseQueue: BaseQueue) => baseQueue.startWorker()).map((baseQueue: BaseQueue) => baseQueue.queue.name);
 }
 
 // Lets running jobs finish, then closes every worker and queue connection.

@@ -21,8 +21,8 @@ classDiagram
         #constructor(queueName)
         #addJob(name, data: IBaseJobData)
         #processJob(name, concurrency, processor)
+        +startWorker() bool
     }
-    BaseQueue <|-- AuthQueue
     BaseQueue <|-- UserQueue
     BaseQueue <|-- PostQueue
     BaseQueue <|-- ReactionQueue
@@ -39,9 +39,10 @@ classDiagram
 - Default job options: `{ attempts: 3, backoff: { type: 'fixed', delay: 5000 }, removeOnComplete: true }`. Completed jobs are removed straight away; failed jobs stay in Redis.
 - `addJob(name, data)` is fire-and-forget: an enqueue error is logged, not thrown.
 - `IBaseJobData` is a **union of every job payload type**. A new payload interface must be added to it.
-- Each subclass constructor calls `processJob(name, 5, worker.method)` for every job name, so **every process that imports the queue becomes a consumer**. BullMQ has no per-name processors (Bull had), so the first `processJob` creates **one `Worker` per queue** that dispatches on `job.name`; its concurrency is the sum of the registered values (5 per job name). A job whose name has no processor fails with `No processor registered for job …` and is retried like any failure.
+- Each subclass constructor calls `processJob(name, 5, worker.method)` for every job name. That only **registers** the processor. BullMQ has no per-name processors (Bull had), so each queue gets **one `Worker`** that dispatches on `job.name`; its concurrency is the sum of the registered values (5 per job name). A job whose name has no processor fails with `No processor registered for job …` and is retried like any failure.
+- **`startWorkers()`** starts the worker of every queue constructed so far (once each) and returns their names. [`app.ts`](../src/app.ts) calls it after MongoDB and Redis are connected, unless `RUN_WORKERS=false`; the worker process [`worker.ts`](../src/worker.ts) always calls it. `worker.ts` imports every queue module explicitly, and [`worker.test.ts`](../src/test/worker.test.ts) fails if a queue is missing there.
 - Worker events are logged: `completed`, `failed` (with the error and attempt number), `stalled`, `error`.
-- `closeQueues()` closes every worker (letting running jobs finish) and queue. [`app.ts`](../src/app.ts) calls it on SIGINT/SIGTERM and on fatal errors, with a 10 s cap.
+- `closeQueues()` closes every worker (letting running jobs finish) and queue. [`app.ts`](../src/app.ts) and [`worker.ts`](../src/worker.ts) call it on SIGINT/SIGTERM and on fatal errors through [`handleShutdown`](../src/shared/globals/helpers/shutdown.ts), with a 10 s cap.
 - Each subclass exposes a typed `add*Job(name, data)` wrapper and is exported as a singleton, for example `export const postQueue = new PostQueue()`.
 
 ## 5.2 Job catalogue
@@ -146,8 +147,11 @@ sequenceDiagram
 
 The recipient's settings are read from **Redis** (`users:{userTo}.notifications`).
 
+`socketIONotificationObject` ([`sockets/notification.ts`](../src/shared/sockets/notification.ts)) is the Socket.IO server in an API process. A worker process has no server, so [`worker.ts`](../src/worker.ts) calls `useRedisEmitter(redisClient)`: the emit is published with `@socket.io/redis-emitter` on the shared Redis client and delivered by the Redis adapter of whichever API process holds the user's socket.
+
 ## 5.6 Operating queues
 
 - Dashboard: `http://localhost:5000/queues`. It lists every queue with failed, active and completed jobs, and lets you retry.
 - Raw keys: `redis-cli --scan --pattern 'bullmq:*'`. Keys under `bull:*` are leftovers from the old Bull queues; BullMQ never reads them and they can be deleted.
 - Failed jobs are not alerted on. Check Bull Board after changing a service.
+- Separate workers: `RUN_WORKERS=false npm run dev` for the API and `make dev-worker` (`npm run dev:worker`) for the jobs. With the API alone, jobs wait in `bullmq:<queue>:wait` until a worker starts.

@@ -105,9 +105,13 @@ class BookmarkQueue extends BaseQueue {
 export const bookmarkQueue: BookmarkQueue = new BookmarkQueue();
 ```
 
+Then import it in [`src/worker.ts`](../src/worker.ts) (`import '@service/queues/bookmark.queue';`), so the separate worker process runs it too. [`worker.test.ts`](../src/test/worker.test.ts) fails until you do.
+
 Remember:
 
-- Jobs run in **every** API process.
+- Jobs run in every process that runs workers: each API process by default, or only the `worker.ts` processes when the API has `RUN_WORKERS=false`.
+- A job that notifies users emits through `socketIONotificationObject`, which works in both kinds of process. Don't import another socket object (`socketIOPostObject` and so on) in a worker or DB service: it is unset in a worker process.
+- Jobs in different queues are not ordered: don't rely on another queue's job having run (for example the post a comment belongs to).
 - Jobs are retried 3 times on failure, so make worker logic **idempotent**. Use `upsert`, `$addToSet`, or `$ne` guards like [`block-user.service.ts`](../src/shared/services/db/block-user.service.ts).
 - A job name must be registered with `processJob`. Otherwise its jobs fail with `No processor registered for job …` after 3 attempts.
 

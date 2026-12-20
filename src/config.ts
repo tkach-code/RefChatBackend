@@ -22,6 +22,7 @@ export class Config {
   public SMTP_PORT: number | undefined;
   public OPS_USERNAME: string | undefined;
   public OPS_PASSWORD: string | undefined;
+  public RUN_WORKERS: boolean;
 
   private readonly DEFAULT_DATABASE_URL = 'mongodb://admin:YH2xFchzgufv@localhost:27017/chat-backend?authSource=admin';
 
@@ -43,6 +44,9 @@ export class Config {
     // Basic auth for /queues, /api-monitoring and /env. Without a password they are open only in development.
     this.OPS_USERNAME = process.env.OPS_USERNAME || 'admin';
     this.OPS_PASSWORD = process.env.OPS_PASSWORD || '';
+    // Whether the API process also runs the BullMQ workers. Set to false when they run in their own
+    // process (src/worker.ts, `npm run start:worker`); the API then only enqueues jobs.
+    this.RUN_WORKERS = process.env.RUN_WORKERS !== 'false';
   }
 
   public createLogger(name: string): bunyan {
