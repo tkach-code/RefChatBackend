@@ -18,9 +18,6 @@ export class ReactionCache extends BaseCache {
   // holds for the user, instead of trusting counters sent by the client.
   public async savePostReactionToCache(key: string, reaction: IReactionDocument, type: string): Promise<IReactions> {
     try {
-      if (!this.client.isOpen) {
-        await this.client.connect();
-      }
       const previous: IReactionDocument | undefined = this.getPreviousReaction(
         await this.client.LRANGE(`reactions:${key}`, 0, -1),
         reaction.username
@@ -43,9 +40,6 @@ export class ReactionCache extends BaseCache {
   // Removes the user's reaction, if any, and decrements its counter.
   public async removePostReactionFromCache(key: string, username: string): Promise<IReactions> {
     try {
-      if (!this.client.isOpen) {
-        await this.client.connect();
-      }
       const previous: IReactionDocument | undefined = this.getPreviousReaction(
         await this.client.LRANGE(`reactions:${key}`, 0, -1),
         username
@@ -72,9 +66,6 @@ export class ReactionCache extends BaseCache {
 
   public async getReactionsFromCache(postId: string): Promise<[IReactionDocument[], number]> {
     try {
-      if (!this.client.isOpen) {
-        await this.client.connect();
-      }
       const reactionsCount: number = await this.client.LLEN(`reactions:${postId}`);
       const response: string[] = await this.client.LRANGE(`reactions:${postId}`, 0, -1);
       const list: IReactionDocument[] = [];
@@ -90,9 +81,6 @@ export class ReactionCache extends BaseCache {
 
   public async getSingleReactionByUsernameFromCache(postId: string, username: string): Promise<[IReactionDocument, number] | []> {
     try {
-      if (!this.client.isOpen) {
-        await this.client.connect();
-      }
       const response: string[] = await this.client.LRANGE(`reactions:${postId}`, 0, -1);
       const list: IReactionDocument[] = [];
       for (const item of response) {

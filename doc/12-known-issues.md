@@ -28,7 +28,6 @@ Links point to the line on GitHub (`#Lnn`).
 |---|---|---|
 | 🟠 | **No production deployment.** The AWS/Terraform setup was removed on 2026-12-20, and how to deploy is still to be decided. It will need MongoDB, Redis, an SMTP server and Openinary (`OPENINARY_URL`, `OPENINARY_PUBLIC_URL`, `OPENINARY_API_KEY`). Media uploaded to Cloudinary before the switch to Openinary was not migrated. Jobs left under the old Bull `bull:*` keys must be drained before the first BullMQ deploy (see [05-queues-and-workers.md](05-queues-and-workers.md)). | [10-configuration-and-deployment.md](10-configuration-and-deployment.md#103-deployment) |
 | 🟠 | Redis is effectively a primary store, but there is no re-hydration from Mongo, so a production Redis needs persistence (AOF or RDB snapshots). | [04-redis-cache.md §4.5](04-redis-cache.md#45-consistency-model) |
-| 🟡 | Every `new XCache()` opens its own Redis connection (dozens per process). Consider one shared client. | [`base.cache.ts`](../src/shared/services/redis/base.cache.ts) |
 | 🟡 | Every API process is also a worker. Heavy jobs compete with request handling. There is no way to run workers separately. | [01-architecture.md §1.5](01-architecture.md#15-process-model) |
 | 🟡 | **`hpp` no longer protects the query string.** Express 5 recomputes `req.query` on every read, so hpp's rewrite of duplicated query parameters is lost (bodies are still protected). No handler reads `req.query` today; if one does, validate arrays there or set a custom `query parser`. | [`setupServer.ts`](../src/setupServer.ts) |
 
@@ -49,13 +48,6 @@ Each of these needs a decision before it can be implemented, so here are the opt
 
 - Keep presence in Redis: a hash `online:<userId>` → connection count (`HINCRBY` on connect and disconnect), or a set per user of socket ids with a TTL refreshed by a heartbeat, so a crashed process does not leave users online forever.
 - Broadcast changes through the Socket.IO Redis adapter, which is already in place.
-
-### One shared Redis client (🟡)
-
-Each `new XCache()` opens its own connection.
-
-- Create the client once (for example in `base.cache.ts` as a module singleton, connected in `setupDatabase.ts`) and let every cache class use it. BullMQ needs its own connections and the Socket.IO adapter needs a pub/sub pair, so those stay separate.
-- Check the `isOpen`/`connect()` guards in each method: with a shared client they can go.
 
 ### Separate worker process (🟡)
 

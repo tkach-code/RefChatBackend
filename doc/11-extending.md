@@ -114,7 +114,7 @@ Remember:
 ## Add a cache class or key
 
 1. Create `src/shared/services/redis/bookmark.cache.ts` with `class BookmarkCache extends BaseCache { constructor() { super('bookmarkCache'); } … }`.
-2. In every method: `if (!this.client.isOpen) await this.client.connect();`, wrap the body in try/catch, `log.error`, and throw `ServerError('Server error. Try again.')`.
+2. Use `this.client` (the shared connection, already connected at startup; don't connect it yourself). In every method, wrap the body in try/catch, `log.error`, and throw `ServerError('Server error. Try again.')`.
 3. Pick a key that follows the scheme in [04-redis-cache.md](04-redis-cache.md#42-key-schema): `bookmarks:{userId}` as a LIST of ids or JSON, or a ZSET if you need ordering or paging.
 4. Serialize objects with `JSON.stringify` and parse with `Helpers.parseJson`.
 5. Use `multi()` for multi-command updates, and **`await multi.exec()`**.

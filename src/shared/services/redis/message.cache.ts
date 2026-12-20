@@ -16,9 +16,6 @@ export class MessageCache extends BaseCache {
 
   public async addChatListToCache(senderId: string, receiverId: string, conversationId: string): Promise<void> {
     try {
-      if (!this.client.isOpen) {
-        await this.client.connect();
-      }
       const userChatList = await this.client.LRANGE(`chatList:${senderId}`, 0, -1);
       if (userChatList.length === 0) {
         await this.client.RPUSH(`chatList:${senderId}`, JSON.stringify({ receiverId, conversationId }));
@@ -36,9 +33,6 @@ export class MessageCache extends BaseCache {
 
   public async addChatMessageToCache(conversationId: string, value: IMessageData): Promise<void> {
     try {
-      if (!this.client.isOpen) {
-        await this.client.connect();
-      }
       await this.client.RPUSH(`messages:${conversationId}`, JSON.stringify(value));
     } catch (error) {
       log.error(error);
@@ -48,9 +42,6 @@ export class MessageCache extends BaseCache {
 
   public async addChatUsersToCache(value: IChatUsers): Promise<IChatUsers[]> {
     try {
-      if (!this.client.isOpen) {
-        await this.client.connect();
-      }
       const users: IChatUsers[] = await this.getChatUsersList();
       const usersIndex: number = findIndex(users, (listItem: IChatUsers) => JSON.stringify(listItem) === JSON.stringify(value));
       let chatUsers: IChatUsers[] = [];
@@ -69,9 +60,6 @@ export class MessageCache extends BaseCache {
 
   public async removeChatUsersFromCache(value: IChatUsers): Promise<IChatUsers[]> {
     try {
-      if (!this.client.isOpen) {
-        await this.client.connect();
-      }
       const users: IChatUsers[] = await this.getChatUsersList();
       const usersIndex: number = findIndex(users, (listItem: IChatUsers) => JSON.stringify(listItem) === JSON.stringify(value));
       let chatUsers: IChatUsers[] = [];
@@ -90,9 +78,6 @@ export class MessageCache extends BaseCache {
 
   public async getUserConversationList(key: string): Promise<IMessageData[]> {
     try {
-      if (!this.client.isOpen) {
-        await this.client.connect();
-      }
       const userChatList: string[] = await this.client.LRANGE(`chatList:${key}`, 0, -1);
       const conversationChatList: IMessageData[] = [];
       for (const item of userChatList) {
@@ -109,9 +94,6 @@ export class MessageCache extends BaseCache {
 
   public async getChatMessagesFromCache(senderId: string, receiverId: string): Promise<IMessageData[]> {
     try {
-      if (!this.client.isOpen) {
-        await this.client.connect();
-      }
       const userChatList: string[] = await this.client.LRANGE(`chatList:${senderId}`, 0, -1);
       const receiver: string = find(userChatList, (listItem: string) => listItem.includes(receiverId)) as string;
       const parsedReceiver: IChatList = Helpers.parseJson(receiver) as IChatList;
@@ -135,9 +117,6 @@ export class MessageCache extends BaseCache {
   // True when the conversation is in the user's chat list.
   public async isConversationInChatList(userId: string, conversationId: string): Promise<boolean> {
     try {
-      if (!this.client.isOpen) {
-        await this.client.connect();
-      }
       const userChatList: string[] = await this.client.LRANGE(`chatList:${userId}`, 0, -1);
       return userChatList.some((item: string) => `${(Helpers.parseJson(item) as IChatList).conversationId}` === conversationId);
     } catch (error) {
@@ -149,9 +128,6 @@ export class MessageCache extends BaseCache {
   // A message from the conversation between the two users, or null when it is not in the cache.
   public async getChatMessageFromCache(senderId: string, receiverId: string, messageId: string): Promise<IMessageData | null> {
     try {
-      if (!this.client.isOpen) {
-        await this.client.connect();
-      }
       const userChatList: string[] = await this.client.LRANGE(`chatList:${senderId}`, 0, -1);
       if (!find(userChatList, (listItem: string) => listItem.includes(receiverId))) {
         return null;
@@ -166,9 +142,6 @@ export class MessageCache extends BaseCache {
 
   public async markMessageAsDeleted(senderId: string, receiverId: string, messageId: string, type: string): Promise<IMessageData> {
     try {
-      if (!this.client.isOpen) {
-        await this.client.connect();
-      }
       const { index, message, receiver } = await this.getMessage(senderId, receiverId, messageId);
       const chatItem = Helpers.parseJson(message) as IMessageData;
       if (type === 'deleteForMe') {
@@ -189,9 +162,6 @@ export class MessageCache extends BaseCache {
 
   public async updateChatMessages(senderId: string, receiverId: string): Promise<IMessageData> {
     try {
-      if (!this.client.isOpen) {
-        await this.client.connect();
-      }
       const userChatList: string[] = await this.client.LRANGE(`chatList:${senderId}`, 0, -1);
       const receiver: string = find(userChatList, (listItem: string) => listItem.includes(receiverId)) as string;
       const parsedReceiver: IChatList = Helpers.parseJson(receiver) as IChatList;
@@ -219,9 +189,6 @@ export class MessageCache extends BaseCache {
     type: 'add' | 'remove'
   ): Promise<IMessageData> {
     try {
-      if (!this.client.isOpen) {
-        await this.client.connect();
-      }
       const messages: string[] = await this.client.LRANGE(`messages:${conversationId}`, 0, -1);
       const messageIndex: number = findIndex(messages, (listItem: string) => listItem.includes(messageId));
       const message: string = (await this.client.LINDEX(`messages:${conversationId}`, messageIndex)) as string;

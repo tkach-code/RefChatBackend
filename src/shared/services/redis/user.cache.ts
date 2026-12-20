@@ -62,9 +62,6 @@ export class UserCache extends BaseCache {
     };
 
     try {
-      if (!this.client.isOpen) {
-        await this.client.connect();
-      }
       await this.client.ZADD('user', { score: parseInt(userUId, 10), value: `${key}` });
       for (const [itemKey, itemValue] of Object.entries(dataToSave)) {
         await this.client.HSET(`users:${key}`, `${itemKey}`, `${itemValue}`);
@@ -77,10 +74,6 @@ export class UserCache extends BaseCache {
 
   public async getUserFromCache(userId: string): Promise<IUserDocument | null> {
     try {
-      if (!this.client.isOpen) {
-        await this.client.connect();
-      }
-
       const response: IUserDocument = (await this.client.HGETALL(`users:${userId}`)) as unknown as IUserDocument;
       // HGETALL returns {} for a missing key: report a cache miss so callers fall back to Mongo.
       if (!response || Object.keys(response).length === 0) {
@@ -111,9 +104,6 @@ export class UserCache extends BaseCache {
 
   public async getUsersFromCache(start: number, end: number, excludedUserKey: string): Promise<IUserDocument[]> {
     try {
-      if (!this.client.isOpen) {
-        await this.client.connect();
-      }
       const response: string[] = await this.client.ZRANGE('user', start, end, { REV: true });
       const multi: ReturnType<typeof this.client.multi> = this.client.multi();
       for (const key of response) {
@@ -151,9 +141,6 @@ export class UserCache extends BaseCache {
 
   public async getRandomUsersFromCache(userId: string, excludedUsername: string): Promise<IUserDocument[]> {
     try {
-      if (!this.client.isOpen) {
-        await this.client.connect();
-      }
       const replies: IUserDocument[] = [];
       const followers: string[] = await this.client.LRANGE(`followers:${userId}`, 0, -1);
       const users: string[] = await this.client.ZRANGE('user', 0, -1);
@@ -193,9 +180,6 @@ export class UserCache extends BaseCache {
 
   public async updateSingleUserItemInCache(userId: string, prop: string, value: UserItem): Promise<IUserDocument | null> {
     try {
-      if (!this.client.isOpen) {
-        await this.client.connect();
-      }
       await this.client.HSET(`users:${userId}`, `${prop}`, JSON.stringify(value));
       const response: IUserDocument = (await this.getUserFromCache(userId)) as IUserDocument;
       return response;
@@ -207,9 +191,6 @@ export class UserCache extends BaseCache {
 
   public async getTotalUsersInCache(): Promise<number> {
     try {
-      if (!this.client.isOpen) {
-        await this.client.connect();
-      }
       const count: number = await this.client.ZCARD('user');
       return count;
     } catch (error) {

@@ -36,13 +36,13 @@ Detailed docs live in [`doc/`](doc/README.md): Redis key schema (`doc/04-redis-c
 
 **Path aliases** are used everywhere instead of relative imports: `@auth`, `@user`, `@post`, `@reaction`, `@comment`, `@follower`, `@notification`, `@image`, `@chat` (→ `src/features/<name>`), plus `@global` (`src/shared/globals`), `@service` (`src/shared/services`), `@socket` (`src/shared/sockets`), `@worker` (`src/shared/workers`), `@root` (`src`). A new alias must be added in **both** `tsconfig.json` `paths` and `jest.config.ts` `moduleNameMapper`.
 
-**Bootstrap**: `src/app.ts` → `setupDatabase.ts` (Mongo, then Redis connect) → `ChatServer` in `setupServer.ts` (security/standard middleware, routes, swagger-stats at `/api-monitoring`, global error handler, Socket.IO with Redis adapter). `src/routes.ts` mounts everything under `/api/v1`; all routes except auth/signout go through `authMiddleware.verifyUser`, which reads a JWT from the cookie session (`req.session.jwt`) and sets `req.currentUser`. Bull Board UI is at `/queues`; health/env/instance routes are mounted at the root.
+**Bootstrap**: `src/app.ts` → `setupDatabase.ts` (Mongo and the shared Redis cache client, awaited before the server starts) → `ChatServer` in `setupServer.ts` (security/standard middleware, routes, swagger-stats at `/api-monitoring`, global error handler, Socket.IO with Redis adapter). `src/routes.ts` mounts everything under `/api/v1`; all routes except auth/signout go through `authMiddleware.verifyUser`, which reads a JWT from the cookie session (`req.session.jwt`) and sets `req.currentUser`. Bull Board UI is at `/queues`; health/env/instance routes are mounted at the root.
 
 **Feature modules** (`src/features/<feature>/`): `controllers/` (classes with methods used as route handlers; tests in `controllers/test/`), `routes/`, `schemes/` (Joi schemas), `models/` (Mongoose), `interfaces/`. Validation is applied with the `@joiValidation(schema)` method decorator (`src/shared/globals/decorators`), which throws `JoiRequestValidationError`. Errors are thrown as `CustomError` subclasses from `@global/helpers/error-handler` (Express 5 forwards errors thrown in async handlers) and serialized by the global handler.
 
 **Write path — cache first, DB async**: controllers generally
 1. emit a Socket.IO event (exported socket objects such as `socketIOPostObject` from `src/shared/sockets/*`),
-2. write to Redis via a cache class in `src/shared/services/redis/` (extends `BaseCache`),
+2. write to Redis via a cache class in `src/shared/services/redis/` (extends `BaseCache`; all share one client, connected at startup, so methods don't connect it),
 3. enqueue a BullMQ job via a queue in `src/shared/services/queues/` (extends `BaseQueue`; 3 attempts, 5s backoff, keys under the `bullmq:` prefix),
 4. respond immediately.
 

@@ -79,7 +79,7 @@ classDiagram
     BaseCache <|-- MessageCache
 ```
 
-**Connection model.** [`BaseCache`](../src/shared/services/redis/base.cache.ts) creates its **own** `createClient({ url: REDIS_HOST })` per instance. Every method starts with `if (!this.client.isOpen) await this.client.connect()`, so connections open lazily. Many modules create their own instances, for example 13× `new UserCache()` across the source tree. Each process therefore opens a few dozen Redis connections. Every method wraps errors as `ServerError` (HTTP 503).
+**Connection model.** Every cache class uses **one shared client** per process, `redisClient` in [`base.cache.ts`](../src/shared/services/redis/base.cache.ts), however many instances are created (for example 13× `new UserCache()`). It is connected once at startup by [`redisConnection.connect()`](../src/shared/services/redis/redis.connection.ts) before the server listens, and closed on shutdown after the queues. While it reconnects, node-redis queues commands in memory. Cache methods never connect the client themselves. Other Redis connections: BullMQ's ioredis connections (about 30 per process) and the Socket.IO adapter's pub/sub pair. Every method wraps errors as `ServerError` (HTTP 503).
 
 ## 4.2 Key schema
 

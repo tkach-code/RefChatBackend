@@ -113,11 +113,15 @@ sequenceDiagram
     participant Redis
 
     App->>Cfg: validateConfig() (warns if OPENINARY_API_KEY is empty)
-    App->>DB: databaseConnection()
-    DB->>Mongo: mongoose.connect(DATABASE_URL)
-    Mongo-->>DB: connected
-    DB->>Redis: redisConnection.connect() (ping)
-    Note over DB,Mongo: on 'disconnected' → connect() again
+    App->>App: handleExit() (uncaughtException, SIGTERM, SIGINT → close queues and Redis, exit)
+    App->>DB: await databaseConnection()
+    par
+        DB->>Mongo: mongoose.connect(DATABASE_URL) (exit 1 on failure)
+    and
+        DB->>Redis: redisConnection.connect() (shared cache client; retries until Redis answers)
+    end
+    Note over DB,Mongo: on 'disconnected' → mongoose.connect again
+    DB-)Redis: reindexPostFeed() (background)
     App->>Srv: new ChatServer(express()).start()
     Srv->>Srv: securityMiddleware (cookie-session, hpp, helmet, cors)
     Srv->>Srv: standardMiddleware (compression, json 50mb, urlencoded)
@@ -127,8 +131,9 @@ sequenceDiagram
     Srv->>Redis: socket.io adapter pub/sub clients connect
     Srv->>Srv: http.listen(5000)
     Srv->>Srv: register socket handlers (post, follower, user, chat, notification, image)
-    App->>App: handleExit() (uncaughtException, SIGTERM, SIGINT → process.exit)
 ```
+
+The server starts listening only after MongoDB and Redis are connected: the cache classes share one Redis client and do not connect it on demand. While Redis is unreachable at startup, the process waits and logs a `redisClient` error for each retry.
 
 Notes:
 

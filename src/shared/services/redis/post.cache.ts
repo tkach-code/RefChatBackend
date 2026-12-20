@@ -72,10 +72,6 @@ export class PostCache extends BaseCache {
     };
 
     try {
-      if (!this.client.isOpen) {
-        await this.client.connect();
-      }
-
       const postCount: (string | null)[] = await this.client.HMGET(`users:${currentUserId}`, 'postsCount');
       const multi: ReturnType<typeof this.client.multi> = this.client.multi();
       const score: number = postScore(createdAt);
@@ -95,10 +91,6 @@ export class PostCache extends BaseCache {
 
   public async getPostsFromCache(key: string, start: number, end: number): Promise<IPostDocument[]> {
     try {
-      if (!this.client.isOpen) {
-        await this.client.connect();
-      }
-
       const reply: string[] = await this.client.ZRANGE(key, start, end, { REV: true });
       const multi: ReturnType<typeof this.client.multi> = this.client.multi();
       for (const value of reply) {
@@ -122,9 +114,6 @@ export class PostCache extends BaseCache {
 
   public async getTotalPostsInCache(): Promise<number> {
     try {
-      if (!this.client.isOpen) {
-        await this.client.connect();
-      }
       const count: number = await this.client.ZCARD('post');
       return count;
     } catch (error) {
@@ -135,10 +124,6 @@ export class PostCache extends BaseCache {
 
   public async getPostsWithImagesFromCache(key: string, start: number, end: number): Promise<IPostDocument[]> {
     try {
-      if (!this.client.isOpen) {
-        await this.client.connect();
-      }
-
       const reply: string[] = await this.client.ZRANGE(key, start, end, { REV: true });
       const multi: ReturnType<typeof this.client.multi> = this.client.multi();
       for (const value of reply) {
@@ -163,10 +148,6 @@ export class PostCache extends BaseCache {
 
   public async getPostsWithVideosFromCache(key: string, start: number, end: number): Promise<IPostDocument[]> {
     try {
-      if (!this.client.isOpen) {
-        await this.client.connect();
-      }
-
       const reply: string[] = await this.client.ZRANGE(key, start, end, { REV: true });
       const multi: ReturnType<typeof this.client.multi> = this.client.multi();
       for (const value of reply) {
@@ -191,10 +172,6 @@ export class PostCache extends BaseCache {
 
   public async getUserPostsFromCache(uId: number): Promise<IPostDocument[]> {
     try {
-      if (!this.client.isOpen) {
-        await this.client.connect();
-      }
-
       const reply: string[] = await this.client.ZRANGE(userPostsKey(uId), 0, -1, { REV: true });
       const multi: ReturnType<typeof this.client.multi> = this.client.multi();
       for (const value of reply) {
@@ -217,9 +194,6 @@ export class PostCache extends BaseCache {
 
   public async getTotalUserPostsInCache(uId: number): Promise<number> {
     try {
-      if (!this.client.isOpen) {
-        await this.client.connect();
-      }
       const count: number = await this.client.ZCARD(userPostsKey(uId));
       return count;
     } catch (error) {
@@ -232,9 +206,6 @@ export class PostCache extends BaseCache {
   // builds the per-author sets. Safe to run more than once and from several processes at the same time.
   public async reindexPostFeed(): Promise<number> {
     try {
-      if (!this.client.isOpen) {
-        await this.client.connect();
-      }
       if (await this.client.EXISTS(FEED_REINDEXED_KEY)) {
         return 0;
       }
@@ -262,9 +233,6 @@ export class PostCache extends BaseCache {
   // The id of the post's author, or null when the post is not in the cache.
   public async getPostOwnerFromCache(key: string): Promise<string | null> {
     try {
-      if (!this.client.isOpen) {
-        await this.client.connect();
-      }
       return (await this.client.HGET(`posts:${key}`, 'userId')) ?? null;
     } catch (error) {
       log.error(error);
@@ -274,9 +242,6 @@ export class PostCache extends BaseCache {
 
   public async deletePostFromCache(key: string, currentUserId: string): Promise<void> {
     try {
-      if (!this.client.isOpen) {
-        await this.client.connect();
-      }
       const [postCount, userUId]: (string | null)[] = await this.client.HMGET(`users:${currentUserId}`, ['postsCount', 'uId']);
       const postUId: string | null = (await this.client.HGET(`posts:${key}`, 'uId')) ?? userUId;
       const multi: ReturnType<typeof this.client.multi> = this.client.multi();
@@ -312,9 +277,6 @@ export class PostCache extends BaseCache {
     };
 
     try {
-      if (!this.client.isOpen) {
-        await this.client.connect();
-      }
       for (const [itemKey, itemValue] of Object.entries(dataToSave)) {
         await this.client.HSET(`posts:${key}`, `${itemKey}`, `${itemValue}`);
       }

@@ -49,7 +49,7 @@ RefChatBackend/
 ├── src/
 │   ├── app.ts                  # entry point: config, DB connect, start ChatServer, process signal handlers
 │   ├── setupServer.ts          # Express middleware, routes, error handler, HTTP + Socket.IO server
-│   ├── setupDatabase.ts        # Mongoose connect (+ reconnect), then Redis connect
+│   ├── setupDatabase.ts        # Mongoose and shared Redis client connect (+ Mongo reconnect)
 │   ├── routes.ts               # mounts every feature router under /api/v1
 │   ├── config.ts               # env → Config singleton, logger factory, Openinary settings
 │   ├── seeds.ts                # seeds fake users through the public /signup endpoint

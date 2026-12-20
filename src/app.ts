@@ -4,19 +4,20 @@ import databaseConnection from '@root/setupDatabase';
 import { config } from '@root/config';
 import Logger from 'bunyan';
 import { closeQueues } from '@service/queues/base.queue';
+import { redisConnection } from '@service/redis/redis.connection';
 
 const SHUTDOWN_TIMEOUT_MS = 10000;
 
 const log: Logger = config.createLogger('app');
 
 class Application {
-  public initialize(): void {
+  public async initialize(): Promise<void> {
     this.loadConfig();
-    databaseConnection();
+    Application.handleExit();
+    await databaseConnection();
     const app: Express = express();
     const server: ChatServer = new ChatServer(app);
     server.start();
-    Application.handleExit();
   }
 
   private loadConfig(): void {
@@ -53,9 +54,14 @@ class Application {
   }
 
   private static shutDownProperly(exitCode: number): void {
-    // Let running queue jobs finish, but don't let a stuck job block the exit.
+    // Let running queue jobs finish, then close the shared cache connection, but don't let a stuck
+    // job block the exit.
     const timeout = new Promise<void>((resolve) => setTimeout(resolve, SHUTDOWN_TIMEOUT_MS).unref());
-    Promise.race([closeQueues(), timeout])
+    const close = async (): Promise<void> => {
+      await closeQueues();
+      await redisConnection.close();
+    };
+    Promise.race([close(), timeout])
       .then(() => {
         log.info('Shutdown complete');
         process.exit(exitCode);
@@ -68,4 +74,7 @@ class Application {
 }
 
 const application: Application = new Application();
-application.initialize();
+application.initialize().catch((error: unknown) => {
+  log.error(error, 'Startup failed');
+  process.exit(1);
+});
