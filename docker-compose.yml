@@ -18,8 +18,8 @@
 # Openinary has no user accounts: it uses the API key it prints on first start.
 #
 # Kong gateway (public entry point, doc/13-api-gateway.md): http://localhost:8000 proxies the API
-# (on port 5000 of the host: npm run dev, or the api container, which publishes that port) and
-# Openinary's public media under /media. Admin API on
+# and Openinary's public media under /media. It picks the API when it starts: the api container
+# when it runs (make app-up), otherwise port 5000 of the host (npm run dev). Admin API on
 # http://localhost:8001 and metrics on http://localhost:8100/metrics, both local only.
 #
 # Matching .env values when the app runs on the host (npm run dev):
@@ -138,7 +138,12 @@ services:
       - '127.0.0.1:8001:8001' # Admin API (read-only in DB-less mode, but POST /config replaces the config)
       - '127.0.0.1:8100:8100' # status API: /status and Prometheus /metrics
     extra_hosts:
-      - 'host.docker.internal:host-gateway' # the API runs on the host (Linux needs this mapping)
+      - 'host.docker.internal:host-gateway' # the API on the host (Linux needs this mapping)
+    depends_on:
+      # Only orders the start when the app profile is on, so that Kong finds the api container.
+      api:
+        condition: service_started
+        required: false
     environment:
       KONG_DATABASE: 'off'
       KONG_DECLARATIVE_CONFIG: /tmp/kong.yml
@@ -155,18 +160,27 @@ services:
       KONG_PROXY_ERROR_LOG: /dev/stderr
       KONG_ADMIN_ACCESS_LOG: /dev/stdout
       KONG_ADMIN_ERROR_LOG: /dev/stderr
-      # Filled into gateway/kong.yml at start (from .env, or these defaults).
-      REFCHAT_API_URL: ${GATEWAY_API_URL:-http://host.docker.internal:5000}
+      # Re-resolve hostnames every 5 s, so a recreated api container (new IP) is found again.
+      KONG_DNS_VALID_TTL: 5
+      # Filled into gateway/kong.yml at start. GATEWAY_API_URL in .env fixes the API's address;
+      # empty, the entrypoint picks the api container when it runs, else port 5000 of the host.
+      REFCHAT_API_URL: ${GATEWAY_API_URL:-}
       REFCHAT_CLIENT_URL: ${CLIENT_URL:-http://localhost:3000}
     volumes:
       - ./gateway/kong.yml:/gateway/kong.yml:ro
-    # Fill in kong.yml, then start Kong; `docker compose run --rm --no-deps kong check` only validates it.
+    # Pick the API, fill in kong.yml, then start Kong; `docker compose run --rm --no-deps kong check`
+    # only validates it. `make app-up` and `make app-down` restart Kong so that it picks again.
     entrypoint:
       - /bin/sh
       - -c
       - |
         set -e
-        sed -e "s|{{API_URL}}|$$REFCHAT_API_URL|g" -e "s|{{CLIENT_URL}}|$$REFCHAT_CLIENT_URL|g" /gateway/kong.yml > /tmp/kong.yml
+        api_url="$$REFCHAT_API_URL"
+        if [ -z "$$api_url" ]; then
+          if getent hosts api > /dev/null; then api_url=http://api:5000; else api_url=http://host.docker.internal:5000; fi
+        fi
+        echo "gateway: the API is at $$api_url"
+        sed -e "s|{{API_URL}}|$$api_url|g" -e "s|{{CLIENT_URL}}|$$REFCHAT_CLIENT_URL|g" /gateway/kong.yml > /tmp/kong.yml
         if [ "$$1" = check ]; then exec kong config parse /tmp/kong.yml; fi
         exec /docker-entrypoint.sh kong docker-start
       - gateway
@@ -178,8 +192,9 @@ services:
       retries: 5
 
   # The backend (API, Socket.IO and the queue workers) built from ./Dockerfile: start it with
-  # `make app-up`. It takes .env, with the service addresses switched to the containers. It uses port
-  # 5000 like `npm run dev` on the host, so run one or the other; Kong reaches either one there.
+  # `make app-up`. It takes .env, with the service addresses switched to the containers. Kong reaches
+  # it over the compose network; port 5000 is published on localhost only, for the ops pages
+  # (/queues, /metrics) and the seeder, so `npm run dev` can't run at the same time.
   api:
     build: .
     image: refchat-api:local
@@ -188,7 +203,7 @@ services:
     init: true # forwards signals and reaps child processes
     restart: unless-stopped
     ports:
-      - '5000:5000'
+      - '127.0.0.1:5000:5000'
     env_file: .env
     environment:
       DATABASE_URL: mongodb://admin:YH2xFchzgufv@mongodb:27017/chat-backend?authSource=admin

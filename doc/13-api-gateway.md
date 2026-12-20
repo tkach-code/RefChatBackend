@@ -31,7 +31,12 @@ The API keeps its own security middleware (helmet, CORS, hpp, the 50 MB body par
 | `media` | `/media/t/` (GET, HEAD) | Openinary `http://openinary:3000/t` | 2000 a minute | — |
 
 - **Which route matches.** The `auth` and `uploads` routes are regular expressions, case-insensitive, with an optional trailing slash, because Express matches paths that way. Kong evaluates regex routes before prefix routes. Once the auth limit is used up, variants such as `/api/v1/SignIn/`, `/API/v1/signin`, `/api/v1//signin`, `/api/v1/sign%69n` and `/api/v1/x/../signin` get a 429 or a 404, never the API. The live test checks this.
-- **The API's address.** Kong reaches the API at `GATEWAY_API_URL`, by default `http://host.docker.internal:5000`: port 5000 of the host, where the API runs (`npm run dev`) or where the `api` container publishes it (`make app-up`). On Linux, compose maps `host.docker.internal` with `extra_hosts`.
+- **The API's address.** Kong picks it when it starts:
+  - `GATEWAY_API_URL` from `.env`, when set;
+  - otherwise `http://api:5000`, the `api` container over the compose network, when it runs (`make app-up`);
+  - otherwise `http://host.docker.internal:5000`, the API on the host (`npm run dev`). On Linux, compose maps `host.docker.internal` with `extra_hosts`.
+
+  Kong logs its choice (`gateway: the API is at ...`). `make app-up` and `make app-down` restart Kong so that it picks again; after any other change, `make gateway-reload`. Kong re-resolves hostnames every 5 seconds (`KONG_DNS_VALID_TTL`), so a recreated container with a new IP is found again.
 - **Media URLs.** With `OPENINARY_PUBLIC_URL=http://localhost:8000/media` (the default in `.env`), the API hands out media URLs through the gateway: `http://localhost:8000/media/t/<path>`. It still uploads to Openinary directly, at `OPENINARY_URL`.
 - **Socket.IO.** Both transports pass through. With one API process no sticky routing is needed. Several API processes behind Kong would need sticky long-polling (a Kong upstream with `hash_on`), or clients that use WebSocket only.
 
@@ -42,7 +47,7 @@ The API keeps its own security middleware (helmet, CORS, hpp, the 50 MB body par
   - Over the limit, Kong answers `429 {"message": "Too many requests: try again later"}` with `Retry-After`.
   - Every response carries `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset` and `X-RateLimit-*-Minute`.
   - Counters live in each Kong node's memory and count per fixed window (the current minute or hour). They reset when Kong restarts, and several Kong nodes would each count apart.
-  - `RateLimit-Remaining` can lag a request behind the actual count. The limit itself held exactly in the live test: request 301 of a minute was refused.
+  - The count is not exact under a fast burst: Kong can let one or two requests past the limit, and `RateLimit-Remaining` can lag a request behind. In the live test the first refusal came at request 301 to 303 of a minute.
 - **Body limits.** Kong answers `413 {"message": "Request size limit exceeded"}` before the body reaches Node.
 - **CORS on Kong's own errors.** Kong's 429 and 413 responses would have no CORS headers, and a browser would report a CORS error instead of the status. So a `response-transformer` on the API service adds `Access-Control-Allow-Origin: <CLIENT_URL>` and `Access-Control-Allow-Credentials: true` to every response that lacks them. The API's own responses already have them and are not changed.
 - **Client IPs.** Kong counts by the address that connects to it. It sends `X-Forwarded-For` to the API, which trusts one proxy hop (`trust proxy` in `setupServer.ts`), so `req.ip` is the same client.
@@ -59,7 +64,7 @@ The API keeps its own security middleware (helmet, CORS, hpp, the 50 MB body par
 
 ## 13.5 Changing the configuration
 
-1. Edit [`gateway/kong.yml`](../gateway/kong.yml). `{{API_URL}}` and `{{CLIENT_URL}}` are filled in when the container starts, from `GATEWAY_API_URL` and `CLIENT_URL` in `.env`.
+1. Edit [`gateway/kong.yml`](../gateway/kong.yml). `{{API_URL}}` (see §13.2) and `{{CLIENT_URL}}` (`CLIENT_URL` in `.env`) are filled in when the container starts.
 2. `make gateway-check` validates the file with Kong's own parser (`kong config parse`).
 3. `make gateway-reload` restarts Kong to load it. A file Kong can't parse stops it from starting, and `docker compose logs kong` says why.
 

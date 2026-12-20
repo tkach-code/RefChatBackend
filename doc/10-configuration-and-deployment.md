@@ -22,7 +22,7 @@ Loaded by `dotenv` in [`src/config.ts`](../src/config.ts) into the `config` sing
 | `OPS_USERNAME`, `OPS_PASSWORD` | HTTP Basic auth for `/queues`, `/metrics` and `/env`. With no password those pages are open in development and return 404 elsewhere | `admin`, `''` |
 | `RUN_WORKERS` | `false`: the API process only enqueues jobs, and [`src/worker.ts`](../src/worker.ts) (`dev:worker` / `start:worker`) runs them. Anything else: the API runs the workers too | `true` |
 | `REDIS_PERSISTENCE_CHECK` | `require`: refuse to start when Redis has neither AOF nor RDB snapshots on, or evicts keys ([04-redis-cache.md §4.5](04-redis-cache.md#45-consistency-model)). `warn`: log it and start, for a Redis that persists in a way the check can't see | `warn` when `NODE_ENV=development`, else `require` |
-| `GATEWAY_API_URL` | Where the Kong gateway reaches the API. Read by docker compose, not by the API ([13-api-gateway.md](13-api-gateway.md)) | `http://host.docker.internal:5000` |
+| `GATEWAY_API_URL` | Where the Kong gateway reaches the API. Read by docker compose, not by the API ([13-api-gateway.md](13-api-gateway.md#132-routes)) | the `api` container when it runs, else `http://host.docker.internal:5000` |
 | `API_URL` | Used only by [`seeds.ts`](../src/seeds.ts) | — |
 
 `config.validateConfig()` runs at startup and throws, listing every missing value, when a **required** variable is unset or empty. The other variables fall back to the defaults above.
@@ -56,14 +56,15 @@ Instead of `npm run dev`, the backend can run in a container: `make app-up` buil
 
 | Command | Does |
 |---|---|
-| `make app-up` | Build the image and start the backend and every service. The API is on `http://localhost:5000`, through the gateway on `http://localhost:8000` |
+| `make app-up` | Build the image, start the backend and every service, and restart Kong so it proxies to the container. Clients use `http://localhost:8000`; `http://localhost:5000` reaches the container directly, from this machine only |
 | `make app-logs` | Follow the backend's logs (bunyan JSON) |
 | `make app-restart` | Recreate the container without rebuilding, so it reads `.env` again (after `make openinary-key`, for example) |
 | `make app-build` | Build the image only |
-| `make app-down` | Stop and remove the backend container; the other services keep running |
+| `make app-down` | Stop and remove the backend container, and restart Kong so it goes back to the API on the host; the other services keep running |
 
 - The container reads `.env`, but compose sets the service addresses to the containers: `DATABASE_URL` (`mongodb:27017`, database `chat-backend`), `REDIS_HOST` (`redis:6379`), `SMTP_HOST`/`SMTP_PORT` (`mailpit:1025`) and `OPENINARY_URL` (`http://openinary:3000`). `OPENINARY_PUBLIC_URL` stays what browsers can reach.
-- It publishes port 5000, the port `npm run dev` uses, so run one or the other. Kong reaches either one at `host.docker.internal:5000`.
+- Kong reaches the container directly over the compose network (`http://api:5000`). `make app-up` and `make app-down` restart Kong, which picks the container when it runs and the API on the host (`npm run dev`) otherwise. Removing the container another way (`docker compose stop api`) leaves Kong answering 502 until `make gateway-reload`.
+- Port 5000 is published on `127.0.0.1` only, for the ops pages (`/queues`, `/metrics`) and the seeder. It is the port `npm run dev` uses, so run one or the other.
 - On fresh data, Openinary prints a new API key: run `make openinary-key`, then `make app-restart`.
 - Code changes need `make app-up` again, which rebuilds the image. There is no watch mode: use `npm run dev` while coding.
 - The image installs packages without install scripts, so `canvas` has no native binary there and the seeder doesn't run in it. `make seed` on the host works against the container (`API_URL=http://localhost:5000/api/v1`).

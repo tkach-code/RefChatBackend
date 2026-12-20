@@ -142,8 +142,9 @@ docker-clean: ## Stop services and DELETE their data in ./.data
 ##@ Backend in Docker (instead of npm run dev; both use port 5000)
 
 .PHONY: app-up
-app-up: ## Build the backend image and start it with all services (API :5000, gateway :8000)
+app-up: ## Build the backend image and start it with all services; Kong (:8000) then proxies to it
 	$(COMPOSE) --profile app up -d --build
+	$(COMPOSE) restart kong
 
 .PHONY: app-build
 app-build: ## Build the backend image only
@@ -158,8 +159,9 @@ app-logs: ## Follow the backend's logs
 	$(COMPOSE) --profile app logs -f api
 
 .PHONY: app-down
-app-down: ## Stop and remove the backend container (the other services keep running)
+app-down: ## Remove the backend container; Kong goes back to the API on the host (npm run dev)
 	$(COMPOSE) --profile app rm --stop --force api
+	$(COMPOSE) restart kong
 
 ##@ Cleanup
 
