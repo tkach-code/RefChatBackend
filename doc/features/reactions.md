@@ -15,7 +15,7 @@
 
 Each user has at most one reaction per post. Reaction types: `like`, `love`, `happy`, `wow`, `sad`, `angry`. Counters are kept in `Post.reactions` (Mongo) and `posts:{id}.reactions` (Redis), and the individual reactions are kept in the `Reaction` collection and the `reactions:{postId}` list.
 
-**The client computes the new counters.** Requests carry `postReactions` (the full `IReactions` object after the change) and `previousReaction` (the type being replaced, or empty).
+**The server computes the counters.** It finds the user's current reaction itself (in `reactions:{postId}` for Redis, in the `Reaction` collection for Mongo), so `previousReaction` and `postReactions` sent by older clients are accepted but ignored. `type` must be one of the six types ([`reaction-counts.ts`](../../src/shared/globals/helpers/reaction-counts.ts)).
 
 ## Add or change a reaction
 
@@ -28,15 +28,16 @@ sequenceDiagram
     participant RQ as reactionQueue
     participant RS as reactionService
     participant M as MongoDB
-    C->>A: POST /post/reaction {userTo, postId, type, previousReaction, postReactions, profilePicture}
+    C->>A: POST /post/reaction {userTo, postId, type, profilePicture}
     A->>RC: savePostReactionToCache
-    Note right of RC: if previousReaction → remove user's old item from reactions:{postId}<br/>LPUSH reactions:{postId} new JSON<br/>HSET posts:{postId}.reactions = postReactions
+    Note right of RC: find the user's old item in reactions:{postId}, LREM it<br/>LPUSH reactions:{postId} new JSON<br/>HSET posts:{postId}.reactions = stored counts −1 old, +1 new
     A->>RQ: addReactionToDB (IReactionJob)
     A-->>C: 200
     RQ->>RS: addReactionDataToDB
+    RS->>M: Reaction.findOne({postId, username}) → existing type
     par
-        RS->>M: Reaction.replaceOne({postId, type: previousReaction, username}, obj, upsert)
-        RS->>M: Post.findOneAndUpdate $inc reactions.{previous} -1, reactions.{type} +1
+        RS->>M: Reaction.replaceOne({postId, username}, obj, upsert)
+        RS->>M: Post.findOneAndUpdate $inc reactions.{existing} -1, reactions.{type} +1
         RS->>RS: userCache.getUserFromCache(userTo)
     end
     opt userTo.notifications.reactions && userTo != userFrom
@@ -50,10 +51,10 @@ Clients also emit the socket event `reaction`, which the server rebroadcasts as 
 
 ## Remove
 
-`DELETE /post/reaction/:postId/:previousReaction/:postReactions`. `postReactions` is a **URL-encoded JSON object** that is passed to `JSON.parse`, so malformed input throws.
+`DELETE /post/reaction/:postId/:previousReaction/:postReactions`. Only `postId` is used; the other two segments are kept so existing clients still match the route.
 
-- Cache: remove the user's reaction from the list, then `HSET` the counters.
-- Queue `removeReactionFromDB` → `Reaction.deleteOne({postId, type, username})` + `$inc reactions.{previous} -1`.
+- Cache: remove the user's reaction from the list and decrement its counter.
+- Queue `removeReactionFromDB` → `Reaction.findOneAndDelete({postId, username})`, then `$inc reactions.{its type} -1` if one was deleted.
 
 ## Reads
 

@@ -25,7 +25,8 @@ export interface IReactions {
 export interface IReactionJob {
   postId: string;
   username: string;
-  previousReaction: string;
+  // Not used by the workers any more: they read the user's current reaction from Mongo.
+  previousReaction?: string;
   userTo?: string;
   userFrom?: string;
   type?: string;

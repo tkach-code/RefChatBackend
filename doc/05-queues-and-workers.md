@@ -91,8 +91,8 @@ The field names are generic. Here is what they mean per job (types live in each 
 | `addPostToDB` | `{ key: userId, value: IPostDocument }` |
 | `updatePostInDB` | `{ key: postId, value: IPostDocument }` |
 | `deletePostFromDB` | `{ keyOne: postId, keyTwo: userId }` |
-| `addReactionToDB` | `IReactionJob { postId, userTo, userFrom, username, type, previousReaction, reactionObject }` |
-| `removeReactionFromDB` | `{ postId, username, previousReaction }` |
+| `addReactionToDB` | `IReactionJob { postId, userTo, userFrom, username, type, reactionObject }` (the worker looks up the user's current reaction) |
+| `removeReactionFromDB` | `{ postId, username }` |
 | `addCommentToDB` | `ICommentJob { postId, userTo, userFrom, username, comment }` |
 | `addFollowerToDB` | `{ keyOne: currentUserId (follower), keyTwo: followeeId, username, followerDocumentId }` |
 | `removeFollowerFromDB` | `{ keyOne: followeeId, keyTwo: followerId }` |

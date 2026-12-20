@@ -47,9 +47,7 @@ describe('AddReaction', () => {
     expect(ReactionCache.prototype.savePostReactionToCache).toHaveBeenCalledWith(
       spy.mock.calls[0][0],
       spy.mock.calls[0][1],
-      spy.mock.calls[0][2],
-      spy.mock.calls[0][3],
-      spy.mock.calls[0][4]
+      spy.mock.calls[0][2]
     );
     expect(reactionQueue.addReactionJob).toHaveBeenCalledWith(reactionSpy.mock.calls[0][0], reactionSpy.mock.calls[0][1]);
     expect(res.status).toHaveBeenCalledWith(200);

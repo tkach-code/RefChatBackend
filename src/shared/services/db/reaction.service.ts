@@ -14,26 +14,23 @@ import { socketIONotificationObject } from '@socket/notification';
 import { userRoom } from '@socket/auth';
 import { notificationTemplate } from '@service/emails/templates/notifications/notification-template';
 import { emailQueue } from '@service/queues/email.queue';
+import { reactionIncrement } from '@global/helpers/reaction-counts';
 
 const userCache: UserCache = new UserCache();
 
 class ReactionService {
   public async addReactionDataToDB(reactionData: IReactionJob): Promise<void> {
-    const { postId, userTo, userFrom, username, type, previousReaction, reactionObject } = reactionData;
-    let updatedReactionObject: IReactionDocument = reactionObject as IReactionDocument;
-    if (previousReaction) {
-      updatedReactionObject = omit(reactionObject, ['_id']) as IReactionDocument;
-    }
+    const { postId, userTo, userFrom, username, type, reactionObject } = reactionData;
+    // The user's current reaction decides what to replace and which counter to decrement.
+    const existing = await ReactionModel.findOne({ postId, username }, { type: 1 }).lean().exec();
+    const updatedReactionObject: IReactionDocument = (existing ? omit(reactionObject, ['_id']) : reactionObject) as IReactionDocument;
     const updatedReaction: [IUserDocument, IReactionDocument, IPostDocument] = (await Promise.all([
       userCache.getUserFromCache(`${userTo}`).then((cached) => cached ?? userService.getUserById(`${userTo}`)),
-      ReactionModel.replaceOne({ postId, type: previousReaction, username }, updatedReactionObject, { upsert: true }),
+      ReactionModel.replaceOne({ postId, username }, updatedReactionObject, { upsert: true }),
       PostModel.findOneAndUpdate(
         { _id: postId },
         {
-          $inc: {
-            [`reactions.${previousReaction}`]: -1,
-            [`reactions.${type}`]: 1
-          }
+          $inc: reactionIncrement(existing?.type, type)
         },
         { returnDocument: 'after' }
       )
@@ -72,18 +69,11 @@ class ReactionService {
   }
 
   public async removeReactionDataFromDB(reactionData: IReactionJob): Promise<void> {
-    const { postId, previousReaction, username } = reactionData;
-    await Promise.all([
-      ReactionModel.deleteOne({ postId, type: previousReaction, username }),
-      PostModel.updateOne(
-        { _id: postId },
-        {
-          $inc: {
-            [`reactions.${previousReaction}`]: -1
-          }
-        }
-      )
-    ]);
+    const { postId, username } = reactionData;
+    const removed = await ReactionModel.findOneAndDelete({ postId, username }).lean().exec();
+    if (removed) {
+      await PostModel.updateOne({ _id: postId }, { $inc: reactionIncrement(removed.type) }).exec();
+    }
   }
 
   public async getPostReactions(query: IQueryReaction, sort: Record<string, 1 | -1>): Promise<[IReactionDocument[], number]> {

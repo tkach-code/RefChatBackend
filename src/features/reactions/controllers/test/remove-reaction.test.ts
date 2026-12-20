@@ -1,4 +1,3 @@
-import { Helpers } from '@global/helpers/helpers';
 import { Request, Response } from 'express';
 import { reactionMockRequest, reactionMockResponse } from '@root/mocks/reactions.mock';
 import { authUserPayload } from '@root/mocks/auth.mock';
@@ -40,13 +39,24 @@ describe('Remove', () => {
     await Remove.prototype.reaction(req, res);
     expect(ReactionCache.prototype.removePostReactionFromCache).toHaveBeenCalledWith(
       '6027f77087c9d9ccb1555268',
-      `${req.currentUser?.username}`,
-      JSON.parse(Helpers.params(req).postReactions)
+      `${req.currentUser?.username}`
     );
     expect(reactionQueue.addReactionJob).toHaveBeenCalledWith(spy.mock.calls[0][0], spy.mock.calls[0][1]);
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({
       message: 'Reaction removed from post'
     });
+  });
+
+  it('should not fail on a malformed postReactions URL segment', async () => {
+    const req: Request = reactionMockRequest({}, {}, authUserPayload, {
+      postId: '6027f77087c9d9ccb1555268',
+      previousReaction: 'like',
+      postReactions: '{not json'
+    }) as Request;
+    const res: Response = reactionMockResponse();
+    jest.spyOn(ReactionCache.prototype, 'removePostReactionFromCache');
+    await Remove.prototype.reaction(req, res);
+    expect(res.status).toHaveBeenCalledWith(200);
   });
 });

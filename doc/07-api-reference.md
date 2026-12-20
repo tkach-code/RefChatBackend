@@ -75,8 +75,8 @@ Feature guide: [features/reactions.md](features/reactions.md)
 | GET | `/post/reactions/:postId` | [`Get.reactions`](../src/features/reactions/controllers/get-reactions.ts) | — | → `{ reactions, count }` |
 | GET | `/post/single/reaction/username/:username/:postId` | `Get.singleReactionByUsername` | — | → `{ reactions: obj, count }` |
 | GET | `/post/reactions/username/:username` | `Get.reactionsByUsername` | — | Mongo only |
-| POST | `/post/reaction` | [`Add.reaction`](../src/features/reactions/controllers/add-reactions.ts) | `addReactionSchema` {userTo, postId, type, previousReaction?, postReactions, profilePicture?} | C, Q `addReactionToDB` (→ notification + email) |
-| DELETE | `/post/reaction/:postId/:previousReaction/:postReactions` | [`Remove.reaction`](../src/features/reactions/controllers/remove-reaction.ts) | — (`postReactions` is **JSON in the URL**) | C, Q `removeReactionFromDB` |
+| POST | `/post/reaction` | [`Add.reaction`](../src/features/reactions/controllers/add-reactions.ts) | `addReactionSchema` {userTo, postId, type (one of the six types), profilePicture?; previousReaction and postReactions are ignored} | C, Q `addReactionToDB` (→ notification + email) |
+| DELETE | `/post/reaction/:postId/:previousReaction/:postReactions` | [`Remove.reaction`](../src/features/reactions/controllers/remove-reaction.ts) | — (only `postId` is used) | C, Q `removeReactionFromDB` |
 
 ## Comments
 

@@ -5,6 +5,7 @@ import { config } from '@root/config';
 import { ServerError } from '@global/helpers/error-handler';
 import { IReactionDocument, IReactions } from '@reaction/interfaces/reaction.interface';
 import { Helpers } from '@global/helpers/helpers';
+import { applyReactionChange } from '@global/helpers/reaction-counts';
 
 const log: Logger = config.createLogger('reactionsCache');
 
@@ -13,48 +14,60 @@ export class ReactionCache extends BaseCache {
     super('reactionsCache');
   }
 
-  public async savePostReactionToCache(
-    key: string,
-    reaction: IReactionDocument,
-    postReactions: IReactions,
-    type: string,
-    previousReaction: string
-  ): Promise<void> {
+  // Adds or replaces the user's reaction. The counters are recomputed here, from the reaction the cache
+  // holds for the user, instead of trusting counters sent by the client.
+  public async savePostReactionToCache(key: string, reaction: IReactionDocument, type: string): Promise<IReactions> {
     try {
       if (!this.client.isOpen) {
         await this.client.connect();
       }
-
-      if (previousReaction) {
-        this.removePostReactionFromCache(key, reaction.username, postReactions);
+      const previous: IReactionDocument | undefined = this.getPreviousReaction(
+        await this.client.LRANGE(`reactions:${key}`, 0, -1),
+        reaction.username
+      );
+      const counts: IReactions = applyReactionChange(await this.getPostReactionCounts(key), previous?.type, type);
+      const multi: ReturnType<typeof this.client.multi> = this.client.multi();
+      if (previous) {
+        multi.LREM(`reactions:${key}`, 1, JSON.stringify(previous));
       }
-
-      if (type) {
-        await this.client.LPUSH(`reactions:${key}`, JSON.stringify(reaction));
-        await this.client.HSET(`posts:${key}`, 'reactions', JSON.stringify(postReactions));
-      }
+      multi.LPUSH(`reactions:${key}`, JSON.stringify(reaction));
+      multi.HSET(`posts:${key}`, 'reactions', JSON.stringify(counts));
+      await multi.exec();
+      return counts;
     } catch (error) {
       log.error(error);
       throw new ServerError('Server error. Try again.');
     }
   }
 
-  public async removePostReactionFromCache(key: string, username: string, postReactions: IReactions): Promise<void> {
+  // Removes the user's reaction, if any, and decrements its counter.
+  public async removePostReactionFromCache(key: string, username: string): Promise<IReactions> {
     try {
       if (!this.client.isOpen) {
         await this.client.connect();
       }
-      const response: string[] = await this.client.LRANGE(`reactions:${key}`, 0, -1);
+      const previous: IReactionDocument | undefined = this.getPreviousReaction(
+        await this.client.LRANGE(`reactions:${key}`, 0, -1),
+        username
+      );
+      const counts: IReactions = applyReactionChange(await this.getPostReactionCounts(key), previous?.type);
       const multi: ReturnType<typeof this.client.multi> = this.client.multi();
-      const userPreviousReaction: IReactionDocument = this.getPreviousReaction(response, username) as IReactionDocument;
-      multi.LREM(`reactions:${key}`, 1, JSON.stringify(userPreviousReaction));
+      if (previous) {
+        multi.LREM(`reactions:${key}`, 1, JSON.stringify(previous));
+      }
+      multi.HSET(`posts:${key}`, 'reactions', JSON.stringify(counts));
       await multi.exec();
-
-      await this.client.HSET(`posts:${key}`, 'reactions', JSON.stringify(postReactions));
+      return counts;
     } catch (error) {
       log.error(error);
       throw new ServerError('Server error. Try again.');
     }
+  }
+
+  private async getPostReactionCounts(key: string): Promise<IReactions | null> {
+    const stored: string | null = await this.client.HGET(`posts:${key}`, 'reactions');
+    const parsed: unknown = stored ? Helpers.parseJson(stored) : null;
+    return parsed && typeof parsed === 'object' ? (parsed as IReactions) : null;
   }
 
   public async getReactionsFromCache(postId: string): Promise<[IReactionDocument[], number]> {

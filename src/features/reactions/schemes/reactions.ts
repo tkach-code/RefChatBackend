@@ -1,4 +1,5 @@
 import Joi, { ObjectSchema } from 'joi';
+import { REACTION_TYPES } from '@global/helpers/reaction-counts';
 
 const addReactionSchema: ObjectSchema = Joi.object().keys({
   userTo: Joi.string().required().messages({
@@ -7,9 +8,13 @@ const addReactionSchema: ObjectSchema = Joi.object().keys({
   postId: Joi.string().required().messages({
     'any.required': 'postId is a required property'
   }),
-  type: Joi.string().required().messages({
-    'any.required': 'Reaction type is a required property'
-  }),
+  type: Joi.string()
+    .valid(...REACTION_TYPES)
+    .required()
+    .messages({
+      'any.required': 'Reaction type is a required property',
+      'any.only': 'Reaction type is not valid'
+    }),
   profilePicture: Joi.string().optional().allow(null, ''),
   previousReaction: Joi.string().optional().allow(null, ''),
   postReactions: Joi.object().optional().allow(null, '')

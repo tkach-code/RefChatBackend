@@ -12,7 +12,8 @@ const reactionCache: ReactionCache = new ReactionCache();
 export class Add {
   @joiValidation(addReactionSchema)
   public async reaction(req: Request, res: Response): Promise<void> {
-    const { userTo, postId, type, previousReaction, postReactions, profilePicture } = req.body;
+    // previousReaction and postReactions from the client are ignored: the server knows the user's current reaction.
+    const { userTo, postId, type, profilePicture } = req.body;
     const reactionObject: IReactionDocument = {
       _id: new ObjectId(),
       postId,
@@ -22,7 +23,7 @@ export class Add {
       profilePicture
     } as IReactionDocument;
 
-    await reactionCache.savePostReactionToCache(postId, reactionObject, postReactions, type, previousReaction);
+    await reactionCache.savePostReactionToCache(postId, reactionObject, type);
 
     const databaseReactionData: IReactionJob = {
       postId,
@@ -30,7 +31,6 @@ export class Add {
       userFrom: req.currentUser!.userId,
       username: req.currentUser!.username,
       type,
-      previousReaction,
       reactionObject
     };
     reactionQueue.addReactionJob('addReactionToDB', databaseReactionData);
