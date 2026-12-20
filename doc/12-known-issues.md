@@ -17,7 +17,7 @@ Links point to the line on GitHub (`#Lnn`).
 |---|---|---|
 | ✅ | ~~**Password-reset tokens never expire.** The expiry is computed as `Date.now() * 60 * 60 * 1000` (a timestamp multiplied, not offset).~~ Fixed 2026-12-20: tokens expire one hour after the request. | [`password.ts`](../src/features/auth/controllers/password.ts) |
 | 🔴 | **All socket events are broadcast to every client**, including chat messages and notifications (`io.emit`). Any connected client can read other users' private messages. Use per-user rooms. | [06-realtime-sockets.md](06-realtime-sockets.md#63-events-server--client) |
-| 🔴 | **No ownership checks.** Users can delete or update any post (`DELETE /post/:postId`), notification, image or chat message by id. | post / notification / image / chat controllers |
+| 🔴 | **No ownership checks.** Users can delete or update any notification, image or chat message by id. Posts fixed 2026-12-20: only the author can update or delete a post (403 otherwise, 404 if it does not exist), see [`post-owner.ts`](../src/features/post/controllers/post-owner.ts). | notification / image / chat controllers |
 | ✅ | ~~`JWT_TOKEN` falls back to `'1234'`, and `validateConfig()` never fails because every value has a default.~~ Fixed 2026-12-20: `JWT_TOKEN`, both cookie keys, `REDIS_HOST` and `CLIENT_URL` are required, and startup fails when one is empty. | [`config.ts`](../src/config.ts) |
 | 🟠 | JWTs have no `exp`. A token taken from a cookie stays valid until the secret is rotated. | [`signin.ts`](../src/features/auth/controllers/signin.ts), [`signup.ts`](../src/features/auth/controllers/signup.ts) |
 | 🟠 | Sockets have no authentication. `setup {userId}` trusts the client. | [`sockets/user.ts`](../src/shared/sockets/user.ts) |

@@ -9,6 +9,7 @@ import { IPostDocument } from '@post/interfaces/post.interface';
 import { IMediaUploadResult, uploadImage, uploadVideo } from '@global/helpers/media-upload';
 import { imageQueue } from '@service/queues/image.queue';
 import { Helpers } from '@global/helpers/helpers';
+import { assertPostOwner } from '@post/controllers/post-owner';
 
 const postCache: PostCache = new PostCache();
 
@@ -17,6 +18,7 @@ export class Update {
   public async posts(req: Request, res: Response): Promise<void> {
     const { post, bgColor, feelings, privacy, gifUrl, imgVersion, imgId, profilePicture } = req.body;
     const { postId } = Helpers.params(req);
+    await assertPostOwner(postId, `${req.currentUser!.userId}`);
     const updatedPost: IPostDocument = {
       post,
       bgColor,
@@ -39,6 +41,7 @@ export class Update {
   @joiValidation(postWithImageSchema)
   public async postWithImage(req: Request, res: Response): Promise<void> {
     const { imgId, imgVersion } = req.body;
+    await assertPostOwner(Helpers.params(req).postId, `${req.currentUser!.userId}`);
     if (imgId && imgVersion) {
       Update.prototype.updatePost(req);
     } else {
@@ -50,6 +53,7 @@ export class Update {
   @joiValidation(postWithVideoSchema)
   public async postWithVideo(req: Request, res: Response): Promise<void> {
     const { videoId, videoVersion } = req.body;
+    await assertPostOwner(Helpers.params(req).postId, `${req.currentUser!.userId}`);
     if (videoId && videoVersion) {
       Update.prototype.updatePost(req);
     } else {

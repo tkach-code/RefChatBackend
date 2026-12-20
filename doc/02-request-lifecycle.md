@@ -77,6 +77,7 @@ Error classes live in [`error-handler.ts`](../src/shared/globals/helpers/error-h
 | `JoiRequestValidationError` | 400 |
 | `BadRequestError` | 400 |
 | `NotAuthorizedError` | 401 |
+| `ForbiddenError` (the resource belongs to another user) | 403 |
 | `NotFoundError` | 404 |
 | `FileTooLargeError` | 413 |
 | `ServerError` (thrown by every cache method on Redis failure) | 503 |

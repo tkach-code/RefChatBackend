@@ -52,6 +52,7 @@ flowchart LR
 
    - Never use `this` inside handlers; call helpers as `Add.prototype.helper(...)`.
    - Throw `BadRequestError` / `NotAuthorizedError` / … from `@global/helpers/error-handler`.
+   - Before changing or deleting a user-owned record, check its owner with `assertOwner(ownerId, req.currentUser!.userId, 'Bookmark')` from [`@global/helpers/ownership`](../src/shared/globals/helpers/ownership.ts) (404 if missing, 403 if someone else's).
    - For reads, use cache first and fall back to the DB service when the result is empty.
    - If other users should see the change live, emit a socket event (see below).
 9. **Routes.** Create `routes/bookmarkRoutes.ts`, copying [`commentRoutes.ts`](../src/features/comments/routes/commentRoutes.ts):

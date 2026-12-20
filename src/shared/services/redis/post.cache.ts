@@ -214,6 +214,19 @@ export class PostCache extends BaseCache {
     }
   }
 
+  // The id of the post's author, or null when the post is not in the cache.
+  public async getPostOwnerFromCache(key: string): Promise<string | null> {
+    try {
+      if (!this.client.isOpen) {
+        await this.client.connect();
+      }
+      return (await this.client.HGET(`posts:${key}`, 'userId')) ?? null;
+    } catch (error) {
+      log.error(error);
+      throw new ServerError('Server error. Try again.');
+    }
+  }
+
   public async deletePostFromCache(key: string, currentUserId: string): Promise<void> {
     try {
       if (!this.client.isOpen) {

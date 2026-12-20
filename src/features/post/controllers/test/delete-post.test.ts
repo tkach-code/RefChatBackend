@@ -10,6 +10,7 @@ import { PostCache } from '@service/redis/post.cache';
 jest.useFakeTimers();
 jest.mock('@service/queues/base.queue');
 jest.mock('@service/redis/post.cache');
+jest.mock('@service/db/post.service');
 
 Object.defineProperties(postServer, {
   socketIOPostObject: {
@@ -21,11 +22,22 @@ Object.defineProperties(postServer, {
 describe('Delete', () => {
   beforeEach(() => {
     jest.restoreAllMocks();
+    jest.spyOn(PostCache.prototype, 'getPostOwnerFromCache').mockResolvedValue(`${authUserPayload.userId}`);
   });
 
   afterEach(() => {
     jest.clearAllMocks();
     jest.clearAllTimers();
+  });
+
+  it('should reject deleting a post owned by another user with 403', async () => {
+    jest.spyOn(PostCache.prototype, 'getPostOwnerFromCache').mockResolvedValue('someone-else');
+    const req: Request = postMockRequest(newPost, authUserPayload, { postId: '12345' }) as Request;
+    const deleteSpy = jest.spyOn(PostCache.prototype, 'deletePostFromCache');
+    jest.spyOn(postQueue, 'addPostJob');
+    await expect(Delete.prototype.post(req, postMockResponse())).rejects.toMatchObject({ statusCode: 403 });
+    expect(deleteSpy).not.toHaveBeenCalled();
+    expect(postQueue.addPostJob).not.toHaveBeenCalled();
   });
 
   it('should send correct json response', async () => {

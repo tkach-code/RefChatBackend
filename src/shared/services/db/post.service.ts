@@ -2,7 +2,7 @@ import { IPostDocument, IGetPostsQuery, IQueryComplete, IQueryDeleted } from '@p
 import { PostModel } from '@post/models/post.schema';
 import { IUserDocument } from '@user/interfaces/user.interface';
 import { UserModel } from '@user/models/user.schema';
-import { Query, UpdateQuery } from 'mongoose';
+import { isValidObjectId, Query, UpdateQuery } from 'mongoose';
 
 class PostService {
   public async addPostToDB(userId: string, createdPost: IPostDocument): Promise<void> {
@@ -27,6 +27,15 @@ class PostService {
   public async postsCount(): Promise<number> {
     const count: number = await PostModel.find({}).countDocuments();
     return count;
+  }
+
+  // The id of the post's author, or null when there is no such post.
+  public async getPostOwner(postId: string): Promise<string | null> {
+    if (!isValidObjectId(postId)) {
+      return null;
+    }
+    const post = await PostModel.findById(postId, { userId: 1 }).lean().exec();
+    return post?.userId ? `${post.userId}` : null;
   }
 
   public async deletePost(postId: string, userId: string): Promise<void> {

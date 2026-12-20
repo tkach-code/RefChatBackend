@@ -8,10 +8,13 @@ import { PostCache } from '@service/redis/post.cache';
 import { postQueue } from '@service/queues/post.queue';
 import { Update } from '@post/controllers/update-post';
 import * as mediaUpload from '@global/helpers/media-upload';
+import { postService } from '@service/db/post.service';
+import { CustomError } from '@global/helpers/error-handler';
 
 jest.useFakeTimers();
 jest.mock('@service/queues/base.queue');
 jest.mock('@service/redis/post.cache');
+jest.mock('@service/db/post.service');
 jest.mock('@global/helpers/media-upload');
 
 Object.defineProperties(postServer, {
@@ -24,6 +27,7 @@ Object.defineProperties(postServer, {
 describe('Update', () => {
   beforeEach(() => {
     jest.restoreAllMocks();
+    jest.spyOn(PostCache.prototype, 'getPostOwnerFromCache').mockResolvedValue(`${authUserPayload.userId}`);
   });
 
   afterEach(() => {
@@ -47,6 +51,25 @@ describe('Update', () => {
       expect(res.json).toHaveBeenCalledWith({
         message: 'Post updated successfully'
       });
+    });
+  });
+
+  describe('ownership', () => {
+    it('should reject updating a post owned by another user with 403', async () => {
+      jest.spyOn(PostCache.prototype, 'getPostOwnerFromCache').mockResolvedValue('someone-else');
+      const req: Request = postMockRequest(updatedPost, authUserPayload, { postId: `${postMockData._id}` }) as Request;
+      const updateSpy = jest.spyOn(PostCache.prototype, 'updatePostInCache');
+      await expect(Update.prototype.posts(req, postMockResponse())).rejects.toMatchObject({ statusCode: 403 });
+      expect(updateSpy).not.toHaveBeenCalled();
+    });
+
+    it('should fall back to Mongo and return 404 when the post does not exist', async () => {
+      jest.spyOn(PostCache.prototype, 'getPostOwnerFromCache').mockResolvedValue(null);
+      jest.spyOn(postService, 'getPostOwner').mockResolvedValue(null);
+      const req: Request = postMockRequest(updatedPost, authUserPayload, { postId: `${postMockData._id}` }) as Request;
+      const error: CustomError = (await Update.prototype.posts(req, postMockResponse()).catch((e: CustomError) => e)) as CustomError;
+      expect(error.statusCode).toEqual(404);
+      expect(postService.getPostOwner).toHaveBeenCalledWith(`${postMockData._id}`);
     });
   });
 
