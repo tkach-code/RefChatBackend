@@ -9,11 +9,11 @@ Loaded by `dotenv` in [`src/config.ts`](../src/config.ts) into the `config` sing
 | Variable | Used for | Default if unset |
 |---|---|---|
 | `DATABASE_URL` | Mongo connection string | `mongodb://admin:YH2xFchzgufv@localhost:27017/chat-backend?authSource=admin` (the local compose login) |
-| `JWT_TOKEN` | JWT signing secret | `'1234'` ⚠ |
+| `JWT_TOKEN` | JWT signing secret | **required** |
 | `NODE_ENV` | `development`/`test` → non-secure cookies | `''` |
-| `SECRET_KEY_ONE`, `SECRET_KEY_TWO` | cookie-session signing keys | `''` |
-| `CLIENT_URL` | CORS origin (HTTP + Socket.IO), reset-password link | `''` |
-| `REDIS_HOST` | Redis URL (`redis://[user:password@]host:6379`) for cache, BullMQ and the Socket.IO adapter. Locally `redis://admin:YH2xFchzgufv@localhost:6379` | `''` |
+| `SECRET_KEY_ONE`, `SECRET_KEY_TWO` | cookie-session signing keys | **required** |
+| `CLIENT_URL` | CORS origin (HTTP + Socket.IO), reset-password link | **required** |
+| `REDIS_HOST` | Redis URL (`redis://[user:password@]host:6379`) for cache, BullMQ and the Socket.IO adapter. Locally `redis://admin:YH2xFchzgufv@localhost:6379` | **required** |
 | `OPENINARY_URL` | Openinary API the server uploads to | `http://localhost:4000` |
 | `OPENINARY_PUBLIC_URL` | Base URL clients load media from (`{base}/t/{path}`), when it differs from `OPENINARY_URL` | `OPENINARY_URL` |
 | `OPENINARY_API_KEY` | Openinary API key (`make openinary-key` fills it in locally); empty → startup warning, uploads fail with 503 | `''` |
@@ -21,9 +21,9 @@ Loaded by `dotenv` in [`src/config.ts`](../src/config.ts) into the `config` sing
 | `SMTP_HOST`, `SMTP_PORT` | Mailpit SMTP server (all environments) | `localhost`, `1025` |
 | `API_URL` | Used only by [`seeds.ts`](../src/seeds.ts) | — |
 
-`config.validateConfig()` throws only when a value is `undefined`. Every field falls back to a default, so **it never throws**, and missing variables show up later as runtime failures.
+`config.validateConfig()` runs at startup and throws, listing every missing value, when a **required** variable is unset or empty. The other variables fall back to the defaults above.
 
-To add a variable: add a property and a constructor assignment in `Config`, add it to `.env.development.example`, and add it to the deployed `.env.develop` (see below).
+To add a variable: add a property and a constructor assignment in `Config` (and its name to `REQUIRED_KEYS` if it has no safe default), add it to `.env.development.example`, and add it to the deployed `.env.develop` (see below).
 
 ## 10.2 Local development
 

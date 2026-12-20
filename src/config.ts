@@ -3,7 +3,10 @@ import bunyan from 'bunyan';
 
 dotenv.config({ quiet: true });
 
-class Config {
+// Settings with no safe default: the server refuses to start without them.
+const REQUIRED_KEYS = ['JWT_TOKEN', 'SECRET_KEY_ONE', 'SECRET_KEY_TWO', 'REDIS_HOST', 'CLIENT_URL'] as const;
+
+export class Config {
   public DATABASE_URL: string | undefined;
   public JWT_TOKEN: string | undefined;
   public NODE_ENV: string | undefined;
@@ -22,7 +25,7 @@ class Config {
 
   constructor() {
     this.DATABASE_URL = process.env.DATABASE_URL || this.DEFAULT_DATABASE_URL;
-    this.JWT_TOKEN = process.env.JWT_TOKEN || '1234';
+    this.JWT_TOKEN = process.env.JWT_TOKEN || '';
     this.NODE_ENV = process.env.NODE_ENV || '';
     this.SECRET_KEY_ONE = process.env.SECRET_KEY_ONE || '';
     this.SECRET_KEY_TWO = process.env.SECRET_KEY_TWO || '';
@@ -42,10 +45,9 @@ class Config {
   }
 
   public validateConfig(): void {
-    for (const [key, value] of Object.entries(this)) {
-      if (value === undefined) {
-        throw new Error(`Configuration ${key} is undefined.`);
-      }
+    const missing: string[] = REQUIRED_KEYS.filter((key) => !this[key]);
+    if (missing.length) {
+      throw new Error(`Missing required configuration: ${missing.join(', ')}. Set them in .env.`);
     }
   }
 }
