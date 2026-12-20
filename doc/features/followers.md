@@ -39,7 +39,7 @@ sequenceDiagram
     C->>A: PUT /user/follow/:followeeId
     A->>FC: HINCRBY users:{followee}.followersCount +1, users:{me}.followingCount +1
     A->>UC: get followee + me from cache
-    A->>IO: emit('add follower', followeeData)
+    A->>IO: emit('add follower', followeeData) to all but users across a block with the followee
     A->>FC: LPUSH following:{me} followee, LPUSH followers:{followee} me
     A->>FQ: addFollowerToDB {keyOne: me, keyTwo: followee, username, followerDocumentId}
     A-->>C: 200

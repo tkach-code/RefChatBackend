@@ -36,7 +36,7 @@ These are all the same `io` instance under different names. The references are a
 
 ## 6.3 Events: server → client
 
-Private events go only to the rooms of the users involved: `io.to(userRoom(id))` (one user) or `io.to(chatRooms(senderId, receiverId))` (both people in a conversation). Post events go to the post's audience ([13-privacy-and-blocking.md](13-privacy-and-blocking.md): `emitToAudience`), and `update user` to everyone except users in a block with that user. The remaining public social events are still broadcast with `io.emit`. Each socket joins `user:<userId>` on connect (see [Authentication](#authentication)), so a user with several tabs open gets the event in each of them.
+Private events go only to the rooms of the users involved: `io.to(userRoom(id))` (one user) or `io.to(chatRooms(senderId, receiverId))` (both people in a conversation). Post events go to the post's audience ([13-privacy-and-blocking.md](13-privacy-and-blocking.md): `emitToAudience`). Events about a user (`update user`, `add follower`, `remove follower`, `delete image`) go to everyone except users in a block with that user, and users in a block get their own `user online` list. Nothing is sent with a plain `io.emit` to every socket except `user online` when nobody online is in a block. Each socket joins `user:<userId>` on connect (see [Authentication](#authentication)), so a user with several tabs open gets the event in each of them.
 
 | Event | Payload | Delivered to | Emitted from |
 |---|---|---|---|
@@ -45,12 +45,12 @@ Private events go only to the rooms of the users involved: `io.to(userRoom(id))`
 | `delete post` | `postId` | everyone | [delete-post](../src/features/post/controllers/delete-post.ts) |
 | `update like` | `IReactionDocument` | who may see the post, minus users in a block with the sender | relay of client `reaction` (dropped if the sender may not see the post) |
 | `update comment` | `ICommentDocument` | as `update like` | relay of client `comment` |
-| `add follower` | `IFollowerData` (the followee; `userProfile` is the public view) | everyone | [follower-user](../src/features/followers/controllers/follower-user.ts) |
-| `remove follower` | `IFollowers` | everyone | relay of client `unfollow user` |
-| `user online` | `string[]` of user ids online in **any** process | everyone | on `setup` / `disconnect`, and when a dead process's sockets are swept |
+| `add follower` | `IFollowerData` (the followee; `userProfile` is the public view) | everyone except users in a block with the followee | [follower-user](../src/features/followers/controllers/follower-user.ts) |
+| `remove follower` | `{ userId }` (only the id is passed on) | everyone except users in a block with the sender or with `userId` | relay of client `unfollow user` |
+| `user online` | `string[]` of user ids online in **any** process | everyone; a user who is or was in a block gets their own list without the users hidden from them | on `setup` / `disconnect`, when a dead process's sockets are swept, and to the two users right after a block or unblock |
 | `blocked user id` / `unblocked user id` | `ISocketData { blockedUser, blockedBy }` | `blockedBy` only (the blocker's other tabs); the blocked user is not told | relays of `block user` / `unblock user` |
 | `update user` | the user, or `{ bgImageId, bgImageVersion, userId: user }` | the user's own sockets get `ownUser`; everyone else except users in a block with the user gets `publicUser` ([13.4](13-privacy-and-blocking.md#134-what-users-see-of-each-other)) | [add-image](../src/features/images/controllers/add-image.ts) |
-| `delete image` | image id | everyone | [delete-image](../src/features/images/controllers/delete-image.ts) |
+| `delete image` | image id | everyone except users in a block with the owner | [delete-image](../src/features/images/controllers/delete-image.ts) |
 | `insert notification` | `INotificationDocument[]`, `{ userTo }` | `userTo` | comment, reaction and follower services |
 | `update notification` | `notificationId` | the recipient | [update-notification](../src/features/notifications/controllers/update-notification.ts) |
 | `delete notification` | `notificationId` | the recipient | [delete-notification](../src/features/notifications/controllers/delete-notification.ts) |
@@ -59,8 +59,8 @@ Private events go only to the rooms of the users involved: `io.to(userRoom(id))`
 | `message read` | `IMessageData` | sender and receiver | [update-chat-message](../src/features/chat/controllers/update-chat-message.ts) (mark-as-read) |
 | `message deleted` | `IMessageData` | sender and receiver | [delete-chat-message](../src/features/chat/controllers/delete-chat-message.ts) |
 | `message reaction` | `IMessageData` | sender and receiver | [add-message-reaction](../src/features/chat/controllers/add-message-reaction.ts) |
-| `add chat users` | `IChatUsers[]` (usernames) | everyone | add chat users |
-| `remove chat users` | `IChatUsers[]` (usernames) | everyone | remove chat users |
+| `add chat users` | `IChatUsers[]` (usernames): the pairs that include the receiver | the two users of the pair | add chat users |
+| `remove chat users` | as `add chat users` | the two users of the pair; not the other user across a block | remove chat users |
 
 ## 6.4 Events: client → server
 
@@ -71,7 +71,7 @@ Private events go only to the rooms of the users involved: `io.to(userRoom(id))`
 | `block user` / `unblock user` | `ISocketData` | `SocketIOUserHandler` | relayed as `blocked user id` / `unblocked user id` to the sender's own sockets only; ignored unless `blockedBy` is the sender |
 | `reaction` | `IReactionDocument` (needs `postId`) | `SocketIOPostHandler` | relayed as `update like` to the post's audience |
 | `comment` | `ICommentDocument` (needs `postId`) | `SocketIOPostHandler` | relayed as `update comment` to the post's audience |
-| `unfollow user` | `IFollowers` | `SocketIOFollowerHandler` | rebroadcast as `remove follower` |
+| `unfollow user` | `IFollowers` | `SocketIOFollowerHandler` | relayed as `remove follower` (see above); dropped when `userId` is not an id or is across a block from the sender |
 
 ## 6.5 Flow example: online presence
 
@@ -98,6 +98,7 @@ Presence is kept in Redis by [`PresenceCache`](../src/shared/services/redis/pres
 - **Heartbeat:** every 10 s each process refreshes `{presence}:alive:<instanceId>` (TTL 30 s) and checks the other registered processes. When a process's heartbeat has expired (it crashed or was killed), the first process to notice takes its sockets out of the counts and broadcasts the new list. So a crashed process's users go offline within about 30–40 s.
 - **Recovery:** if a process finds on its heartbeat that it is no longer registered (it was swept after a long pause, or Redis lost its data), it counts its own sockets again.
 - **Shutdown:** `stopPresence()` in the shutdown handler removes the process's sockets before the queues and Redis close.
+- **Blocks:** the diagram shows the common case, one list for everyone. Users who are or were in a block are in the Redis set `users:inBlocks`, which the block script adds both users to. Each broadcast checks the online users against it (`SMISMEMBER`). It sends the shared list to everyone else (`io.except` their rooms), and each of them their own list without the users hidden from them. A block or unblock sends the two users a fresh list at once (`sendOnlineUsersTo`). The set is never pruned, so a user whose blocks were all lifted gets their own list, which is then the whole list.
 - Broadcasts from two processes can cross, so a client can briefly hold a list one change behind; the next change corrects it.
 
 ## 6.6 Adding a socket event

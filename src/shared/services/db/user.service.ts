@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import { indexOf } from 'lodash';
 import { followerService } from '@service/db/follower.service';
 import { AuthModel } from '@auth/models/auth.schema';
+import { Helpers } from '@global/helpers/helpers';
 
 class UserService {
   public async addUserData(data: IUserDocument): Promise<void> {
@@ -53,6 +54,15 @@ class UserService {
       { $project: this.aggregateProject() }
     ]);
     return users[0];
+  }
+
+  /** The id of the user with this username (usernames are stored as firstLetterUppercase), or null. */
+  public async getUserIdByUsername(username: string): Promise<string | null> {
+    const auth = await AuthModel.findOne({ username: Helpers.firstLetterUppercase(username) }, { _id: 1 })
+      .lean()
+      .exec();
+    const user = auth ? await UserModel.findOne({ authId: auth._id }, { _id: 1 }).lean().exec() : null;
+    return user ? `${user._id}` : null;
   }
 
   public async getUserByAuthId(authId: string): Promise<IUserDocument> {

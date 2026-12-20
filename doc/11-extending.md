@@ -127,11 +127,16 @@ Remember:
 
 ## Add a socket event
 
-**Server → client** (most common): import an existing emitter and emit after the cache write.
+**Server → client** (most common): import an existing emitter and emit after the cache write, only to the users who may see the event ([13-privacy-and-blocking.md](13-privacy-and-blocking.md)). Don't use a plain `io.emit`: it reaches every socket, including users in a block.
 
 ```ts
 import { socketIOPostObject } from '@socket/post';
-socketIOPostObject.emit('add bookmark', data);
+import { emitToAudience, postAudience, userAudience } from '@global/helpers/visibility';
+import { userRoom } from '@socket/auth';
+
+emitToAudience(socketIOPostObject, await postAudience(post), 'add bookmark', data); // about a post
+emitToAudience(socketIOPostObject, await userAudience(userId), 'profile viewed', data); // about a user
+socketIOPostObject.to(userRoom(userId)).emit('bookmark saved', data); // for one user only
 ```
 
 To give a new domain its own handler:

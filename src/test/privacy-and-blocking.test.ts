@@ -4,7 +4,15 @@ import { Server, Socket } from 'socket.io';
 import { authUserPayload } from '@root/mocks/auth.mock';
 import { testViewer } from '@root/mocks/visibility.mock';
 import { chatMessage } from '@root/mocks/chat.mock';
-import { assertCanSeePost, getViewer, hiddenUserIds, isBlockedBetween, postAudience, withVisibleCounts } from '@global/helpers/visibility';
+import {
+  assertCanSeePost,
+  getViewer,
+  hiddenUserIds,
+  isBlockedBetween,
+  postAudience,
+  userAudience,
+  withVisibleCounts
+} from '@global/helpers/visibility';
 import { NotFoundError } from '@global/helpers/error-handler';
 import { Add as AddFollower } from '@follower/controllers/follower-user';
 import { AddUser } from '@follower/controllers/block-user';
@@ -30,6 +38,10 @@ import { reactionQueue } from '@service/queues/reaction.queue';
 import { chatQueue } from '@service/queues/chat.queue';
 import { postQueue } from '@service/queues/post.queue';
 import * as postServer from '@socket/post';
+import * as followerServer from '@socket/follower';
+import * as imageServer from '@socket/image';
+import { Delete as DeleteImage } from '@image/controllers/delete-image';
+import { imageService } from '@service/db/image.service';
 import { IMessageData } from '@chat/interfaces/chat.interface';
 import { ICommentDocument } from '@comment/interfaces/comment.interface';
 import { IPostDocument } from '@post/interfaces/post.interface';
@@ -45,6 +57,8 @@ jest.mock('@service/redis/user.cache');
 jest.mock('@global/helpers/visibility', () => jest.requireActual('@root/mocks/visibility.mock').visibilityMock());
 
 new postServer.SocketIOPostHandler(new Server());
+new followerServer.SocketIOFollowerHandler(new Server());
+new imageServer.SocketIOImageHandler().listen(new Server());
 
 const ME = `${authUserPayload.userId}`;
 const OTHER = '6064861bc25eaa5a5d2f9bf4';
@@ -291,6 +305,60 @@ describe('privacy and blocking', () => {
       await relay({ postId: POST_ID, type: 'like' });
       expect(postServer.socketIOPostObject.except).toHaveBeenCalledWith([`user:${OTHER}`]);
       expect(emit).toHaveBeenCalledWith('update like', { postId: POST_ID, type: 'like' });
+    });
+  });
+
+  describe('user events', () => {
+    afterEach(() => {
+      jest.mocked(hiddenUserIds).mockImplementation(async () => new Set<string>());
+    });
+
+    it('should send add follower only to users who may see the followed user', async () => {
+      jest.mocked(userAudience).mockResolvedValueOnce({ allExcept: [BLOCKED_ID] });
+      jest.spyOn(FollowerCache.prototype, 'isInListInCache').mockResolvedValue(false);
+      jest.spyOn(UserCache.prototype, 'getUserFromCache').mockResolvedValue({ _id: OTHER, username: 'Other' } as any);
+      const emit = jest.fn();
+      jest.spyOn(followerServer.socketIOFollowerObject, 'except').mockReturnValue({ emit } as never);
+      await AddFollower.prototype.follower(request({ params: { followerId: OTHER } }), response());
+      expect(userAudience).toHaveBeenCalledWith(OTHER);
+      expect(followerServer.socketIOFollowerObject.except).toHaveBeenCalledWith([`user:${BLOCKED_ID}`]);
+      expect(emit).toHaveBeenCalledWith('add follower', expect.objectContaining({ username: 'Other' }));
+    });
+
+    it('should send delete image only to users who may see the owner', async () => {
+      jest.mocked(userAudience).mockResolvedValueOnce({ allExcept: [BLOCKED_ID] });
+      jest.spyOn(imageService, 'getImageOwner').mockResolvedValue(ME);
+      const emit = jest.fn();
+      jest.spyOn(imageServer.socketIOImageObject, 'except').mockReturnValue({ emit } as never);
+      await DeleteImage.prototype.image(request({ params: { imageId: POST_ID } }), response());
+      expect(userAudience).toHaveBeenCalledWith(ME);
+      expect(emit).toHaveBeenCalledWith('delete image', POST_ID);
+    });
+
+    // relay is private: it is what the 'unfollow user' socket listener calls.
+    const unfollowRelay = (data: unknown): Promise<void> =>
+      (new followerServer.SocketIOFollowerHandler(followerServer.socketIOFollowerObject) as any).relay(
+        { data: { user: authUserPayload } } as unknown as Socket,
+        data
+      );
+
+    it('should relay an unfollow, with only the user id, to users hidden from neither user', async () => {
+      jest.mocked(hiddenUserIds).mockImplementation(async (id: string) => new Set(id === ME ? [BLOCKED_ID] : [POST_ID]));
+      const emit = jest.fn();
+      jest.spyOn(followerServer.socketIOFollowerObject, 'except').mockReturnValue({ emit } as never);
+      await unfollowRelay({ userId: OTHER, extra: 'dropped' });
+      expect(followerServer.socketIOFollowerObject.except).toHaveBeenCalledWith([`user:${BLOCKED_ID}`, `user:${POST_ID}`]);
+      expect(emit).toHaveBeenCalledWith('remove follower', { userId: OTHER });
+    });
+
+    it('should drop an unfollow relay that is invalid or about a user across a block', async () => {
+      jest.mocked(hiddenUserIds).mockImplementation(async () => new Set([OTHER]));
+      jest.spyOn(followerServer.socketIOFollowerObject, 'emit');
+      jest.spyOn(followerServer.socketIOFollowerObject, 'except');
+      await unfollowRelay({ userId: 'not-an-id' });
+      await unfollowRelay({ userId: OTHER });
+      expect(followerServer.socketIOFollowerObject.emit).not.toHaveBeenCalled();
+      expect(followerServer.socketIOFollowerObject.except).not.toHaveBeenCalled();
     });
   });
 });

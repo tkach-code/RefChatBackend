@@ -6,6 +6,8 @@ import { config } from '@root/config';
 import { ISocketData } from '@user/interfaces/user.interface';
 import { socketUser, userRoom } from '@socket/auth';
 import { PresenceCache } from '@service/redis/presence.cache';
+import { FollowerCache } from '@service/redis/follower.cache';
+import { emitToAudience, hiddenUserIds } from '@global/helpers/visibility';
 
 export let socketIOUserObject: Server;
 
@@ -19,6 +21,7 @@ const INSTANCE_TTL_SECONDS = 30;
 
 const instanceId = `${os.hostname()}:${process.pid}:${randomUUID()}`;
 const presenceCache: PresenceCache = new PresenceCache();
+const followerCache: FollowerCache = new FollowerCache();
 // Sockets of this process that sent `setup` (socketId -> userId), to count them again if this
 // process was swept or Redis lost its data.
 const localSockets: Map<string, string> = new Map();
@@ -114,8 +117,45 @@ export class SocketIOUserHandler {
   }
 }
 
+// Users in a block (doc/13-privacy-and-blocking.md) get the list without the users hidden from them;
+// everyone else, nearly everyone, shares one list.
 async function broadcastOnlineUsers(io: Server): Promise<void> {
-  io.emit('user online', await presenceCache.getOnlineUsers());
+  const online: string[] = await presenceCache.getOnlineUsers();
+  const inBlocks: string[] = await followerCache.usersInBlocks(online);
+  emitToAudience(io, { allExcept: inBlocks }, 'user online', online);
+  await sendOwnOnlineLists(io, inBlocks, online);
+}
+
+async function sendOwnOnlineLists(io: Server, userIds: string[], online: string[]): Promise<void> {
+  await Promise.all(
+    userIds.map(async (userId) => {
+      const hidden: Set<string> = await hiddenUserIds(userId);
+      io.to(userRoom(userId)).emit(
+        'user online',
+        online.filter((id) => !hidden.has(id))
+      );
+    })
+  );
+}
+
+/**
+ * Sends these users, if online, their online list now: a block or unblock changed whom they may see.
+ * Errors are only logged.
+ */
+export async function sendOnlineUsersTo(userIds: string[]): Promise<void> {
+  if (!socketIOUserObject) {
+    return;
+  }
+  try {
+    const online: string[] = await presenceCache.getOnlineUsers();
+    await sendOwnOnlineLists(
+      socketIOUserObject,
+      userIds.filter((id) => online.includes(id)),
+      online
+    );
+  } catch (error) {
+    log.error(error, 'Sending the online list failed');
+  }
 }
 
 /** On shutdown: stops the heartbeat and takes this process's sockets out of the online list. */

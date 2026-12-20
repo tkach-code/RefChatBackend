@@ -26,7 +26,7 @@ The rules live in one module, [`visibility.ts`](../src/shared/globals/helpers/vi
 | Comments, reactions | commenting or reacting on the other's posts answers **404** (`Post not found`). Their comments and reactions on *any* post are hidden from each other, including from `/post/commentsnames`, the reaction count and `/post/reactions/username/:username`. A post's `commentsCount` and `reactions` counters leave them out too. |
 | Following | `PUT /user/follow/:id` answers **404**. Blocking ends any follow between the two, in both directions, with the counts. |
 | Chat | sending a message, reading the messages (`GET /chat/message/user/:receiverId`) and reacting to a message answer **403** (`You cannot message this user`). The conversation is left out of both chat lists. |
-| Live events | `add post`, `update post`, the `update like`/`update comment` relays and `update user` do not reach the other user |
+| Live events | `add post`, `update post`, the `update like`/`update comment` relays, `update user`, `add follower`, `remove follower` and `delete image` do not reach the other user. Each gets an online list (`user online`) without the other, a fresh one right after the block or unblock. Chat-window events (`add/remove chat users`) go only to the two users of a pair. |
 
 The blocked user gets no notification and never sees `blockedBy` (§13.4), and unblocking restores visibility. If both users blocked each other, both must unblock.
 
@@ -94,4 +94,4 @@ The cached user hash and the Mongo user hold private fields: the email, the bloc
 
 ## 13.5 Not covered
 
-See [12-known-issues.md](12-known-issues.md#privacy-and-blocking-gaps) for what the rules do not reach yet: online presence, a few broadcasts, and the counters inside `update post` events.
+See [12-known-issues.md](12-known-issues.md#privacy-and-blocking-gaps) for what the rules do not reach yet: old notifications, and the counters inside `update post` events.

@@ -11,7 +11,7 @@ import { socketIOFollowerObject } from '@socket/follower';
 import { followerQueue } from '@service/queues/follower.queue';
 import { Helpers } from '@global/helpers/helpers';
 import { BadRequestError, NotFoundError } from '@global/helpers/error-handler';
-import { isBlockedBetween } from '@global/helpers/visibility';
+import { emitToAudience, isBlockedBetween, userAudience } from '@global/helpers/visibility';
 import { followerService } from '@service/db/follower.service';
 import { publicUser } from '@global/helpers/user-view';
 
@@ -47,7 +47,8 @@ export class Add {
 
     const followerObjectId: ObjectId = new ObjectId();
     const addFolloweeData: IFollowerData = Add.prototype.userData(response[0]);
-    socketIOFollowerObject.emit('add follower', addFolloweeData);
+    // To the users who may see the followed user.
+    emitToAudience(socketIOFollowerObject, await userAudience(`${followerId}`), 'add follower', addFolloweeData);
 
     const addFollowerToCache: Promise<void> = followerCache.saveFollowerToCache(`following:${req.currentUser!.userId}`, `${followerId}`);
     const addFolloweeToCache: Promise<void> = followerCache.saveFollowerToCache(`followers:${followerId}`, `${req.currentUser!.userId}`);

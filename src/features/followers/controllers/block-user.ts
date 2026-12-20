@@ -6,6 +6,7 @@ import { blockedUserQueue } from '@service/queues/blocked.queue';
 import { Helpers } from '@global/helpers/helpers';
 import { BadRequestError } from '@global/helpers/error-handler';
 import { removeFollow } from '@follower/controllers/unfollow-user';
+import { sendOnlineUsersTo } from '@socket/user';
 
 const followerCache: FollowerCache = new FollowerCache();
 
@@ -17,6 +18,7 @@ export class AddUser {
     const userId = `${req.currentUser!.userId}`;
     await AddUser.prototype.updateBlockedUser(followerId, userId, 'block');
     await Promise.all([removeFollow(userId, followerId), removeFollow(followerId, userId)]);
+    void sendOnlineUsersTo([userId, followerId]);
     blockedUserQueue.addBlockedUserJob('addBlockedUserToDB', { keyOne: userId, keyTwo: followerId, type: 'block' });
     res.status(HTTP_STATUS.OK).json({ message: 'User blocked' });
   }
@@ -25,6 +27,7 @@ export class AddUser {
     const followerId: string = AddUser.prototype.otherUser(req);
     const userId = `${req.currentUser!.userId}`;
     await AddUser.prototype.updateBlockedUser(followerId, userId, 'unblock');
+    void sendOnlineUsersTo([userId, followerId]);
     blockedUserQueue.addBlockedUserJob('removeBlockedUserFromDB', { keyOne: userId, keyTwo: followerId, type: 'unblock' });
     res.status(HTTP_STATUS.OK).json({ message: 'User unblocked' });
   }

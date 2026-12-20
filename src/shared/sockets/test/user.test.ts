@@ -1,8 +1,12 @@
 import { Server, Socket } from 'socket.io';
 import { PresenceCache } from '@service/redis/presence.cache';
-import { SocketIOUserHandler, stopPresence } from '@socket/user';
+import { FollowerCache } from '@service/redis/follower.cache';
+import { hiddenUserIds } from '@global/helpers/visibility';
+import { sendOnlineUsersTo, SocketIOUserHandler, stopPresence } from '@socket/user';
 
 jest.mock('@service/redis/presence.cache');
+jest.mock('@service/redis/follower.cache');
+jest.mock('@global/helpers/visibility', () => jest.requireActual('@root/mocks/visibility.mock').visibilityMock());
 
 type Handler = (...args: unknown[]) => void;
 
@@ -15,7 +19,8 @@ const fakeIo = () => {
       if (event === 'connection') onConnection = handler;
     }),
     emit: jest.fn(),
-    to: jest.fn().mockReturnThis()
+    to: jest.fn().mockReturnThis(),
+    except: jest.fn().mockReturnThis()
   };
   const connect = (socketId: string, userId: string) => {
     const handlers: Record<string, Handler> = {};
@@ -42,6 +47,8 @@ describe('SocketIOUserHandler presence', () => {
     jest.spyOn(PresenceCache.prototype, 'removeConnection').mockResolvedValue(true);
     jest.spyOn(PresenceCache.prototype, 'removeInstance').mockResolvedValue(0);
     jest.spyOn(PresenceCache.prototype, 'getOnlineUsers').mockResolvedValue(['u1']);
+    jest.spyOn(FollowerCache.prototype, 'usersInBlocks').mockResolvedValue([]);
+    jest.mocked(hiddenUserIds).mockImplementation(async () => new Set<string>());
   });
 
   afterEach(async () => {
@@ -146,6 +153,40 @@ describe('SocketIOUserHandler presence', () => {
     expect(io.to).toHaveBeenNthCalledWith(2, 'user:u1');
     expect(emit).toHaveBeenCalledWith('blocked user id', { blockedBy: 'u1', blockedUser: 'u2' });
     expect(emit).toHaveBeenCalledWith('unblocked user id', { blockedBy: 'u1', blockedUser: 'u2' });
+  });
+
+  it('should send users in a block their own online list, and the rest the shared one', async () => {
+    const { io, emit, connect } = fakeIo();
+    jest.spyOn(PresenceCache.prototype, 'getOnlineUsers').mockResolvedValue(['u1', 'u2', 'u3']);
+    jest.spyOn(FollowerCache.prototype, 'usersInBlocks').mockResolvedValue(['u1', 'u2']);
+    jest.mocked(hiddenUserIds).mockImplementation(async (id: string) => new Set(id === 'u1' ? ['u2'] : id === 'u2' ? ['u1'] : []));
+    new SocketIOUserHandler(io).listen();
+    await flush();
+    connect('s1', 'u1').setup();
+    await flush();
+
+    expect(FollowerCache.prototype.usersInBlocks).toHaveBeenLastCalledWith(['u1', 'u2', 'u3']);
+    expect(io.except).toHaveBeenLastCalledWith(['user:u1', 'user:u2']);
+    expect(emit).toHaveBeenCalledWith('user online', ['u1', 'u2', 'u3']);
+    expect(io.to).toHaveBeenCalledWith('user:u1');
+    expect(emit).toHaveBeenCalledWith('user online', ['u1', 'u3']);
+    expect(io.to).toHaveBeenCalledWith('user:u2');
+    expect(emit).toHaveBeenCalledWith('user online', ['u2', 'u3']);
+  });
+
+  it('should send fresh lists to the two users of a block, if online', async () => {
+    const { io, emit } = fakeIo();
+    new SocketIOUserHandler(io).listen();
+    await flush();
+    emit.mockClear();
+    jest.mocked(io.to).mockClear();
+    jest.spyOn(PresenceCache.prototype, 'getOnlineUsers').mockResolvedValue(['u1', 'u2']);
+    jest.mocked(hiddenUserIds).mockImplementation(async (id: string) => new Set(id === 'u1' ? ['u2'] : []));
+
+    await sendOnlineUsersTo(['u1', 'u9']);
+    expect(io.to).toHaveBeenCalledTimes(1);
+    expect(io.to).toHaveBeenCalledWith('user:u1');
+    expect(emit).toHaveBeenCalledWith('user online', ['u1']);
   });
 
   it('should remove its own sockets on shutdown', async () => {

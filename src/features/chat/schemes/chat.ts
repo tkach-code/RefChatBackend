@@ -17,4 +17,10 @@ const markChatSchema: ObjectSchema = Joi.object().keys({
   receiverId: Joi.string().required()
 });
 
-export { addChatSchema, markChatSchema };
+// An open chat window: userOne has the chat with userTwo open (usernames).
+const chatUsersSchema: ObjectSchema = Joi.object().keys({
+  userOne: Joi.string().required(),
+  userTwo: Joi.string().required()
+});
+
+export { addChatSchema, markChatSchema, chatUsersSchema };

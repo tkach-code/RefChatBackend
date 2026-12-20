@@ -4,11 +4,11 @@ import { UserCache } from '@service/redis/user.cache';
 import { userService } from '@service/db/user.service';
 import { IUserDocument } from '@user/interfaces/user.interface';
 import { joiValidation } from '@global/decorators/joi-validation.decorators';
-import { addChatSchema } from '@chat/schemes/chat';
+import { addChatSchema, chatUsersSchema } from '@chat/schemes/chat';
 import { ObjectId } from 'mongodb';
 import mongoose from 'mongoose';
 import { IMediaUploadResult, uploadImage } from '@global/helpers/media-upload';
-import { IMessageData, IMessageNotification } from '@chat/interfaces/chat.interface';
+import { IChatUsers, IMessageData, IMessageNotification } from '@chat/interfaces/chat.interface';
 import { chatRooms, socketIOChatObject } from '@socket/chat';
 import { INotificationTemplate } from '@notification/interfaces/notification.interface';
 import { notificationTemplate } from '@service/emails/templates/notifications/notification-template';
@@ -16,6 +16,9 @@ import { emailQueue } from '@service/queues/email.queue';
 import { MessageCache } from '@service/redis/message.cache';
 import { chatQueue } from '@service/queues/chat.queue';
 import { assertNotBlocked } from '@chat/controllers/chat-access';
+import { isBlockedBetween } from '@global/helpers/visibility';
+import { userRoom } from '@socket/auth';
+import { BadRequestError, NotFoundError } from '@global/helpers/error-handler';
 
 const userCache: UserCache = new UserCache();
 const messageCache: MessageCache = new MessageCache();
@@ -88,16 +91,58 @@ export class Add {
     res.status(HTTP_STATUS.OK).json({ message: 'Message added', conversationId: conversationObjectId });
   }
 
+  // Open chat windows ({ userOne, userTwo } usernames) let a client see whether the other person has
+  // the chat open. Only the two users of a pair are told, each about the pairs they are part of.
+  @joiValidation(chatUsersSchema)
   public async addChatUsers(req: Request, res: Response): Promise<void> {
-    const chatUsers = await messageCache.addChatUsersToCache(req.body);
-    socketIOChatObject.emit('add chat users', chatUsers);
+    const { pair, partnerId } = await Add.prototype.chatPair(req);
+    // 403 across a block, like the rest of chat.
+    await assertNotBlocked(`${req.currentUser!.userId}`, partnerId);
+    const chatUsers: IChatUsers[] = await messageCache.addChatUsersToCache(pair);
+    Add.prototype.emitChatUsers(req, 'add chat users', chatUsers, pair, partnerId, true);
     res.status(HTTP_STATUS.OK).json({ message: 'Users added' });
   }
 
+  @joiValidation(chatUsersSchema)
   public async removeChatUsers(req: Request, res: Response): Promise<void> {
-    const chatUsers = await messageCache.removeChatUsersFromCache(req.body);
-    socketIOChatObject.emit('remove chat users', chatUsers);
+    const { pair, partnerId } = await Add.prototype.chatPair(req);
+    const chatUsers: IChatUsers[] = await messageCache.removeChatUsersFromCache(pair);
+    const partnerMaySee = !(await isBlockedBetween(`${req.currentUser!.userId}`, partnerId));
+    Add.prototype.emitChatUsers(req, 'remove chat users', chatUsers, pair, partnerId, partnerMaySee);
     res.status(HTTP_STATUS.OK).json({ message: 'Users removed' });
+  }
+
+  // The pair from the body, which must include the current user, and the other user's id.
+  private async chatPair(req: Request): Promise<{ pair: IChatUsers; partnerId: string }> {
+    const pair: IChatUsers = { userOne: `${req.body.userOne}`, userTwo: `${req.body.userTwo}` };
+    const me = `${req.currentUser!.username}`.toLowerCase();
+    const [one, two] = [pair.userOne.toLowerCase(), pair.userTwo.toLowerCase()];
+    if (one === two || (one !== me && two !== me)) {
+      throw new BadRequestError('Invalid chat users');
+    }
+    const partnerId: string | null = await userService.getUserIdByUsername(one === me ? pair.userTwo : pair.userOne);
+    if (!partnerId) {
+      throw new NotFoundError('User not found');
+    }
+    return { pair, partnerId };
+  }
+
+  private emitChatUsers(
+    req: Request,
+    event: string,
+    chatUsers: IChatUsers[],
+    pair: IChatUsers,
+    partnerId: string,
+    toPartner: boolean
+  ): void {
+    const me = `${req.currentUser!.username}`.toLowerCase();
+    const partner = (pair.userOne.toLowerCase() === me ? pair.userTwo : pair.userOne).toLowerCase();
+    const pairsOf = (username: string): IChatUsers[] =>
+      chatUsers.filter((item) => `${item.userOne}`.toLowerCase() === username || `${item.userTwo}`.toLowerCase() === username);
+    socketIOChatObject.to(userRoom(`${req.currentUser!.userId}`)).emit(event, pairsOf(me));
+    if (toPartner) {
+      socketIOChatObject.to(userRoom(partnerId)).emit(event, pairsOf(partner));
+    }
   }
 
   private emitSocketIOEvent(data: IMessageData): void {

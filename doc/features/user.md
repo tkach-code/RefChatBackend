@@ -57,4 +57,4 @@ sequenceDiagram
 
 ## Presence (socket)
 
-`setup` → the socket is counted in the Redis presence set (shared by all processes) + `user online` broadcast. See [real-time](../06-realtime-sockets.md#64-events-client--server).
+`setup` → the socket is counted in the Redis presence set (shared by all processes) + `user online` broadcast (users in a block get their own list, see [13](../13-privacy-and-blocking.md)). See [real-time](../06-realtime-sockets.md#64-events-client--server).

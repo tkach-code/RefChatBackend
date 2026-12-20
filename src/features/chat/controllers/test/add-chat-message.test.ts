@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { Server } from 'socket.io';
@@ -11,6 +12,8 @@ import { emailQueue } from '@service/queues/email.queue';
 import { existingUser, existingUserTwo } from '@root/mocks/user.mock';
 import { notificationTemplate } from '@service/emails/templates/notifications/notification-template';
 import { UserCache } from '@service/redis/user.cache';
+import { userService } from '@service/db/user.service';
+import * as visibility from '@global/helpers/visibility';
 
 jest.useFakeTimers();
 jest.mock('@service/queues/base.queue');
@@ -134,13 +137,68 @@ describe('Add', () => {
     });
   });
 
-  it('should emit remove chat users when a chat window closes', async () => {
-    const chatUsers = [{ userOne: 'Manny', userTwo: 'Danny' }];
-    jest.spyOn(MessageCache.prototype, 'removeChatUsersFromCache').mockResolvedValue(chatUsers);
-    jest.spyOn(chatServer.socketIOChatObject, 'emit');
-    const res: Response = chatMockResponse();
-    await Add.prototype.removeChatUsers(chatMockRequest({}, chatUsers[0] as never, authUserPayload) as Request, res);
-    expect(chatServer.socketIOChatObject.emit).toHaveBeenCalledWith('remove chat users', chatUsers);
-    expect(res.json).toHaveBeenCalledWith({ message: 'Users removed' });
+  describe('open chat windows', () => {
+    const PARTNER = '60263f14648fed5246e322d8';
+    const pair = { userOne: 'Manny', userTwo: 'Danny' };
+    // The whole list holds windows of other users too; each user is told only about their own.
+    const chatUsers = [pair, { userOne: 'Kenny', userTwo: 'Lenny' }, { userOne: 'Danny', userTwo: 'Kenny' }];
+    const spyRooms = () => {
+      const emits: Record<string, jest.Mock> = {};
+      jest.spyOn(chatServer.socketIOChatObject, 'to').mockImplementation(((room: string) => {
+        emits[room] = emits[room] ?? jest.fn();
+        return { emit: emits[room] };
+      }) as any);
+      return emits;
+    };
+
+    beforeEach(() => {
+      jest.spyOn(userService, 'getUserIdByUsername').mockResolvedValue(PARTNER);
+    });
+
+    it('should tell only the two users, each about their own windows, when a chat window closes', async () => {
+      jest.spyOn(MessageCache.prototype, 'removeChatUsersFromCache').mockResolvedValue(chatUsers);
+      const emits = spyRooms();
+      const res: Response = chatMockResponse();
+      await Add.prototype.removeChatUsers(chatMockRequest({}, pair as never, authUserPayload) as Request, res);
+      expect(Object.keys(emits).sort()).toEqual([`user:${authUserPayload.userId}`, `user:${PARTNER}`].sort());
+      expect(emits[`user:${authUserPayload.userId}`]).toHaveBeenCalledWith('remove chat users', [pair]);
+      expect(emits[`user:${PARTNER}`]).toHaveBeenCalledWith('remove chat users', [pair, chatUsers[2]]);
+      expect(res.json).toHaveBeenCalledWith({ message: 'Users removed' });
+    });
+
+    it('should add a window and tell the two users', async () => {
+      const add = jest.spyOn(MessageCache.prototype, 'addChatUsersToCache').mockResolvedValue([pair]);
+      const emits = spyRooms();
+      await Add.prototype.addChatUsers(chatMockRequest({}, pair as never, authUserPayload) as Request, chatMockResponse());
+      expect(add).toHaveBeenCalledWith(pair);
+      expect(emits[`user:${PARTNER}`]).toHaveBeenCalledWith('add chat users', [pair]);
+    });
+
+    it('should refuse a pair without the current user', async () => {
+      const add = jest.spyOn(MessageCache.prototype, 'addChatUsersToCache');
+      const req = chatMockRequest({}, { userOne: 'Kenny', userTwo: 'Lenny' } as never, authUserPayload) as Request;
+      await expect(Add.prototype.addChatUsers(req, chatMockResponse())).rejects.toMatchObject({ statusCode: 400 });
+      expect(add).not.toHaveBeenCalled();
+    });
+
+    it('should answer 404 for an unknown partner', async () => {
+      jest.spyOn(userService, 'getUserIdByUsername').mockResolvedValue(null);
+      const req = chatMockRequest({}, pair as never, authUserPayload) as Request;
+      await expect(Add.prototype.addChatUsers(req, chatMockResponse())).rejects.toMatchObject({ statusCode: 404 });
+    });
+
+    it('should refuse to open a chat window across a block, and not tell the partner when one closes', async () => {
+      jest.mocked(visibility.hiddenUserIds).mockResolvedValueOnce(new Set([PARTNER]));
+      const add = jest.spyOn(MessageCache.prototype, 'addChatUsersToCache');
+      const req = chatMockRequest({}, pair as never, authUserPayload) as Request;
+      await expect(Add.prototype.addChatUsers(req, chatMockResponse())).rejects.toMatchObject({ statusCode: 403 });
+      expect(add).not.toHaveBeenCalled();
+
+      jest.mocked(visibility.isBlockedBetween).mockResolvedValueOnce(true);
+      jest.spyOn(MessageCache.prototype, 'removeChatUsersFromCache').mockResolvedValue([]);
+      const emits = spyRooms();
+      await Add.prototype.removeChatUsers(chatMockRequest({}, pair as never, authUserPayload) as Request, chatMockResponse());
+      expect(Object.keys(emits)).toEqual([`user:${authUserPayload.userId}`]);
+    });
   });
 });

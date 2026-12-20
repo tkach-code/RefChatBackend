@@ -99,7 +99,7 @@ Feature guide: [features/followers.md](features/followers.md)
 |---|---|---|---|
 | GET | `/user/following` | [`Get.userFollowing`](../src/features/followers/controllers/get-followers.ts) | Cache `following:{me}` → DB |
 | GET | `/user/followers/:userId` | `Get.userFollowers` | Cache `followers:{userId}` → DB. 404 across a block; users across a block left out (also from `/user/following`) |
-| PUT | `/user/follow/:followerId` | [`Add.follower`](../src/features/followers/controllers/follower-user.ts) | C counts + lists, S `add follower`, Q `addFollowerToDB`. `:followerId` is the user **being followed**. 400 if it is yourself or you already follow them, 404 across a block. |
+| PUT | `/user/follow/:followerId` | [`Add.follower`](../src/features/followers/controllers/follower-user.ts) | C counts + lists, S `add follower` (not to users across a block with the followee), Q `addFollowerToDB`. `:followerId` is the user **being followed**. 400 if it is yourself or you already follow them, 404 across a block. |
 | PUT | `/user/unfollow/:followeeId/:followerId` | [`Remove.follower`](../src/features/followers/controllers/unfollow-user.ts) | C (Lua: both lists, counts only if the follow was there), Q `removeFollowerFromDB`. The follower is always the current user: `:followerId` is ignored |
 | PUT | `/user/block/:followerId` | [`AddUser.block`](../src/features/followers/controllers/block-user.ts) | C `blocked`/`blockedBy` (Lua, no duplicates), ends follows both ways (C, Q `removeFollowerFromDB` ×2), Q `addBlockedUserToDB`. 400 for yourself or an invalid id |
 | PUT | `/user/unblock/:followerId` | `AddUser.unblock` | C, Q `removeBlockedUserFromDB` |
@@ -113,7 +113,7 @@ Feature guide: [features/images.md](features/images.md)
 | GET | `/images/:userId` | [`Get.images`](../src/features/images/controllers/get-images.ts) | — | Mongo only. 404 across a block; for others, images of posts they may not see are left out |
 | POST | `/images/profile` | [`Add.profileImage`](../src/features/images/controllers/add-image.ts) | `addImageSchema` {image} | U (public_id = userId, overwrite), C `profilePicture`, S `update user`, Q `addUserProfileImageToDB` |
 | POST | `/images/background` | `Add.backgroundImage` | `addImageSchema` {image: data URL **or** an existing Openinary URL (`{OPENINARY_PUBLIC_URL}/t/...`, else 400)} | U (if data URL), C, S, Q `updateBGImageInDB` |
-| DELETE | `/images/:imageId` | [`Delete.image`](../src/features/images/controllers/delete-image.ts) | — | S `delete image`, Q `removeImageFromDB` |
+| DELETE | `/images/:imageId` | [`Delete.image`](../src/features/images/controllers/delete-image.ts) | — | S `delete image` (not to users across a block), Q `removeImageFromDB` |
 | DELETE | `/images/background/:bgImageId` | `Delete.backgroundImage` | — | C clears bg fields, S, Q `removeBackgroundImageFromDB` |
 
 ## Notifications
@@ -135,8 +135,8 @@ Feature guide: [features/chat.md](features/chat.md)
 | GET | `/chat/message/conversation-list` | [`Get.conversationList`](../src/features/chat/controllers/get-chat-message.ts) | — | Last message per conversation, without conversations across a block |
 | GET | `/chat/message/user/:receiverId` | `Get.messages` | — | All messages with the receiver. 403 across a block |
 | POST | `/chat/message` | [`Add.message`](../src/features/chat/controllers/add-chat-message.ts) | `addChatSchema` | U (optional image), S `message received` + `chat list`, C, Q `addChatMessageToDB`, E (if unread and enabled) → `{ conversationId }`. 403 across a block |
-| POST | `/chat/message/add-chat-users` | `Add.addChatUsers` | `{ userOne, userTwo }` (not validated) | C `chatUsers`, S `add chat users` |
-| POST | `/chat/message/remove-chat-users` | `Add.removeChatUsers` | `{ userOne, userTwo }` | C, S `remove chat users` |
+| POST | `/chat/message/add-chat-users` | `Add.addChatUsers` | `chatUsersSchema` `{ userOne, userTwo }` (usernames; one must be the current user) | C `chatUsers`, S `add chat users` to the two users. 400 for a pair without the current user, 404 for an unknown user, 403 across a block |
+| POST | `/chat/message/remove-chat-users` | `Add.removeChatUsers` | `chatUsersSchema` `{ userOne, userTwo }` | C, S `remove chat users` to the two users (not to the other user across a block). 400, 404 as above |
 | PUT | `/chat/message/mark-as-read` | [`Update.message`](../src/features/chat/controllers/update-chat-message.ts) | `markChatSchema` {senderId, receiverId} | C, S `message read` + `chat list`, Q `markMessagesAsReadInDB` |
 | PUT | `/chat/message/reaction` | [`Message.reaction`](../src/features/chat/controllers/add-message-reaction.ts) | `{ conversationId, messageId, reaction, type: 'add'\|'remove' }` (not validated) | C, S `message reaction`, Q `updateMessageReaction`. 403 across a block |
 | DELETE | `/chat/message/mark-as-deleted/:messageId/:senderId/:receiverId/:type` | [`Delete.markMessageAsDeleted`](../src/features/chat/controllers/delete-chat-message.ts) | — (`type`: `deleteForMe` \| `deleteForEveryone`) | C, S `message deleted` + `chat list`, Q `markMessageAsDeletedInDB` |

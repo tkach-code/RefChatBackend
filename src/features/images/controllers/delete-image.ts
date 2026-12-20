@@ -8,6 +8,7 @@ import { IFileImageDocument } from '@image/interfaces/image.interface';
 import { imageService } from '@service/db/image.service';
 import { Helpers } from '@global/helpers/helpers';
 import { assertOwner } from '@global/helpers/ownership';
+import { emitToAudience, userAudience } from '@global/helpers/visibility';
 
 const userCache: UserCache = new UserCache();
 
@@ -15,7 +16,8 @@ export class Delete {
   public async image(req: Request, res: Response): Promise<void> {
     const { imageId } = Helpers.params(req);
     assertOwner(await imageService.getImageOwner(imageId), `${req.currentUser!.userId}`, 'Image');
-    socketIOImageObject.emit('delete image', imageId);
+    // To the users who may see the owner's images.
+    emitToAudience(socketIOImageObject, await userAudience(`${req.currentUser!.userId}`), 'delete image', imageId);
     imageQueue.addImageJob('removeImageFromDB', {
       imageId
     });
@@ -25,7 +27,7 @@ export class Delete {
   public async backgroundImage(req: Request, res: Response): Promise<void> {
     const image: IFileImageDocument = await imageService.getImageByBackgroundId(Helpers.params(req).bgImageId);
     assertOwner(image?.userId, `${req.currentUser!.userId}`, 'Image');
-    socketIOImageObject.emit('delete image', image?._id);
+    emitToAudience(socketIOImageObject, await userAudience(`${req.currentUser!.userId}`), 'delete image', image?._id);
     const bgImageId: Promise<IUserDocument> = userCache.updateSingleUserItemInCache(
       `${req.currentUser!.userId}`,
       'bgImageId',

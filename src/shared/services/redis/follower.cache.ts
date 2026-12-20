@@ -27,7 +27,16 @@ return 0
 // KEYS: users:<id>. ARGV: field (blocked or blockedBy), user id, 'block' or 'unblock'.
 // Skips a user who is not cached: HSET would create a hash with only this field, which reads as a
 // cached user; the Mongo job records the block, and readers fall back to Mongo.
+/**
+ * Users who are, or were, in a block (a SET of user ids). The online list is filtered only for
+ * them: everyone else shares one list. Ids are added on block and never removed, so the set can hold
+ * users whose blocks were all lifted; their filtered list is then simply the whole list.
+ */
+export const USERS_IN_BLOCKS_KEY = 'users:inBlocks';
+
+// KEYS[1] users:{id}, KEYS[2] USERS_IN_BLOCKS_KEY; ARGV: prop, other user id, 'block'|'unblock', id.
 const UPDATE_BLOCKED_SCRIPT = `
+if ARGV[3] == 'block' then redis.call('SADD', KEYS[2], ARGV[4]) end
 if redis.call('EXISTS', KEYS[1]) == 0 then return 0 end
 local raw = redis.call('HGET', KEYS[1], ARGV[1])
 local ok, list = pcall(cjson.decode, raw or '[]')
@@ -138,10 +147,22 @@ export class FollowerCache extends BaseCache {
   /** Adds value to (block) or removes it from (unblock) the JSON id list `prop` of user `key`. Atomic, no duplicates. */
   public async updateBlockedUserPropInCache(key: string, prop: string, value: string, type: 'block' | 'unblock'): Promise<void> {
     try {
-      await this.client.EVAL(UPDATE_BLOCKED_SCRIPT, { keys: [`users:${key}`], arguments: [prop, `${value}`, type] });
+      await this.client.EVAL(UPDATE_BLOCKED_SCRIPT, {
+        keys: [`users:${key}`, USERS_IN_BLOCKS_KEY],
+        arguments: [prop, `${value}`, type, `${key}`]
+      });
     } catch (error) {
       log.error(error);
       throw new ServerError('Server error. Try again.');
     }
+  }
+
+  /** The ids, of those given, that are or were in a block (USERS_IN_BLOCKS_KEY). */
+  public async usersInBlocks(userIds: string[]): Promise<string[]> {
+    if (!userIds.length) {
+      return [];
+    }
+    const flags: number[] = await this.client.SMISMEMBER(USERS_IN_BLOCKS_KEY, userIds);
+    return userIds.filter((_, index) => flags[index] === 1);
   }
 }
