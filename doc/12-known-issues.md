@@ -63,6 +63,45 @@ Links point to the line on GitHub (`#Lnn`).
 | ✅ | ~~`removeReactionSchema` unused; `healthRoutes` and `authRoutes` mount one shared router several times.~~ Fixed 2026-12-20: the schema (and the unused `ILogin`) are gone, and each router is mounted once. | — |
 | ✅ | ~~Follower lists expand each id through `getUserFromCache`. An id whose `users:*` hash is missing produces a partly-filled object instead of being skipped.~~ Fixed 2026-12-20: such ids are skipped. | [`follower.cache.ts`](../src/shared/services/redis/follower.cache.ts) |
 
+## Open: needs a design decision
+
+These rows are still open after the 2026-12-20 fixes. Each needs a decision before it can be implemented, so here are the options and their trade-offs.
+
+### Signup race and signin right after signup (🟠)
+
+Auth and User documents are written by a queue job, so signin (which reads Mongo) fails until the job runs, and two signups for one username can both pass the check.
+
+- **Write Auth synchronously in the request** and keep the User write and the welcome email on the queue. Add unique indexes on `Auth.username` and `Auth.email` (lowercased), and map the duplicate-key error to 400. This fixes both problems at the cost of one Mongo write per signup.
+- Or make signin read the `users:*` cache as well. That hides the delay but not the race.
+
+### Post privacy and block enforcement (🟠)
+
+`privacy` and `blocked`/`blockedBy` are stored but no read path filters on them.
+
+- Decide the rules first: the allowed `privacy` values (today any string; the Joi schemas and the model accept anything), who sees each, and whether blocking hides posts, comments, reactions, profiles, follows and chat in both directions.
+- Then filter in the feed and profile reads (the cached feed is one shared ZSET, so filtering is per request against the viewer's following and blocked sets), and reject follow, chat and reaction writes between blocked users.
+
+### Presence across processes (🟡)
+
+`connectedUsersMap` and the online list live in one process, so pm2 cluster mode (5 instances) and multiple EC2 hosts each see a different list.
+
+- Keep presence in Redis: a hash `online:<userId>` → connection count (`HINCRBY` on connect and disconnect), or a set per user of socket ids with a TTL refreshed by a heartbeat, so a crashed process does not leave users online forever.
+- Broadcast changes through the Socket.IO Redis adapter, which is already in place.
+
+### One shared Redis client (🟡)
+
+Each `new XCache()` opens its own connection.
+
+- Create the client once (for example in `base.cache.ts` as a module singleton, connected in `setupDatabase.ts`) and let every cache class use it. BullMQ needs its own connections and the Socket.IO adapter needs a pub/sub pair, so those stay separate.
+- Check the `isOpen`/`connect()` guards in each method: with a shared client they can go.
+
+### Separate worker process (🟡)
+
+Every API process also runs every BullMQ worker.
+
+- Add an entry point (for example `src/worker.ts`) that connects Mongo and Redis and constructs the queues with workers, and a flag so the API process only enqueues (`BaseQueue` would skip `createWorker`). Run it as its own pm2 app or ASG.
+- Queue jobs that emit socket events (notifications) would then need the Socket.IO Redis emitter, because the worker has no server.
+
 ## Planned work
 
 Tasks for the future, added 2026-12-19.
