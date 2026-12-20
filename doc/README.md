@@ -17,7 +17,7 @@ Then read whatever you need:
 
 | Topic | Page |
 |---|---|
-| Background jobs: Bull queues, job names, workers, retries | [05-queues-and-workers.md](05-queues-and-workers.md) |
+| Background jobs: BullMQ queues, job names, workers, retries | [05-queues-and-workers.md](05-queues-and-workers.md) |
 | Real-time: Socket.IO handlers and every event emitted | [06-realtime-sockets.md](06-realtime-sockets.md) |
 | Every HTTP endpoint with its controller and side effects | [07-api-reference.md](07-api-reference.md) |
 | Email (Mailpit, EJS templates) and media (Openinary) | [08-email-and-media.md](08-email-and-media.md) |
@@ -58,9 +58,9 @@ RefChatBackend/
 │   │   ├── globals/            # auth middleware, error classes, Joi decorator, helpers, Openinary upload
 │   │   ├── services/db/        # Mongoose data-access services (one per domain)
 │   │   ├── services/redis/     # cache classes (BaseCache + one per domain)
-│   │   ├── services/queues/    # Bull queues (BaseQueue + one per domain)
+│   │   ├── services/queues/    # BullMQ queues (BaseQueue + one per domain)
 │   │   ├── services/emails/    # mail transport + EJS templates
-│   │   ├── workers/            # Bull job processors → DB services
+│   │   ├── workers/            # BullMQ job processors → DB services
 │   │   └── sockets/            # Socket.IO handlers and exported emitter objects
 │   └── mocks/                  # Jest request/response/data mocks shared by controller tests
 ├── endpoints/*.http            # REST Client request samples for every API area

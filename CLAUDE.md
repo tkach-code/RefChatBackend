@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-A real-time social network backend built with Node.js, TypeScript, Express, MongoDB (Mongoose), Redis, Bull queues and Socket.IO. Features: auth, posts, reactions, comments, followers/blocking, private chat, image/video uploads (self-hosted Openinary), and in-app/email notifications.
+A real-time social network backend built with Node.js, TypeScript, Express, MongoDB (Mongoose), Redis, BullMQ queues and Socket.IO. Features: auth, posts, reactions, comments, followers/blocking, private chat, image/video uploads (self-hosted Openinary), and in-app/email notifications.
 
 ## Commands
 
@@ -43,10 +43,10 @@ Detailed docs live in [`doc/`](doc/README.md): Redis key schema (`doc/04-redis-c
 **Write path — cache first, DB async**: controllers generally
 1. emit a Socket.IO event (exported socket objects such as `socketIOPostObject` from `src/shared/sockets/*`),
 2. write to Redis via a cache class in `src/shared/services/redis/` (extends `BaseCache`),
-3. enqueue a Bull job via a queue in `src/shared/services/queues/` (extends `BaseQueue`; 3 attempts, 5s backoff),
+3. enqueue a BullMQ job via a queue in `src/shared/services/queues/` (extends `BaseQueue`; 3 attempts, 5s backoff, keys under the `bullmq:` prefix),
 4. respond immediately.
 
-Each queue registers named job processors in its constructor that call a worker in `src/shared/workers/`, which calls the Mongo service in `src/shared/services/db/`. Adding a new job means: job name in the queue constructor + worker method + DB service method, and adding its data interface to `IBaseJobData` in `base.queue.ts`.
+Each queue registers job processors by name (`processJob`) in its constructor; `BaseQueue` runs one BullMQ `Worker` per queue that dispatches on `job.name` to a worker method in `src/shared/workers/` (promise-based, no `done` callback), which calls the Mongo service in `src/shared/services/db/`. Adding a new job means: job name in the queue constructor + worker method + DB service method, and adding its data interface to `IBaseJobData` in `base.queue.ts`.
 
 **Read path**: controllers read from Redis cache first and fall back to the DB service when the cache is empty.
 

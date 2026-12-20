@@ -77,8 +77,12 @@ Done 2026-12-20 on Node 26.15 / npm 12: every dependency is on its latest major 
 | Task | Notes |
 |---|---|
 | Drop the TypeScript 6 compatibility package | Since 2026-12-20 `tsc` (build and `typecheck`) is TypeScript 7.1 via the `@typescript/native` alias, and its output is byte-identical to TS 6. The `typescript` dependency is still `@typescript/typescript6` because typescript-eslint (throws on TS ≥ 7; its tsgo backend is experimental), ts-jest (`<7`) and ts-node use the classic compiler API. Once they support the TS 7.1 API, make `typescript` plain `typescript@7` and drop the alias. ts-node → tsx and ts-jest → @swc/jest would remove two of the three earlier. |
-| `npm audit` (33 findings, 2 high) | All transitive: swagger-stats (pulls old fastify/find-my-way, send, uuid; unmaintained since 2023), bull 4 (uuid 8), and Jest/nodemon dev tooling (glob, minimatch). npm's suggested fixes are downgrades. Real fixes: replace swagger-stats, migrate `bull` → `bullmq`. |
+| `npm audit` (29 findings, 2 high) | All transitive: swagger-stats (pulls old fastify/find-my-way, send, uuid; unmaintained since 2023; both high findings) and Jest/nodemon dev tooling (glob, minimatch). npm's suggested fixes are downgrades. Real fix: replace swagger-stats. (`bull` → `bullmq` was done 2026-12-20, see below.) |
 | npm install scripts | npm 12 blocks install scripts by default. `allowScripts` in `package.json` allows `canvas` (prebuilt binary for the seeder) and denies the optional native add-ons `@parcel/watcher`, `msgpackr-extract` and `dtrace-provider`, which all have JS fallbacks. |
+
+### ~~Migrate `bull` to `bullmq`~~
+
+Done 2026-12-20: queues run on BullMQ 6 over ioredis. BullMQ can't read Bull's Redis data, so its keys use the `bullmq` prefix; jobs still waiting or failed under the old `bull:*` keys when you deploy are not picked up. Drain them first or retry them by hand, then delete the `bull:*` keys. Each queue now has one worker that dispatches on the job name, and workers close gracefully on shutdown. See [05-queues-and-workers.md](05-queues-and-workers.md).
 
 **Step 4.** ~~Update Terraform to latest version.~~ Done 2026-12-20: Terraform ≥ 1.17, AWS provider 6.x, Amazon Linux 2023 AMI with Node 26, ElastiCache on Valkey 9.2 (`cache.t4g.micro`, `default.valkey9`). Checked with `terraform validate` only, never planned or applied. Still open: `20-ec2_launch_config.tf` uses `aws_launch_configuration`, which AWS no longer offers to accounts created after 2024-10-01; move it to `aws_launch_template`.
 

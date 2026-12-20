@@ -5,7 +5,7 @@
 Redis has three roles in this project:
 
 1. **Application cache and primary hot store.** This page covers it. The code is in [`src/shared/services/redis/`](../src/shared/services/redis).
-2. **Bull queue backend** (`bull:*` keys). See [05-queues-and-workers.md](05-queues-and-workers.md).
+2. **BullMQ queue backend** (`bullmq:*` keys). See [05-queues-and-workers.md](05-queues-and-workers.md).
 3. **Socket.IO adapter pub/sub.** See [06-realtime-sockets.md](06-realtime-sockets.md).
 
 All three use the same `REDIS_HOST` URL.

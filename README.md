@@ -23,7 +23,7 @@ RefChatBackend App backend server is an interesting real-time social network app
 - Mongoose
 - Redis
 - Express
-- Bull
+- BullMQ
 - PM2
 - AWS
 - Terraform

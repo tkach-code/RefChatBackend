@@ -13,7 +13,7 @@ Loaded by `dotenv` in [`src/config.ts`](../src/config.ts) into the `config` sing
 | `NODE_ENV` | `development`/`test` → non-secure cookies | `''` |
 | `SECRET_KEY_ONE`, `SECRET_KEY_TWO` | cookie-session signing keys | `''` |
 | `CLIENT_URL` | CORS origin (HTTP + Socket.IO), reset-password link | `''` |
-| `REDIS_HOST` | Redis URL (`redis://[user:password@]host:6379`) for cache, Bull and the Socket.IO adapter. Locally `redis://admin:YH2xFchzgufv@localhost:6379` | `''` |
+| `REDIS_HOST` | Redis URL (`redis://[user:password@]host:6379`) for cache, BullMQ and the Socket.IO adapter. Locally `redis://admin:YH2xFchzgufv@localhost:6379` | `''` |
 | `OPENINARY_URL` | Openinary API the server uploads to | `http://localhost:4000` |
 | `OPENINARY_PUBLIC_URL` | Base URL clients load media from (`{base}/t/{path}`), when it differs from `OPENINARY_URL` | `OPENINARY_URL` |
 | `OPENINARY_API_KEY` | Openinary API key (`make openinary-key` fills it in locally); empty → startup warning, uploads fail with 503 | `''` |

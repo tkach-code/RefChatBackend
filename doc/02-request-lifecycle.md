@@ -96,7 +96,7 @@ sequenceDiagram
     participant Ctl as Controller
     participant IO as Socket.IO (socketIO*Object)
     participant Cache as *Cache (Redis)
-    participant Q as *Queue (Bull/Redis)
+    participant Q as *Queue (BullMQ/Redis)
     participant W as *Worker
     participant Svc as *Service
     participant M as MongoDB

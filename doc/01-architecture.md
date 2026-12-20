@@ -8,7 +8,7 @@ RefChatBackend is a single Node.js/TypeScript service, a modular monolith, that 
 
 - a **REST API** (Express 5) under `/api/v1`,
 - **Socket.IO** for real-time push, with a Redis adapter so it works across processes,
-- **background jobs** (Bull on Redis) that write to MongoDB and send email,
+- **background jobs** (BullMQ on Redis) that write to MongoDB and send email,
 - **MongoDB** (Mongoose 9) as the system of record,
 - **Redis** as both a read-through cache and the primary store for "hot" data (feed, comments, reactions, chat),
 - **Openinary** (self-hosted) for image and video storage,
@@ -22,9 +22,9 @@ flowchart LR
     subgraph server["RefChatBackend process (×N via pm2)"]
         api["Express REST API<br/>/api/v1/*"]
         io["Socket.IO server"]
-        workers["Bull workers<br/>(same process)"]
+        workers["BullMQ workers<br/>(same process)"]
     end
-    redis[("Redis<br/>cache · Bull queues · socket.io adapter")]
+    redis[("Redis<br/>cache · BullMQ queues · socket.io adapter")]
     mongo[("MongoDB")]
     cloud["Openinary<br/>images / video"]
     mail["Mailpit SMTP"]
@@ -85,7 +85,7 @@ flowchart TB
 | Controllers | `features/*/controllers/` | Validate (decorator), build the domain object, write to the cache, emit socket events, enqueue a persistence job, respond. Reads use cache → DB fallback. |
 | Schemes | `features/*/schemes/` | Joi `ObjectSchema`s used by `@joiValidation`. |
 | Cache | [`src/shared/services/redis/`](../src/shared/services/redis) | All Redis access, with Redis-specific serialization. See [04-redis-cache.md](04-redis-cache.md). |
-| Queues | [`src/shared/services/queues/`](../src/shared/services/queues) | Bull queues; each registers its job names and processors. See [05-queues-and-workers.md](05-queues-and-workers.md). |
+| Queues | [`src/shared/services/queues/`](../src/shared/services/queues) | BullMQ queues; each registers its job names and processors (one worker per queue). See [05-queues-and-workers.md](05-queues-and-workers.md). |
 | Workers | [`src/shared/workers/`](../src/shared/workers) | Thin wrappers: take job data and call a DB service. |
 | DB services | [`src/shared/services/db/`](../src/shared/services/db) | All Mongoose queries and aggregations. They also create notifications and enqueue notification emails. |
 | Models | `features/*/models/` | Mongoose schemas. See [03-data-model.md](03-data-model.md). |
@@ -132,7 +132,7 @@ sequenceDiagram
 
 Notes:
 
-- **Importing a module starts work.** Importing any controller imports its queue module, and the queue's constructor **registers Bull processors** right away. Every API process is therefore also a job worker. There is no separate worker process.
+- **Importing a module starts work.** Importing any controller imports its queue module, and the queue's constructor **starts a BullMQ worker** right away. Every API process is therefore also a job worker. There is no separate worker process.
 - `databaseConnection()` is not awaited. The HTTP server may start before Mongo is connected.
 - The HTTP port is hard-coded: `SERVER_PORT = 5000` in [`setupServer.ts`](../src/setupServer.ts).
 
@@ -158,7 +158,7 @@ flowchart LR
 What this means for development:
 
 - **Socket.IO broadcasts reach all processes** through `@socket.io/redis-adapter`. In-memory socket state, such as `connectedUsersMap` in [`sockets/user.ts`](../src/shared/sockets/user.ts), is **per process**. See [12-known-issues.md](12-known-issues.md).
-- **Any process can run any job.** Bull shares out jobs across all processes; each process runs up to 5 at a time per job name.
+- **Any process can run any job.** BullMQ shares out jobs across all processes; each process runs one worker per queue, with up to 5 concurrent jobs per registered job name.
 - The cookie session is stateless (signed cookie holding the JWT), so no sticky sessions are needed for REST.
 
 ## 1.6 Path aliases
@@ -194,7 +194,7 @@ Imports use aliases, not relative paths. They are defined **twice**, and both mu
 | Validation | joi | [`joi-validation.decorators.ts`](../src/shared/globals/decorators/joi-validation.decorators.ts) |
 | DB | mongoose 9 | `features/*/models`, `shared/services/db` |
 | Cache | redis 6 (node-redis, RESP3) | `shared/services/redis` |
-| Queues | bull 4, @bull-board/api + @bull-board/express 9 | `shared/services/queues` |
+| Queues | bullmq 6 (ioredis), @bull-board/api + @bull-board/express 9 | `shared/services/queues` |
 | Real-time | socket.io 4, @socket.io/redis-adapter | `shared/sockets`, [`setupServer.ts`](../src/setupServer.ts) |
 | Media | Openinary over `fetch` (no SDK) | [`media-upload.ts`](../src/shared/globals/helpers/media-upload.ts), [`media-url.ts`](../src/shared/globals/helpers/media-url.ts) |
 | Email | nodemailer, ejs | `shared/services/emails` |

@@ -84,7 +84,7 @@ To add to an existing queue, for example `posts`:
 
 1. **Payload type.** Add fields to `IPostJobData`, or create a new interface. A new interface must be added to the `IBaseJobData` union in [`base.queue.ts`](../src/shared/services/queues/base.queue.ts).
 2. **DB service method.** Add, for example, `postService.archivePost(...)`.
-3. **Worker method** in [`post.worker.ts`](../src/shared/workers/post.worker.ts), copying the try / `job.progress(100)` / catch-log-and-`throw` shape. Workers return a promise and take no `done` callback (Bull would `promisify` an async function that also takes `done`, which Node 26 warns about).
+3. **Worker method** in [`post.worker.ts`](../src/shared/workers/post.worker.ts), copying the try / `await job.updateProgress(100)` / catch-log-and-`throw` shape. Workers return a promise and take no `done` callback (BullMQ processors are promise-based).
 4. **Register** it in the queue constructor: `this.processJob('archivePostInDB', 5, postWorker.archivePost);`
 5. **Enqueue** it from the controller: `postQueue.addPostJob('archivePostInDB', { key, value })`.
 
@@ -94,7 +94,7 @@ To create a new queue:
 // src/shared/services/queues/bookmark.queue.ts
 class BookmarkQueue extends BaseQueue {
   constructor() {
-    super('bookmarks');                                   // Bull queue name (also shown in Bull Board)
+    super('bookmarks');                                   // BullMQ queue name (also shown in Bull Board)
     this.processJob('addBookmarkToDB', 5, bookmarkWorker.addBookmarkToDB);
   }
   public addBookmarkJob(name: string, data: IBookmarkJob): void {
@@ -108,7 +108,7 @@ Remember:
 
 - Jobs run in **every** API process.
 - Jobs are retried 3 times on failure, so make worker logic **idempotent**. Use `upsert`, `$addToSet`, or `$ne` guards like [`block-user.service.ts`](../src/shared/services/db/block-user.service.ts).
-- A job name must be registered with `processJob`. Otherwise jobs with that name sit in the queue forever.
+- A job name must be registered with `processJob`. Otherwise its jobs fail with `No processor registered for job …` after 3 attempts.
 
 ## Add a cache class or key
 

@@ -29,7 +29,7 @@ From [`create-post.test.ts`](../src/features/post/controllers/test/create-post.t
 
 ```ts
 jest.useFakeTimers();
-jest.mock('@service/queues/base.queue');            // 1. stop Bull from connecting to Redis
+jest.mock('@service/queues/base.queue');            // 1. stop BullMQ from connecting to Redis
 jest.mock('@service/redis/post.cache');             // 2. auto-mock the cache class
 jest.mock('@global/helpers/media-upload');          // 3. no real uploads
 
@@ -60,7 +60,7 @@ describe('Create', () => {
 
 | Need | How |
 |---|---|
-| Any controller that imports a queue | `jest.mock('@service/queues/base.queue')`. **Always do this**, or Bull tries to connect. |
+| Any controller that imports a queue | `jest.mock('@service/queues/base.queue')`. **Always do this**, or BullMQ tries to connect. |
 | Cache calls | `jest.mock('@service/redis/<x>.cache')` + `jest.spyOn(XCache.prototype, 'method').mockResolvedValue(...)` |
 | DB service reads | `jest.spyOn(xService, 'method').mockResolvedValue(...)` (or `jest.mock('@service/db/x.service')`) |
 | Socket emitter | `Object.defineProperties(module, { socketIOXObject: { value: new Server(), writable: true } })` then `jest.spyOn(..., 'emit')` |
