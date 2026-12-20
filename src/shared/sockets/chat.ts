@@ -1,8 +1,10 @@
-import { ISenderReceiver } from '@chat/interfaces/chat.interface';
-import { Server, Socket } from 'socket.io';
-import { connectedUsersMap } from './user';
+import { Server } from 'socket.io';
+import { userRoom } from '@socket/auth';
 
 export let socketIOChatObject: Server;
+
+// Chat events go only to the two people in the conversation.
+export const chatRooms = (senderId: string, receiverId: string): string[] => [userRoom(`${senderId}`), userRoom(`${receiverId}`)];
 
 export class SocketIOChatHandler {
   private io: Server;
@@ -12,15 +14,6 @@ export class SocketIOChatHandler {
     socketIOChatObject = io;
   }
 
-  public listen(): void {
-    this.io.on('connection', (socket: Socket) => {
-      socket.on('join room', (users: ISenderReceiver) => {
-        const { senderName, receiverName } = users;
-        const senderSocketId: string = connectedUsersMap.get(senderName) as string;
-        const receiverSocketId: string = connectedUsersMap.get(receiverName) as string;
-        socket.join(senderSocketId);
-        socket.join(receiverSocketId);
-      });
-    });
-  }
+  // Delivery uses the user:<id> rooms every socket joins on connect, so there are no client → server chat events.
+  public listen(): void {}
 }

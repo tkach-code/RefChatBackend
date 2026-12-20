@@ -8,6 +8,7 @@ import { IUserDocument } from '@user/interfaces/user.interface';
 import { INotificationDocument, INotificationTemplate } from '@notification/interfaces/notification.interface';
 import { NotificationModel } from '@notification/models/notification.schema';
 import { socketIONotificationObject } from '@socket/notification';
+import { userRoom } from '@socket/auth';
 import { notificationTemplate } from '@service/emails/templates/notifications/notification-template';
 import { emailQueue } from '@service/queues/email.queue';
 import { UserCache } from '@service/redis/user.cache';
@@ -60,7 +61,7 @@ class FollowerService {
         gifUrl: '',
         reaction: ''
       });
-      socketIONotificationObject.emit('insert notification', notifications, { userTo: followeeId });
+      socketIONotificationObject.to(userRoom(`${followeeId}`)).emit('insert notification', notifications, { userTo: followeeId });
       const templateParams: INotificationTemplate = {
         username: response[1].username!,
         message: `${username} is now following you.`,

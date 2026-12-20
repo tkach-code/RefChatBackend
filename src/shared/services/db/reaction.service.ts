@@ -10,6 +10,7 @@ import mongoose from 'mongoose';
 import { INotificationDocument, INotificationTemplate } from '@notification/interfaces/notification.interface';
 import { NotificationModel } from '@notification/models/notification.schema';
 import { socketIONotificationObject } from '@socket/notification';
+import { userRoom } from '@socket/auth';
 import { notificationTemplate } from '@service/emails/templates/notifications/notification-template';
 import { emailQueue } from '@service/queues/email.queue';
 
@@ -54,7 +55,7 @@ class ReactionService {
         gifUrl: updatedReaction[2].gifUrl!,
         reaction: type!
       });
-      socketIONotificationObject.emit('insert notification', notifications, { userTo });
+      socketIONotificationObject.to(userRoom(`${userTo}`)).emit('insert notification', notifications, { userTo });
       const templateParams: INotificationTemplate = {
         username: updatedReaction[0].username!,
         message: `${username} reacted to your post.`,

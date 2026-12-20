@@ -26,12 +26,17 @@ export class SocketIOUserHandler {
         this.io.emit('user online', users);
       });
 
+      // Relayed only to the two users, and only when the sender is the one blocking.
       socket.on('block user', (data: ISocketData) => {
-        this.io.emit('blocked user id', data);
+        if (`${data?.blockedBy}` === userId) {
+          this.io.to([userRoom(userId), userRoom(`${data.blockedUser}`)]).emit('blocked user id', data);
+        }
       });
 
       socket.on('unblock user', (data: ISocketData) => {
-        this.io.emit('unblocked user id', data);
+        if (`${data?.blockedBy}` === userId) {
+          this.io.to([userRoom(userId), userRoom(`${data.blockedUser}`)]).emit('unblocked user id', data);
+        }
       });
 
       socket.on('disconnect', () => {

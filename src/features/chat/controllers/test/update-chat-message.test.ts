@@ -55,8 +55,12 @@ describe('Update', () => {
       jest.spyOn(MessageCache.prototype, 'updateChatMessages').mockResolvedValue(messageDataMock);
       jest.spyOn(chatServer.socketIOChatObject, 'emit');
 
+      jest.spyOn(chatServer.socketIOChatObject, 'to').mockReturnValue(chatServer.socketIOChatObject as never);
+
       await Update.prototype.message(req, res);
       expect(chatServer.socketIOChatObject.emit).toHaveBeenCalledTimes(2);
+
+      expect(chatServer.socketIOChatObject.to).toHaveBeenCalledWith(['user:60263f14648fed5246e322d9', 'user:60263f14648fed5246e322d8']);
       expect(chatServer.socketIOChatObject.emit).toHaveBeenCalledWith('message read', messageDataMock);
       expect(chatServer.socketIOChatObject.emit).toHaveBeenCalledWith('chat list', messageDataMock);
       expect(res.status).toHaveBeenCalledWith(200);

@@ -8,7 +8,7 @@ import { ObjectId } from 'mongodb';
 import mongoose from 'mongoose';
 import { IMediaUploadResult, uploadImage } from '@global/helpers/media-upload';
 import { IMessageData, IMessageNotification } from '@chat/interfaces/chat.interface';
-import { socketIOChatObject } from '@socket/chat';
+import { chatRooms, socketIOChatObject } from '@socket/chat';
 import { INotificationTemplate } from '@notification/interfaces/notification.interface';
 import { notificationTemplate } from '@service/emails/templates/notifications/notification-template';
 import { emailQueue } from '@service/queues/email.queue';
@@ -96,8 +96,9 @@ export class Add {
   }
 
   private emitSocketIOEvent(data: IMessageData): void {
-    socketIOChatObject.emit('message received', data);
-    socketIOChatObject.emit('chat list', data);
+    const rooms: string[] = chatRooms(`${data.senderId}`, `${data.receiverId}`);
+    socketIOChatObject.to(rooms).emit('message received', data);
+    socketIOChatObject.to(rooms).emit('chat list', data);
   }
 
   private async messageNotification({ currentUser, message, receiverName, receiverId }: IMessageNotification): Promise<void> {

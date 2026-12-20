@@ -47,9 +47,13 @@ describe('Delete', () => {
     const req: Request = notificationMockRequest({}, authUserPayload, { notificationId: '12345' }) as Request;
     const res: Response = notificationMockResponse();
     jest.spyOn(notificationServer.socketIONotificationObject, 'emit');
+
+    jest.spyOn(notificationServer.socketIONotificationObject, 'to').mockReturnValue(notificationServer.socketIONotificationObject as never);
     jest.spyOn(notificationQueue, 'addNotificationJob');
 
     await Delete.prototype.notification(req, res);
+    expect(notificationServer.socketIONotificationObject.to).toHaveBeenCalledWith(`user:${authUserPayload.userId}`);
+
     expect(notificationServer.socketIONotificationObject.emit).toHaveBeenCalledWith('delete notification', req.params.notificationId);
     expect(notificationQueue.addNotificationJob).toHaveBeenCalledWith('deleteNotification', { key: req.params.notificationId });
     expect(res.status).toHaveBeenCalledWith(200);

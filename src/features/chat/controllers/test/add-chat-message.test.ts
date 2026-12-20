@@ -38,12 +38,16 @@ describe('Add', () => {
 
   it('should call socket.io emit twice', async () => {
     jest.spyOn(chatServer.socketIOChatObject, 'emit');
+
+    jest.spyOn(chatServer.socketIOChatObject, 'to').mockReturnValue(chatServer.socketIOChatObject as never);
     const req: Request = chatMockRequest({}, chatMessage, authUserPayload) as Request;
     const res: Response = chatMockResponse();
     jest.spyOn(UserCache.prototype, 'getUserFromCache').mockResolvedValue(existingUser);
 
     await Add.prototype.message(req, res);
     expect(chatServer.socketIOChatObject.emit).toHaveBeenCalledTimes(2);
+
+    expect(chatServer.socketIOChatObject.to).toHaveBeenCalledWith([`user:${authUserPayload.userId}`, `user:${chatMessage.receiverId}`]);
   });
 
   it('should call addEmailJob method', async () => {

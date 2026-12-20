@@ -3,7 +3,7 @@ import HTTP_STATUS from 'http-status-codes';
 import mongoose from 'mongoose';
 import { MessageCache } from '@service/redis/message.cache';
 import { IMessageData } from '@chat/interfaces/chat.interface';
-import { socketIOChatObject } from '@socket/chat';
+import { chatRooms, socketIOChatObject } from '@socket/chat';
 import { chatQueue } from '@service/queues/chat.queue';
 import { assertConversationMember } from '@chat/controllers/chat-access';
 
@@ -20,7 +20,7 @@ export class Message {
       `${req.currentUser!.username}`,
       type
     );
-    socketIOChatObject.emit('message reaction', updatedMessage);
+    socketIOChatObject.to(chatRooms(`${updatedMessage.senderId}`, `${updatedMessage.receiverId}`)).emit('message reaction', updatedMessage);
     chatQueue.addChatJob('updateMessageReaction', {
       messageId: new mongoose.Types.ObjectId(messageId),
       senderName: req.currentUser!.username,

@@ -77,5 +77,5 @@ sequenceDiagram
 
 ## Real-time and privacy
 
-- All chat events are `io.emit` broadcasts. **Every connected client receives every message payload.** Clients filter by sender and receiver ids.
-- `join room` joins rooms named after the socket ids found in `connectedUsersMap` **by username**. However, `setup` stores entries keyed by `userId`, and the rooms are never used for emits. See [known issues](../12-known-issues.md).
+- Message events (`message received`, `chat list`, `message read`, `message reaction`) go only to the `user:<id>` rooms of the sender and the receiver (`chatRooms` in [`sockets/chat.ts`](../../src/shared/sockets/chat.ts)).
+- `add chat users` is still broadcast: its payload is the list of username pairs with an open chat window.

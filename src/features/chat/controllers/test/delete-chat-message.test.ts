@@ -69,10 +69,14 @@ describe('Delete', () => {
       const res: Response = chatMockResponse();
       jest.spyOn(MessageCache.prototype, 'markMessageAsDeleted').mockResolvedValue(messageDataMock);
       jest.spyOn(chatServer.socketIOChatObject, 'emit');
+
+      jest.spyOn(chatServer.socketIOChatObject, 'to').mockReturnValue(chatServer.socketIOChatObject as never);
       jest.spyOn(chatQueue, 'addChatJob');
 
       await Delete.prototype.markMessageAsDeleted(req, res);
       expect(chatServer.socketIOChatObject.emit).toHaveBeenCalledTimes(2);
+
+      expect(chatServer.socketIOChatObject.to).toHaveBeenCalledWith(['user:60263f14648fed5246e322d9', 'user:60263f14648fed5246e322d8']);
       expect(chatServer.socketIOChatObject.emit).toHaveBeenCalledWith('message read', messageDataMock);
       expect(chatServer.socketIOChatObject.emit).toHaveBeenCalledWith('chat list', messageDataMock);
       expect(chatQueue.addChatJob).toHaveBeenCalledWith('markMessageAsDeletedInDB', {
@@ -96,10 +100,14 @@ describe('Delete', () => {
       jest.spyOn(MessageCache.prototype, 'getChatMessageFromCache').mockResolvedValue(messageDataMock);
       jest.spyOn(MessageCache.prototype, 'markMessageAsDeleted').mockResolvedValue(messageDataMock);
       jest.spyOn(chatServer.socketIOChatObject, 'emit');
+
+      jest.spyOn(chatServer.socketIOChatObject, 'to').mockReturnValue(chatServer.socketIOChatObject as never);
       jest.spyOn(chatQueue, 'addChatJob');
 
       await Delete.prototype.markMessageAsDeleted(req, res);
       expect(chatServer.socketIOChatObject.emit).toHaveBeenCalledTimes(2);
+
+      expect(chatServer.socketIOChatObject.to).toHaveBeenCalledWith(['user:60263f14648fed5246e322d9', 'user:60263f14648fed5246e322d8']);
       expect(chatServer.socketIOChatObject.emit).toHaveBeenCalledWith('message read', messageDataMock);
       expect(chatServer.socketIOChatObject.emit).toHaveBeenCalledWith('chat list', messageDataMock);
       expect(chatQueue.addChatJob).toHaveBeenCalledWith('markMessageAsDeletedInDB', {
