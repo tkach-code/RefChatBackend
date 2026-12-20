@@ -114,7 +114,7 @@ describe('Get', () => {
 
       await Get.prototype.profileAndPosts(req, res);
       expect(UserCache.prototype.getUserFromCache).toHaveBeenCalledWith(`${req.currentUser?.userId}`);
-      expect(PostCache.prototype.getUserPostsFromCache).toHaveBeenCalledWith('post', parseInt(Helpers.params(req).uId, 10));
+      expect(PostCache.prototype.getUserPostsFromCache).toHaveBeenCalledWith(parseInt(Helpers.params(req).uId, 10));
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({
         message: 'Get user profile and posts',

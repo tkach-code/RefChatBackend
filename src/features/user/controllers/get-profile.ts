@@ -57,7 +57,7 @@ export class Get {
     const { userId, username, uId } = Helpers.params(req);
     const userName: string = Helpers.firstLetterUppercase(username);
     const cachedUser: IUserDocument = (await userCache.getUserFromCache(userId)) as IUserDocument;
-    const cachedUserPosts: IPostDocument[] = await postCache.getUserPostsFromCache('post', parseInt(uId, 10));
+    const cachedUserPosts: IPostDocument[] = await postCache.getUserPostsFromCache(parseInt(uId, 10));
 
     const existingUser: IUserDocument = cachedUser ? cachedUser : await userService.getUserById(userId);
     const userPosts: IPostDocument[] = cachedUserPosts.length

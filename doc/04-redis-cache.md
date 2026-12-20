@@ -34,7 +34,7 @@ classDiagram
         +getPostsFromCache(key, start, end)
         +getPostsWithImagesFromCache(...)
         +getPostsWithVideosFromCache(...)
-        +getUserPostsFromCache(key, uId)
+        +getUserPostsFromCache(uId)
         +getTotalPostsInCache()
         +getTotalUserPostsInCache(uId)
         +updatePostInCache(postId, post)
@@ -90,7 +90,8 @@ flowchart LR
         UH["HASH users:{userId}"]
     end
     subgraph posts["Posts"]
-        PZ["ZSET post<br/>member=postId score=author uId"]
+        PZ["ZSET post<br/>member=postId score=createdAt ms"]
+        UPZ["ZSET userPosts:{uId}<br/>member=postId score=createdAt ms"]
         PH["HASH posts:{postId}"]
         CL["LIST comments:{postId}<br/>JSON comment, LPUSH"]
         RL["LIST reactions:{postId}<br/>JSON reaction, LPUSH"]
@@ -116,8 +117,10 @@ flowchart LR
 |---|---|---|---|---|
 | `user` | ZSET | `saveUserToCache` (signup) | user lists, random suggestions, counts | member `userId`, score `uId` |
 | `users:{userId}` | HASH | signup; profile, settings and image updates; follow counts; block lists; `postsCount` | nearly everything | All user + auth fields. `blocked`, `blockedBy`, `notifications` and `social` are JSON strings. Other values are stringified. |
-| `post` | ZSET | `savePostToCache` | feed, user posts, counts | member `postId`, **score = author's `uId`** |
-| `posts:{postId}` | HASH | create/update post; `commentsCount`; `reactions` | feed | Post fields. `reactions` is a JSON string. |
+| `post` | ZSET | `savePostToCache` | feed, counts | member `postId`, score = post `createdAt` in ms |
+| `userPosts:{uId}` | ZSET | `savePostToCache` | one author's posts and count | member `postId`, score = post `createdAt` in ms |
+| `post:feed:createdAt` | STRING | `reindexPostFeed` | `reindexPostFeed` | Marker: set once the feed was re-scored from `uId` to `createdAt` |
+| `posts:{postId}` | HASH | create/update post; `commentsCount`; `reactions` | feed | Post fields, plus the author's `uId`. `reactions` is a JSON string. |
 | `comments:{postId}` | LIST | `savePostCommentToCache` (LPUSH, newest first) | comments endpoints | JSON `ICommentDocument` |
 | `reactions:{postId}` | LIST | `savePostReactionToCache` (LPUSH) | reaction endpoints | JSON `IReactionDocument` |
 | `followers:{userId}` | LIST | follow (LPUSH) / unfollow (LREM) | followers list, suggestions | follower userIds |
@@ -144,8 +147,9 @@ start = skip;  end = skip + PAGE_SIZE - 1;            // Redis: ZRANGE start end
 
 Both paths return at most `PAGE_SIZE` items per page (10 posts, 12 users), and pages do not overlap. The image and video feeds filter the cached page after reading it, so they can return fewer.
 
-- **Ordering of the `post` ZSET is by score = author `uId`**, then by member (`postId`, an ObjectId, roughly time-ordered) for equal scores. `REV` therefore gives "posts grouped by author (highest uId first), newest first within an author". It does **not** give a global chronological feed. The Mongo fallback sorts by `createdAt: -1`, so the two paths order posts differently.
-- `getUserPostsFromCache('post', uId)` uses `ZRANGE … BY SCORE` with `uId` as both bounds to get one author's posts.
+- The `post` ZSET is scored by the post's `createdAt` (ms), so `ZRANGE post … REV` is a newest-first feed, the same order as the Mongo fallback (`createdAt: -1`).
+- Each author also has a `userPosts:{uId}` ZSET with the same scores. `getUserPostsFromCache(uId)` and `getTotalUserPostsInCache(uId)` read it.
+- Until 2026-12-20 the feed was scored by the author's `uId`. At startup `reindexPostFeed` re-scores the cached posts once, builds the `userPosts:*` sets and sets `post:feed:createdAt`; it is idempotent, so several pm2 processes can run it at once.
 
 ## 4.5 Consistency model
 

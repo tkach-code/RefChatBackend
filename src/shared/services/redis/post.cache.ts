@@ -8,6 +8,17 @@ import { IReactions } from '@reaction/interfaces/reaction.interface';
 
 const log: Logger = config.createLogger('postCache');
 
+// The feed ZSET 'post' and each author's 'userPosts:<uId>' ZSET are scored by the post's createdAt (ms).
+const FEED_KEY = 'post';
+const userPostsKey = (uId: string | number): string => `userPosts:${uId}`;
+// Set once the feed has been re-scored from author uId to createdAt (see reindexPostFeed).
+const FEED_REINDEXED_KEY = 'post:feed:createdAt';
+
+const postScore = (createdAt: unknown): number => {
+  const time: number = new Date(`${createdAt}`).getTime();
+  return Number.isNaN(time) ? Date.now() : time;
+};
+
 export type PostCacheMultiType = string | number | Buffer | unknown[] | IPostDocument | IPostDocument[];
 
 export class PostCache extends BaseCache {
@@ -56,6 +67,7 @@ export class PostCache extends BaseCache {
       imgId: `${imgId}`,
       videoId: `${videoId}`,
       videoVersion: `${videoVersion}`,
+      uId: `${uId}`,
       createdAt: `${createdAt}`
     };
 
@@ -66,13 +78,15 @@ export class PostCache extends BaseCache {
 
       const postCount: (string | null)[] = await this.client.HMGET(`users:${currentUserId}`, 'postsCount');
       const multi: ReturnType<typeof this.client.multi> = this.client.multi();
-      await this.client.ZADD('post', { score: parseInt(uId, 10), value: `${key}` });
+      const score: number = postScore(createdAt);
+      multi.ZADD(FEED_KEY, { score, value: `${key}` });
+      multi.ZADD(userPostsKey(uId), { score, value: `${key}` });
       for (const [itemKey, itemValue] of Object.entries(dataToSave)) {
         multi.HSET(`posts:${key}`, `${itemKey}`, `${itemValue}`);
       }
       const count: number = parseInt(postCount[0] ?? '0', 10) + 1;
       multi.HSET(`users:${currentUserId}`, 'postsCount', count);
-      multi.exec();
+      await multi.exec();
     } catch (error) {
       log.error(error);
       throw new ServerError('Server error. Try again.');
@@ -175,13 +189,13 @@ export class PostCache extends BaseCache {
     }
   }
 
-  public async getUserPostsFromCache(key: string, uId: number): Promise<IPostDocument[]> {
+  public async getUserPostsFromCache(uId: number): Promise<IPostDocument[]> {
     try {
       if (!this.client.isOpen) {
         await this.client.connect();
       }
 
-      const reply: string[] = await this.client.ZRANGE(key, uId, uId, { REV: true, BY: 'SCORE' });
+      const reply: string[] = await this.client.ZRANGE(userPostsKey(uId), 0, -1, { REV: true });
       const multi: ReturnType<typeof this.client.multi> = this.client.multi();
       for (const value of reply) {
         multi.HGETALL(`posts:${value}`);
@@ -206,8 +220,39 @@ export class PostCache extends BaseCache {
       if (!this.client.isOpen) {
         await this.client.connect();
       }
-      const count: number = await this.client.ZCOUNT('post', uId, uId);
+      const count: number = await this.client.ZCARD(userPostsKey(uId));
       return count;
+    } catch (error) {
+      log.error(error);
+      throw new ServerError('Server error. Try again.');
+    }
+  }
+
+  // One-time migration: the feed used to be scored by author uId. Re-scores every cached post by createdAt and
+  // builds the per-author sets. Safe to run more than once and from several processes at the same time.
+  public async reindexPostFeed(): Promise<number> {
+    try {
+      if (!this.client.isOpen) {
+        await this.client.connect();
+      }
+      if (await this.client.EXISTS(FEED_REINDEXED_KEY)) {
+        return 0;
+      }
+      const postIds: string[] = await this.client.ZRANGE(FEED_KEY, 0, -1);
+      for (const postId of postIds) {
+        const [createdAt, uId, userId]: (string | null)[] = await this.client.HMGET(`posts:${postId}`, ['createdAt', 'uId', 'userId']);
+        const authorUId: string | null = uId ?? (userId ? await this.client.HGET(`users:${userId}`, 'uId') : null);
+        const score: number = postScore(createdAt);
+        const multi: ReturnType<typeof this.client.multi> = this.client.multi();
+        multi.ZADD(FEED_KEY, { score, value: postId });
+        if (authorUId) {
+          multi.ZADD(userPostsKey(authorUId), { score, value: postId });
+          multi.HSET(`posts:${postId}`, 'uId', authorUId);
+        }
+        await multi.exec();
+      }
+      await this.client.SET(FEED_REINDEXED_KEY, new Date().toISOString());
+      return postIds.length;
     } catch (error) {
       log.error(error);
       throw new ServerError('Server error. Try again.');
@@ -232,13 +277,17 @@ export class PostCache extends BaseCache {
       if (!this.client.isOpen) {
         await this.client.connect();
       }
-      const postCount: (string | null)[] = await this.client.HMGET(`users:${currentUserId}`, 'postsCount');
+      const [postCount, userUId]: (string | null)[] = await this.client.HMGET(`users:${currentUserId}`, ['postsCount', 'uId']);
+      const postUId: string | null = (await this.client.HGET(`posts:${key}`, 'uId')) ?? userUId;
       const multi: ReturnType<typeof this.client.multi> = this.client.multi();
-      multi.ZREM('post', `${key}`);
+      multi.ZREM(FEED_KEY, `${key}`);
+      if (postUId) {
+        multi.ZREM(userPostsKey(postUId), `${key}`);
+      }
       multi.DEL(`posts:${key}`);
       multi.DEL(`comments:${key}`);
       multi.DEL(`reactions:${key}`);
-      const count: number = parseInt(postCount[0] ?? '0', 10) - 1;
+      const count: number = parseInt(postCount ?? '0', 10) - 1;
       multi.HSET(`users:${currentUserId}`, 'postsCount', count);
       await multi.exec();
     } catch (error) {
