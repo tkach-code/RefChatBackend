@@ -1,5 +1,4 @@
 import mongoose from 'mongoose';
-import { PushOperator } from 'mongodb';
 import { UserModel } from '@user/models/user.schema';
 
 class BlockUserService {
@@ -11,7 +10,7 @@ class BlockUserService {
           update: {
             $push: {
               blocked: new mongoose.Types.ObjectId(followerId)
-            } as PushOperator<Document>
+            }
           }
         }
       },
@@ -21,7 +20,7 @@ class BlockUserService {
           update: {
             $push: {
               blockedBy: new mongoose.Types.ObjectId(userId)
-            } as PushOperator<Document>
+            }
           }
         }
       }
@@ -36,7 +35,7 @@ class BlockUserService {
           update: {
             $pull: {
               blocked: new mongoose.Types.ObjectId(followerId)
-            } as PushOperator<Document>
+            }
           }
         }
       },
@@ -46,7 +45,7 @@ class BlockUserService {
           update: {
             $pull: {
               blockedBy: new mongoose.Types.ObjectId(userId)
-            } as PushOperator<Document>
+            }
           }
         }
       }

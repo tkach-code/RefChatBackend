@@ -20,7 +20,7 @@ class CommentService {
     const post: Query<IPostDocument, IPostDocument> = PostModel.findOneAndUpdate(
       { _id: postId },
       { $inc: { commentsCount: 1 } },
-      { new: true }
+      { returnDocument: 'after' }
     ) as Query<IPostDocument, IPostDocument>;
     const user: Promise<IUserDocument> = userCache.getUserFromCache(userTo) as Promise<IUserDocument>;
     const response: [ICommentDocument, IPostDocument, IUserDocument] = await Promise.all([comments, post, user]);

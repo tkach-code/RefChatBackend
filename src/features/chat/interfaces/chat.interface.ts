@@ -2,7 +2,7 @@ import mongoose, { Document } from 'mongoose';
 import { AuthPayload } from '@auth/interfaces/auth.interface';
 import { IReaction } from '@reaction/interfaces/reaction.interface';
 
-export interface IMessageDocument extends Document {
+export interface IMessageDocument extends Document<mongoose.Types.ObjectId> {
   _id: mongoose.Types.ObjectId;
   conversationId: mongoose.Types.ObjectId;
   senderId: mongoose.Types.ObjectId;

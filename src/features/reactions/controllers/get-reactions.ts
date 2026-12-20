@@ -4,12 +4,13 @@ import { IReactionDocument } from '@reaction/interfaces/reaction.interface';
 import { ReactionCache } from '@service/redis/reaction.cache';
 import { reactionService } from '@service/db/reaction.service';
 import mongoose from 'mongoose';
+import { Helpers } from '@global/helpers/helpers';
 
 const reactionCache: ReactionCache = new ReactionCache();
 
 export class Get {
   public async reactions(req: Request, res: Response): Promise<void> {
-    const { postId } = req.params;
+    const { postId } = Helpers.params(req);
     const cachedReactions: [IReactionDocument[], number] = await reactionCache.getReactionsFromCache(postId);
     const reactions: [IReactionDocument[], number] = cachedReactions[0].length
       ? cachedReactions
@@ -18,7 +19,7 @@ export class Get {
   }
 
   public async singleReactionByUsername(req: Request, res: Response): Promise<void> {
-    const { postId, username } = req.params;
+    const { postId, username } = Helpers.params(req);
     const cachedReaction: [IReactionDocument, number] | [] = await reactionCache.getSingleReactionByUsernameFromCache(postId, username);
     const reactions: [IReactionDocument, number] | [] = cachedReaction.length
       ? cachedReaction
@@ -31,7 +32,7 @@ export class Get {
   }
 
   public async reactionsByUsername(req: Request, res: Response): Promise<void> {
-    const { username } = req.params;
+    const { username } = Helpers.params(req);
     const reactions: IReactionDocument[] = await reactionService.getReactionsByUsername(username);
     res.status(HTTP_STATUS.OK).json({ message: 'All user reactions by username', reactions });
   }

@@ -2,12 +2,13 @@ import { Request, Response } from 'express';
 import HTTP_STATUS from 'http-status-codes';
 import { FollowerCache } from '@service/redis/follower.cache';
 import { blockedUserQueue } from '@service/queues/blocked.queue';
+import { Helpers } from '@global/helpers/helpers';
 
 const followerCache: FollowerCache = new FollowerCache();
 
 export class AddUser {
   public async block(req: Request, res: Response): Promise<void> {
-    const { followerId } = req.params;
+    const { followerId } = Helpers.params(req);
     AddUser.prototype.updateBlockedUser(followerId, req.currentUser!.userId, 'block');
     blockedUserQueue.addBlockedUserJob('addBlockedUserToDB', {
       keyOne: `${req.currentUser!.userId}`,
@@ -18,7 +19,7 @@ export class AddUser {
   }
 
   public async unblock(req: Request, res: Response): Promise<void> {
-    const { followerId } = req.params;
+    const { followerId } = Helpers.params(req);
     AddUser.prototype.updateBlockedUser(followerId, req.currentUser!.userId, 'unblock');
     blockedUserQueue.addBlockedUserJob('removeBlockedUserFromDB', {
       keyOne: `${req.currentUser!.userId}`,

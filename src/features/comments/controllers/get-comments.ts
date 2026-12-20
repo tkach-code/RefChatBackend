@@ -4,12 +4,13 @@ import { ICommentDocument, ICommentNameList } from '@comment/interfaces/comment.
 import { CommentCache } from '@service/redis/comment.cache';
 import { commentService } from '@service/db/comment.service';
 import mongoose from 'mongoose';
+import { Helpers } from '@global/helpers/helpers';
 
 const commentCache: CommentCache = new CommentCache();
 
 export class Get {
   public async comments(req: Request, res: Response): Promise<void> {
-    const { postId } = req.params;
+    const { postId } = Helpers.params(req);
     const cachedComments: ICommentDocument[] = await commentCache.getCommentsFromCache(postId);
     const comments: ICommentDocument[] = cachedComments.length
       ? cachedComments
@@ -19,7 +20,7 @@ export class Get {
   }
 
   public async commentsNamesFromCache(req: Request, res: Response): Promise<void> {
-    const { postId } = req.params;
+    const { postId } = Helpers.params(req);
     const cachedCommentsNames: ICommentNameList[] = await commentCache.getCommentsNamesFromCache(postId);
     const commentsNames: ICommentNameList[] = cachedCommentsNames.length
       ? cachedCommentsNames
@@ -29,7 +30,7 @@ export class Get {
   }
 
   public async singleComment(req: Request, res: Response): Promise<void> {
-    const { postId, commentId } = req.params;
+    const { postId, commentId } = Helpers.params(req);
     const cachedComments: ICommentDocument[] = await commentCache.getSingleCommentFromCache(postId, commentId);
     const comments: ICommentDocument[] = cachedComments.length
       ? cachedComments

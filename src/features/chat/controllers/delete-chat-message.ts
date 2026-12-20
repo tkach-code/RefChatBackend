@@ -5,12 +5,13 @@ import { MessageCache } from '@service/redis/message.cache';
 import { IMessageData } from '@chat/interfaces/chat.interface';
 import { socketIOChatObject } from '@socket/chat';
 import { chatQueue } from '@service/queues/chat.queue';
+import { Helpers } from '@global/helpers/helpers';
 
 const messageCache: MessageCache = new MessageCache();
 
 export class Delete {
   public async markMessageAsDeleted(req: Request, res: Response): Promise<void> {
-    const { senderId, receiverId, messageId, type } = req.params;
+    const { senderId, receiverId, messageId, type } = Helpers.params(req);
     const updatedMessage: IMessageData = await messageCache.markMessageAsDeleted(`${senderId}`, `${receiverId}`, `${messageId}`, type);
     socketIOChatObject.emit('message read', updatedMessage);
     socketIOChatObject.emit('chat list', updatedMessage);

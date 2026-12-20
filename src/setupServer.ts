@@ -11,7 +11,6 @@ import { createClient } from 'redis';
 import { createAdapter } from '@socket.io/redis-adapter';
 import Logger from 'bunyan';
 import apiStats from 'swagger-stats';
-import 'express-async-errors';
 import { config } from '@root/config';
 import applicationRoutes from '@root/routes';
 import { CustomError } from '@global/helpers/error-handler';
@@ -83,7 +82,7 @@ export class ChatServer {
   }
 
   private globalErrorHandler(app: Application): void {
-    app.all('*', (req: Request, res: Response) => {
+    app.use((req: Request, res: Response) => {
       res.status(HTTP_STATUS.NOT_FOUND).json({ message: `${req.originalUrl} not found` });
     });
 

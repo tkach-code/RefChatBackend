@@ -1,7 +1,6 @@
 import { Request, Response } from 'express';
 import HTTP_STATUS from 'http-status-codes';
 import moment from 'moment';
-import publicIP from 'ip';
 import { userService } from '@service/db/user.service';
 import { IResetPasswordParams } from '@user/interfaces/user.interface';
 import { joiValidation } from '@global/decorators/joi-validation.decorators';
@@ -30,7 +29,7 @@ export class Update {
     const templateParams: IResetPasswordParams = {
       username: existingUser.username!,
       email: existingUser.email!,
-      ipaddress: publicIP.address(),
+      ipaddress: req.ip ?? '',
       date: moment().format('DD//MM//YYYY HH:mm')
     };
     const template: string = resetPasswordTemplate.passwordResetConfirmationTemplate(templateParams);

@@ -1,4 +1,12 @@
+import { Request } from 'express';
+
 export class Helpers {
+  // Express 5 types route params as string | string[] (arrays come from wildcard segments).
+  // Every route here uses named segments only, so each param is a single string.
+  static params(req: Request): Record<string, string> {
+    return req.params as Record<string, string>;
+  }
+
   static firstLetterUppercase(str: string): string {
     const valueString = str.toLowerCase();
     return valueString
@@ -25,7 +33,7 @@ export class Helpers {
   static parseJson(prop: string): any {
     try {
       JSON.parse(prop);
-    } catch (error) {
+    } catch {
       return prop;
     }
     return JSON.parse(prop);

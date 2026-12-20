@@ -80,7 +80,7 @@ async function upload(file: string, folder: MediaFolder, kind: MediaKind): Promi
   const form = new FormData();
   form.append('folder', folder);
   form.append('names', name);
-  form.append('files', new Blob([parsed.data], { type: parsed.mimeType }), name);
+  form.append('files', new Blob([new Uint8Array(parsed.data)], { type: parsed.mimeType }), name);
 
   let response: Response;
   try {
@@ -94,7 +94,7 @@ async function upload(file: string, folder: MediaFolder, kind: MediaKind): Promi
     throw new ServerError(UPLOAD_FAILED);
   }
 
-  const body: IOpeninaryUploadResponse | undefined = await response.json().catch(() => undefined);
+  const body: IOpeninaryUploadResponse | undefined = (await response.json().catch(() => undefined)) as IOpeninaryUploadResponse | undefined;
   const uploaded = response.ok && body?.success ? body.files?.[0] : undefined;
   if (!uploaded?.path) {
     log.error({ status: response.status, body }, 'Openinary upload failed');

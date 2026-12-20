@@ -2,12 +2,13 @@ import { Request, Response } from 'express';
 import HTTP_STATUS from 'http-status-codes';
 import { FollowerCache } from '@service/redis/follower.cache';
 import { followerQueue } from '@service/queues/follower.queue';
+import { Helpers } from '@global/helpers/helpers';
 
 const followerCache: FollowerCache = new FollowerCache();
 
 export class Remove {
   public async follower(req: Request, res: Response): Promise<void> {
-    const { followeeId, followerId } = req.params;
+    const { followeeId, followerId } = Helpers.params(req);
     const removeFollowerFromCache: Promise<void> = followerCache.removeFollowerFromCache(
       `following:${req.currentUser!.userId}`,
       followeeId

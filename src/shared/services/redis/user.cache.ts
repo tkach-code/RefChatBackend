@@ -5,11 +5,10 @@ import { indexOf, findIndex } from 'lodash';
 import { config } from '@root/config';
 import { ServerError } from '@global/helpers/error-handler';
 import { Helpers } from '@global/helpers/helpers';
-import { RedisCommandRawReply } from '@redis/client/dist/lib/commands';
 
 const log: Logger = config.createLogger('userCache');
 type UserItem = string | ISocialLinks | INotificationSettings;
-type UserCacheMultiType = string | number | Buffer | RedisCommandRawReply[] | IUserDocument | IUserDocument[];
+type UserCacheMultiType = string | number | Buffer | unknown[] | IUserDocument | IUserDocument[];
 
 export class UserCache extends BaseCache {
   constructor() {
@@ -40,26 +39,26 @@ export class UserCache extends BaseCache {
       social
     } = createdUser;
     const dataToSave = {
-      '_id': `${_id}`,
-      'uId': `${uId}`,
-      'username': `${username}`,
-      'email': `${email}`,
-      'avatarColor': `${avatarColor}`,
-      'createdAt': `${createdAt}`,
-      'postsCount': `${postsCount}`,
-      'blocked': JSON.stringify(blocked),
-      'blockedBy': JSON.stringify(blockedBy),
-      'profilePicture': `${profilePicture}`,
-      'followersCount': `${followersCount}`,
-      'followingCount': `${followingCount}`,
-      'notifications': JSON.stringify(notifications),
-      'social': JSON.stringify(social),
-      'work': `${work}`,
-      'location': `${location}`,
-      'school': `${school}`,
-      'quote': `${quote}`,
-      'bgImageVersion': `${bgImageVersion}`,
-      'bgImageId': `${bgImageId}`
+      _id: `${_id}`,
+      uId: `${uId}`,
+      username: `${username}`,
+      email: `${email}`,
+      avatarColor: `${avatarColor}`,
+      createdAt: `${createdAt}`,
+      postsCount: `${postsCount}`,
+      blocked: JSON.stringify(blocked),
+      blockedBy: JSON.stringify(blockedBy),
+      profilePicture: `${profilePicture}`,
+      followersCount: `${followersCount}`,
+      followingCount: `${followingCount}`,
+      notifications: JSON.stringify(notifications),
+      social: JSON.stringify(social),
+      work: `${work}`,
+      location: `${location}`,
+      school: `${school}`,
+      quote: `${quote}`,
+      bgImageVersion: `${bgImageVersion}`,
+      bgImageId: `${bgImageId}`
     };
 
     try {

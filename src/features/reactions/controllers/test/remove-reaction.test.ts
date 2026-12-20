@@ -1,3 +1,4 @@
+import { Helpers } from '@global/helpers/helpers';
 import { Request, Response } from 'express';
 import { reactionMockRequest, reactionMockResponse } from '@root/mocks/reactions.mock';
 import { authUserPayload } from '@root/mocks/auth.mock';
@@ -40,7 +41,7 @@ describe('Remove', () => {
     expect(ReactionCache.prototype.removePostReactionFromCache).toHaveBeenCalledWith(
       '6027f77087c9d9ccb1555268',
       `${req.currentUser?.username}`,
-      JSON.parse(req.params.postReactions)
+      JSON.parse(Helpers.params(req).postReactions)
     );
     expect(reactionQueue.addReactionJob).toHaveBeenCalledWith(spy.mock.calls[0][0], spy.mock.calls[0][1]);
     expect(res.status).toHaveBeenCalledWith(200);

@@ -4,7 +4,7 @@ import { NotAuthorizedError } from '@global/helpers/error-handler';
 import { AuthPayload } from '@auth/interfaces/auth.interface';
 
 export class AuthMiddleware {
-  // async: express-async-errors forwards the thrown errors to the global error handler.
+  // async: Express 5 forwards errors thrown in async handlers to the global error handler.
   public async verifyUser(req: Request, _res: Response, next: NextFunction): Promise<void> {
     if (!req.session?.jwt) {
       throw new NotAuthorizedError('Token is not available. Please login again.');
@@ -13,7 +13,7 @@ export class AuthMiddleware {
     try {
       const payload: AuthPayload = await JwtHelper.verify(req.session.jwt);
       req.currentUser = payload;
-    } catch (error) {
+    } catch {
       throw new NotAuthorizedError('Token is invalid. Please login again.');
     }
     next();

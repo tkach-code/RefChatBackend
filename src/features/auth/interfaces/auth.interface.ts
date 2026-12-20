@@ -19,7 +19,7 @@ export interface AuthPayload {
   iat?: number;
 }
 
-export interface IAuthDocument extends Document {
+export interface IAuthDocument extends Document<string | ObjectId> {
   _id: string | ObjectId;
   uId: string;
   username: string;

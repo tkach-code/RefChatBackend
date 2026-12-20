@@ -8,6 +8,7 @@ import { postSchema, postWithImageSchema, postWithVideoSchema } from '@post/sche
 import { IPostDocument } from '@post/interfaces/post.interface';
 import { IMediaUploadResult, uploadImage, uploadVideo } from '@global/helpers/media-upload';
 import { imageQueue } from '@service/queues/image.queue';
+import { Helpers } from '@global/helpers/helpers';
 
 const postCache: PostCache = new PostCache();
 
@@ -15,7 +16,7 @@ export class Update {
   @joiValidation(postSchema)
   public async posts(req: Request, res: Response): Promise<void> {
     const { post, bgColor, feelings, privacy, gifUrl, imgVersion, imgId, profilePicture } = req.body;
-    const { postId } = req.params;
+    const { postId } = Helpers.params(req);
     const updatedPost: IPostDocument = {
       post,
       bgColor,
@@ -59,7 +60,7 @@ export class Update {
 
   private async updatePost(req: Request): Promise<void> {
     const { post, bgColor, feelings, privacy, gifUrl, imgVersion, imgId, profilePicture, videoId, videoVersion } = req.body;
-    const { postId } = req.params;
+    const { postId } = Helpers.params(req);
     const updatedPost: IPostDocument = {
       post,
       bgColor,
@@ -80,7 +81,7 @@ export class Update {
 
   private async addImageToExistingPost(req: Request): Promise<void> {
     const { post, bgColor, feelings, privacy, gifUrl, profilePicture, image, video } = req.body;
-    const { postId } = req.params;
+    const { postId } = Helpers.params(req);
     const result: IMediaUploadResult = image ? await uploadImage(image, 'posts') : await uploadVideo(video, 'posts');
     const updatedPost: IPostDocument = {
       post,

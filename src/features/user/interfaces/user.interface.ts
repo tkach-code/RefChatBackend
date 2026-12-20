@@ -1,7 +1,7 @@
 import mongoose, { Document } from 'mongoose';
 import { ObjectId } from 'mongodb';
 
-export interface IUserDocument extends Document {
+export interface IUserDocument extends Document<string | ObjectId> {
   _id: string | ObjectId;
   authId: string | ObjectId;
   username?: string;

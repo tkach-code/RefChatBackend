@@ -4,12 +4,11 @@ import { config } from '@root/config';
 import { ServerError } from '@global/helpers/error-handler';
 import { ISavePostToCache, IPostDocument } from '@post/interfaces/post.interface';
 import { Helpers } from '@global/helpers/helpers';
-import { RedisCommandRawReply } from '@redis/client/dist/lib/commands';
 import { IReactions } from '@reaction/interfaces/reaction.interface';
 
 const log: Logger = config.createLogger('postCache');
 
-export type PostCacheMultiType = string | number | Buffer | RedisCommandRawReply[] | IPostDocument | IPostDocument[];
+export type PostCacheMultiType = string | number | Buffer | unknown[] | IPostDocument | IPostDocument[];
 
 export class PostCache extends BaseCache {
   constructor() {
@@ -40,24 +39,24 @@ export class PostCache extends BaseCache {
     } = createdPost;
 
     const dataToSave = {
-      '_id': `${_id}`,
-      'userId': `${userId}`,
-      'username': `${username}`,
-      'email': `${email}`,
-      'avatarColor': `${avatarColor}`,
-      'profilePicture': `${profilePicture}`,
-      'post': `${post}`,
-      'bgColor': `${bgColor}`,
-      'feelings': `${feelings}`,
-      'privacy': `${privacy}`,
-      'gifUrl': `${gifUrl}`,
-      'commentsCount': `${commentsCount}`,
-      'reactions': JSON.stringify(reactions),
-      'imgVersion': `${imgVersion}`,
-      'imgId': `${imgId}`,
-      'videoId': `${videoId}`,
-      'videoVersion': `${videoVersion}`,
-      'createdAt': `${createdAt}`
+      _id: `${_id}`,
+      userId: `${userId}`,
+      username: `${username}`,
+      email: `${email}`,
+      avatarColor: `${avatarColor}`,
+      profilePicture: `${profilePicture}`,
+      post: `${post}`,
+      bgColor: `${bgColor}`,
+      feelings: `${feelings}`,
+      privacy: `${privacy}`,
+      gifUrl: `${gifUrl}`,
+      commentsCount: `${commentsCount}`,
+      reactions: JSON.stringify(reactions),
+      imgVersion: `${imgVersion}`,
+      imgId: `${imgId}`,
+      videoId: `${videoId}`,
+      videoVersion: `${videoVersion}`,
+      createdAt: `${createdAt}`
     };
 
     try {
@@ -65,13 +64,13 @@ export class PostCache extends BaseCache {
         await this.client.connect();
       }
 
-      const postCount: string[] = await this.client.HMGET(`users:${currentUserId}`, 'postsCount');
+      const postCount: (string | null)[] = await this.client.HMGET(`users:${currentUserId}`, 'postsCount');
       const multi: ReturnType<typeof this.client.multi> = this.client.multi();
       await this.client.ZADD('post', { score: parseInt(uId, 10), value: `${key}` });
-      for(const [itemKey, itemValue] of Object.entries(dataToSave)) {
+      for (const [itemKey, itemValue] of Object.entries(dataToSave)) {
         multi.HSET(`posts:${key}`, `${itemKey}`, `${itemValue}`);
       }
-      const count: number = parseInt(postCount[0], 10) + 1;
+      const count: number = parseInt(postCount[0] ?? '0', 10) + 1;
       multi.HSET(`users:${currentUserId}`, 'postsCount', count);
       multi.exec();
     } catch (error) {
@@ -220,13 +219,13 @@ export class PostCache extends BaseCache {
       if (!this.client.isOpen) {
         await this.client.connect();
       }
-      const postCount: string[] = await this.client.HMGET(`users:${currentUserId}`, 'postsCount');
+      const postCount: (string | null)[] = await this.client.HMGET(`users:${currentUserId}`, 'postsCount');
       const multi: ReturnType<typeof this.client.multi> = this.client.multi();
       multi.ZREM('post', `${key}`);
       multi.DEL(`posts:${key}`);
       multi.DEL(`comments:${key}`);
       multi.DEL(`reactions:${key}`);
-      const count: number = parseInt(postCount[0], 10) - 1;
+      const count: number = parseInt(postCount[0] ?? '0', 10) - 1;
       multi.HSET(`users:${currentUserId}`, 'postsCount', count);
       await multi.exec();
     } catch (error) {
@@ -238,23 +237,23 @@ export class PostCache extends BaseCache {
   public async updatePostInCache(key: string, updatedPost: IPostDocument): Promise<IPostDocument> {
     const { post, bgColor, feelings, privacy, gifUrl, imgVersion, imgId, videoId, videoVersion, profilePicture } = updatedPost;
     const dataToSave = {
-      'post': `${post}`,
-      'bgColor': `${bgColor}`,
-      'feelings': `${feelings}`,
-      'privacy': `${privacy}`,
-      'gifUrl': `${gifUrl}`,
-      'videoId': `${videoId}`,
-      'videoVersion': `${videoVersion}`,
-      'profilePicture': `${profilePicture}`,
-      'imgVersion': `${imgVersion}`,
-      'imgId': `${imgId}`
+      post: `${post}`,
+      bgColor: `${bgColor}`,
+      feelings: `${feelings}`,
+      privacy: `${privacy}`,
+      gifUrl: `${gifUrl}`,
+      videoId: `${videoId}`,
+      videoVersion: `${videoVersion}`,
+      profilePicture: `${profilePicture}`,
+      imgVersion: `${imgVersion}`,
+      imgId: `${imgId}`
     };
 
     try {
       if (!this.client.isOpen) {
         await this.client.connect();
       }
-      for(const [itemKey, itemValue] of Object.entries(dataToSave)) {
+      for (const [itemKey, itemValue] of Object.entries(dataToSave)) {
         await this.client.HSET(`posts:${key}`, `${itemKey}`, `${itemValue}`);
       }
       const multi: ReturnType<typeof this.client.multi> = this.client.multi();

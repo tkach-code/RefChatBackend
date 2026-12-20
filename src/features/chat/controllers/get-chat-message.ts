@@ -4,12 +4,13 @@ import mongoose from 'mongoose';
 import { MessageCache } from '@service/redis/message.cache';
 import { chatService } from '@service/db/chat.service';
 import { IMessageData } from '@chat/interfaces/chat.interface';
+import { Helpers } from '@global/helpers/helpers';
 
 const messageCache: MessageCache = new MessageCache();
 
 export class Get {
   public async conversationList(req: Request, res: Response): Promise<void> {
-    let list: IMessageData[] = [];
+    let list: IMessageData[];
     const cachedList: IMessageData[] = await messageCache.getUserConversationList(`${req.currentUser!.userId}`);
     if (cachedList.length) {
       list = cachedList;
@@ -21,9 +22,9 @@ export class Get {
   }
 
   public async messages(req: Request, res: Response): Promise<void> {
-    const { receiverId } = req.params;
+    const { receiverId } = Helpers.params(req);
 
-    let messages: IMessageData[] = [];
+    let messages: IMessageData[];
     const cachedMessages: IMessageData[] = await messageCache.getChatMessagesFromCache(`${req.currentUser!.userId}`, `${receiverId}`);
     if (cachedMessages.length) {
       messages = cachedMessages;

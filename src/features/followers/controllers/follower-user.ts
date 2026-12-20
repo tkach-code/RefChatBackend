@@ -8,13 +8,14 @@ import { IFollowerData } from '@follower/interfaces/follower.interface';
 import mongoose from 'mongoose';
 import { socketIOFollowerObject } from '@socket/follower';
 import { followerQueue } from '@service/queues/follower.queue';
+import { Helpers } from '@global/helpers/helpers';
 
 const followerCache: FollowerCache = new FollowerCache();
 const userCache: UserCache = new UserCache();
 
 export class Add {
   public async follower(req: Request, res: Response): Promise<void> {
-    const { followerId } = req.params;
+    const { followerId } = Helpers.params(req);
     // update count in cache
     const followersCount: Promise<void> = followerCache.updateFollowersCountInCache(`${followerId}`, 'followersCount', 1);
     const followeeCount: Promise<void> = followerCache.updateFollowersCountInCache(`${req.currentUser!.userId}`, 'followingCount', 1);

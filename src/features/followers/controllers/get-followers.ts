@@ -5,6 +5,7 @@ import mongoose from 'mongoose';
 import { FollowerCache } from '@service/redis/follower.cache';
 import { IFollowerData } from '@follower/interfaces/follower.interface';
 import { followerService } from '@service/db/follower.service';
+import { Helpers } from '@global/helpers/helpers';
 
 const followerCache: FollowerCache = new FollowerCache();
 
@@ -17,8 +18,8 @@ export class Get {
   }
 
   public async userFollowers(req: Request, res: Response): Promise<void> {
-    const userObjectId: ObjectId = new mongoose.Types.ObjectId(req.params.userId);
-    const cachedFollowers: IFollowerData[] = await followerCache.getFollowersFromCache(`followers:${req.params.userId}`);
+    const userObjectId: ObjectId = new mongoose.Types.ObjectId(Helpers.params(req).userId);
+    const cachedFollowers: IFollowerData[] = await followerCache.getFollowersFromCache(`followers:${Helpers.params(req).userId}`);
     const followers: IFollowerData[] = cachedFollowers.length ? cachedFollowers : await followerService.getFollowerData(userObjectId);
     res.status(HTTP_STATUS.OK).json({ message: 'User followers', followers });
   }

@@ -6,7 +6,7 @@ export interface IFollowers {
   userId: string;
 }
 
-export interface IFollowerDocument extends Document {
+export interface IFollowerDocument extends Document<mongoose.Types.ObjectId | string> {
   _id: mongoose.Types.ObjectId | string;
   followerId: mongoose.Types.ObjectId;
   followeeId: mongoose.Types.ObjectId;

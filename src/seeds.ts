@@ -5,7 +5,7 @@ import { floor, random } from 'lodash';
 import axios from 'axios';
 import { createCanvas } from 'canvas';
 
-dotenv.config({});
+dotenv.config({ quiet: true });
 
 function avatarColor(): string {
   const colors: string[] = [
@@ -54,10 +54,15 @@ function generateAvatar(text: string, backgroundColor: string, foregroundColor =
 }
 
 async function seedUserData(count: number): Promise<void> {
-  let i = 0;
+  let i: number;
+  const usedNames = new Set<string>();
   try {
     for (i = 0; i < count; i++) {
-      const username: string = faker.unique(faker.word.adjective, [8]);
+      let username: string;
+      do {
+        username = faker.word.adjective({ length: 8, strategy: 'closest' });
+      } while (usedNames.has(username));
+      usedNames.add(username);
       const color = avatarColor();
       const avatar = generateAvatar(username.charAt(0).toUpperCase(), color);
 

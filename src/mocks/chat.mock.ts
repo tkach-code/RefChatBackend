@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { Response } from 'express';
 import { IJWT } from './auth.mock';
 import mongoose from 'mongoose';

@@ -27,7 +27,7 @@ const followerCache: FollowerCache = new FollowerCache();
 
 export class Get {
   public async all(req: Request, res: Response): Promise<void> {
-    const { page } = req.params;
+    const { page } = Helpers.params(req);
     const skip: number = (parseInt(page) - 1) * PAGE_SIZE;
     const limit: number = PAGE_SIZE * parseInt(page);
     const newSkip: number = skip === 0 ? skip : skip + 1;
@@ -48,14 +48,14 @@ export class Get {
   }
 
   public async profileByUserId(req: Request, res: Response): Promise<void> {
-    const { userId } = req.params;
+    const { userId } = Helpers.params(req);
     const cachedUser: IUserDocument = (await userCache.getUserFromCache(userId)) as IUserDocument;
     const existingUser: IUserDocument = cachedUser ? cachedUser : await userService.getUserById(userId);
     res.status(HTTP_STATUS.OK).json({ message: 'Get user profile by id', user: existingUser });
   }
 
   public async profileAndPosts(req: Request, res: Response): Promise<void> {
-    const { userId, username, uId } = req.params;
+    const { userId, username, uId } = Helpers.params(req);
     const userName: string = Helpers.firstLetterUppercase(username);
     const cachedUser: IUserDocument = (await userCache.getUserFromCache(userId)) as IUserDocument;
     const cachedUserPosts: IPostDocument[] = await postCache.getUserPostsFromCache('post', parseInt(uId, 10));
@@ -69,7 +69,7 @@ export class Get {
   }
 
   public async randomUserSuggestions(req: Request, res: Response): Promise<void> {
-    let randomUsers: IUserDocument[] = [];
+    let randomUsers: IUserDocument[];
     const cachedUsers: IUserDocument[] = await userCache.getRandomUsersFromCache(`${req.currentUser!.userId}`, req.currentUser!.username);
     if (cachedUsers.length) {
       randomUsers = [...cachedUsers];
@@ -82,7 +82,7 @@ export class Get {
 
   private async allUsers({ newSkip, limit, skip, userId }: IUserAll): Promise<IAllUsers> {
     let users;
-    let type = '';
+    let type: string;
     const cachedUsers: IUserDocument[] = (await userCache.getUsersFromCache(newSkip, limit, userId)) as IUserDocument[];
     if (cachedUsers.length) {
       type = 'redis';

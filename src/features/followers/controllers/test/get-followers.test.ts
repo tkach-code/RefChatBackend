@@ -1,3 +1,4 @@
+import { Helpers } from '@global/helpers/helpers';
 import { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { authUserPayload } from '@root/mocks/auth.mock';
@@ -28,7 +29,7 @@ describe('Get', () => {
       jest.spyOn(FollowerCache.prototype, 'getFollowersFromCache').mockResolvedValue([mockFollowerData]);
 
       await Get.prototype.userFollowing(req, res);
-      expect(FollowerCache.prototype.getFollowersFromCache).toBeCalledWith(`following:${req.currentUser?.userId}`);
+      expect(FollowerCache.prototype.getFollowersFromCache).toHaveBeenCalledWith(`following:${req.currentUser?.userId}`);
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({
         message: 'User following',
@@ -73,7 +74,7 @@ describe('Get', () => {
       jest.spyOn(FollowerCache.prototype, 'getFollowersFromCache').mockResolvedValue([mockFollowerData]);
 
       await Get.prototype.userFollowers(req, res);
-      expect(FollowerCache.prototype.getFollowersFromCache).toBeCalledWith(`followers:${req.params.userId}`);
+      expect(FollowerCache.prototype.getFollowersFromCache).toHaveBeenCalledWith(`followers:${req.params.userId}`);
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({
         message: 'User followers',
@@ -88,7 +89,7 @@ describe('Get', () => {
       jest.spyOn(followerService, 'getFollowerData').mockResolvedValue([mockFollowerData]);
 
       await Get.prototype.userFollowers(req, res);
-      expect(followerService.getFollowerData).toHaveBeenCalledWith(new mongoose.Types.ObjectId(req.params.userId));
+      expect(followerService.getFollowerData).toHaveBeenCalledWith(new mongoose.Types.ObjectId(Helpers.params(req).userId));
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({
         message: 'User followers',

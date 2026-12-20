@@ -69,7 +69,7 @@ test: ## Run all tests with coverage
 .PHONY: test-file
 test-file: ## Run one test file: make test-file FILE=path [T="test name"]
 	$(if $(FILE),,$(error Usage: make test-file FILE=path/to/file.test.ts [T="test name"]))
-	npx jest $(FILE) $(if $(T),-t "$(T)",) --forceExit
+	npx cross-env NODE_OPTIONS=--experimental-vm-modules jest $(FILE) $(if $(T),-t "$(T)",) --forceExit
 
 .PHONY: lint
 lint: ## Check lint

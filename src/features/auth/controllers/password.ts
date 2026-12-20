@@ -1,7 +1,6 @@
 import { Request, Response } from 'express';
 import { config } from '@root/config';
 import moment from 'moment';
-import publicIP from 'ip';
 import HTTP_STATUS from 'http-status-codes';
 import { authService } from '@service/db/auth.service';
 import { IAuthDocument } from '@auth/interfaces/auth.interface';
@@ -13,6 +12,7 @@ import { emailQueue } from '@service/queues/email.queue';
 import { IResetPasswordParams } from '@user/interfaces/user.interface';
 import { resetPasswordTemplate } from '@service/emails/templates/reset-password/reset-password-template';
 import { BadRequestError } from '@global/helpers/error-handler';
+import { Helpers } from '@global/helpers/helpers';
 
 export class Password {
   @joiValidation(emailSchema)
@@ -36,7 +36,7 @@ export class Password {
   @joiValidation(passwordSchema)
   public async update(req: Request, res: Response): Promise<void> {
     const { password, confirmPassword } = req.body;
-    const { token } = req.params;
+    const { token } = Helpers.params(req);
     if (password !== confirmPassword) {
       throw new BadRequestError('Passwords do not match');
     }
@@ -53,7 +53,7 @@ export class Password {
     const templateParams: IResetPasswordParams = {
       username: existingUser.username!,
       email: existingUser.email!,
-      ipaddress: publicIP.address(),
+      ipaddress: req.ip ?? '',
       date: moment().format('DD//MM//YYYY HH:mm')
     };
     const template: string = resetPasswordTemplate.passwordResetConfirmationTemplate(templateParams);

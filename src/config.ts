@@ -1,7 +1,7 @@
 import dotenv from 'dotenv';
 import bunyan from 'bunyan';
 
-dotenv.config({});
+dotenv.config({ quiet: true });
 
 class Config {
   public DATABASE_URL: string | undefined;
@@ -18,7 +18,7 @@ class Config {
   public SMTP_HOST: string | undefined;
   public SMTP_PORT: number | undefined;
 
-  private readonly DEFAULT_DATABASE_URL = 'mongodb://localhost:27017/chat-backend';
+  private readonly DEFAULT_DATABASE_URL = 'mongodb://admin:YH2xFchzgufv@localhost:27017/chat-backend?authSource=admin';
 
   constructor() {
     this.DATABASE_URL = process.env.DATABASE_URL || this.DEFAULT_DATABASE_URL;
