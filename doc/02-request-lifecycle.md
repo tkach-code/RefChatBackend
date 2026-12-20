@@ -8,10 +8,12 @@ Set up in [`ChatServer.start()`](../src/setupServer.ts), in this order:
 
 ```mermaid
 flowchart TB
-    req([HTTP request]) --> cs["cookie-session<br/>name='session', keys=[SECRET_KEY_ONE, SECRET_KEY_TWO]<br/>maxAge 7d, secure and sameSite 'none' unless development (then 'lax')"]
-    cs --> hpp[hpp] --> helmet[helmet] --> cors["cors<br/>origin=CLIENT_URL, credentials"]
+    req([HTTP request]) -.-> qp["query parser (parseQueryString)<br/>req.query on every read; repeated parameter → last value"]
+    req --> cs["cookie-session<br/>name='session', keys=[SECRET_KEY_ONE, SECRET_KEY_TWO]<br/>maxAge 7d, secure and sameSite 'none' unless development (then 'lax')"]
+    cs --> helmet[helmet] --> cors["cors<br/>origin=CLIENT_URL, credentials"]
     cors --> comp[compression] --> json["json / urlencoded (50mb limit)"]
-    json --> ops["opsAuth<br/>/queues, /api-monitoring, /env"]
+    json --> hpp["hpp (urlencoded bodies only)<br/>repeated field → last value"]
+    hpp --> ops["opsAuth<br/>/queues, /api-monitoring, /env"]
     ops --> stats["swagger-stats<br/>records every request, serves /api-monitoring"]
     stats --> router{routes.ts}
     router -->|/queues| bull[Bull Board UI]
@@ -23,6 +25,8 @@ flowchart TB
     feat -. throw .-> eh["error handler<br/>CustomError → status + serializeErrors()<br/>other errors → 500 JSON"]
     auth -. throw .-> eh
 ```
+
+**HTTP parameter pollution.** A parameter sent more than once (`?page=1&page=2`) keeps its last value, so handlers and Joi schemas see strings, not arrays. For the query string this is the app's `query parser` ([`query-parser.ts`](../src/shared/globals/helpers/query-parser.ts)): Express 5 parses `req.query` again on every read, so a middleware such as hpp can't rewrite it. For urlencoded bodies it is hpp, which must run after the body parsers. JSON bodies are left alone: arrays there are deliberate. [`parameter-pollution.test.ts`](../src/test/parameter-pollution.test.ts) checks all three.
 
 Key files:
 

@@ -124,10 +124,11 @@ sequenceDiagram
     DB-)Redis: reindexPostFeed() (background)
     App->>App: startWorkers() (only when RUN_WORKERS is not false)
     App->>Srv: new ChatServer(express()).start()
-    Srv->>Srv: securityMiddleware (cookie-session, hpp, helmet, cors)
-    Srv->>Srv: standardMiddleware (compression, json 50mb, urlencoded)
-    Srv->>Srv: routesMiddleware → routes.ts
+    Srv->>Srv: securityMiddleware (query parser, cookie-session, helmet, cors)
+    Srv->>Srv: standardMiddleware (compression, json 50mb, urlencoded, hpp)
+    Srv->>Srv: opsMiddleware (opsAuth on /queues, /api-monitoring, /env)
     Srv->>Srv: apiMonitoring (swagger-stats at /api-monitoring)
+    Srv->>Srv: routesMiddleware → routes.ts
     Srv->>Srv: globalErrorHandler (404 catch-all + CustomError serializer)
     Srv->>Redis: socket.io adapter pub/sub clients connect
     Srv->>Srv: http.listen(5000)

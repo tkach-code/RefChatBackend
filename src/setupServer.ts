@@ -22,6 +22,7 @@ import { SocketIONotificationHandler } from '@socket/notification';
 import { SocketIOImageHandler } from '@socket/image';
 import { SocketIOChatHandler } from '@socket/chat';
 import { socketAuth } from '@socket/auth';
+import { parseQueryString } from '@global/helpers/query-parser';
 
 const SERVER_PORT = 5000;
 const log: Logger = config.createLogger('server');
@@ -56,8 +57,9 @@ export class ChatServer {
 
   private securityMiddleware(app: Application): void {
     app.set('trust proxy', 1);
+    // Repeated query parameters keep their last value (hpp can't do this in Express 5: see query-parser.ts).
+    app.set('query parser', parseQueryString);
     app.use(this.sessionMiddleware);
-    app.use(hpp());
     app.use(helmet());
     app.use(
       cors({
@@ -73,6 +75,9 @@ export class ChatServer {
     app.use(compression());
     app.use(json({ limit: '50mb' }));
     app.use(urlencoded({ extended: true, limit: '50mb' }));
+    // After the body parsers, or req.body is not there yet. Repeated urlencoded body fields keep their
+    // last value; the query string is handled by the query parser.
+    app.use(hpp({ checkQuery: false }));
   }
 
   private opsMiddleware(app: Application): void {
