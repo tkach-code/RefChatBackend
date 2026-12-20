@@ -79,13 +79,19 @@ variable "ec2_instance_profile_name" {
 variable "elasticache_node_type" {
   description = "Elasticache Node Type"
   type        = string
-  default     = "cache.t2.micro"
+  default     = "cache.t4g.micro"
 }
 
 variable "elasticache_parameter_group_name" {
   description = "Elasticache Parameter Group Name"
   type        = string
-  default     = "default.redis6.x"
+  default     = "default.valkey9"
+}
+
+variable "elasticache_engine_version" {
+  description = "Elasticache Valkey engine version (must match the parameter group family)"
+  type        = string
+  default     = "9.2"
 }
 
 variable "ec2_instance_type" {

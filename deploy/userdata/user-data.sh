@@ -7,9 +7,9 @@ function program_is_installed {
   echo "$return_"
 }
 
-sudo yum update -y
-sudo yum install ruby -y
-sudo yum install wget -y
+# Amazon Linux 2023 (dnf)
+sudo dnf update -y
+sudo dnf install ruby wget -y
 cd /home/ec2-user
 wget https://aws-codedeploy-eu-central-1.s3.eu-central-1.amazonaws.com/latest/install
 sudo chmod +x ./install
@@ -17,18 +17,18 @@ sudo ./install auto
 
 # Check if NodeJs is installed. If not, install it
 if [ $(program_is_installed node) == 0 ]; then
-  curl -fsSL https://rpm.nodesource.com/setup_lts.x | sudo bash -
-  sudo yum install -y nodejs
+  curl -fsSL https://rpm.nodesource.com/setup_26.x | sudo bash -
+  sudo dnf install -y nodejs
 fi
 
 if [ $(program_is_installed git) == 0 ]; then
-  sudo yum install git -y
+  sudo dnf install git -y
 fi
 
 if [ $(program_is_installed docker) == 0 ]; then
-  sudo amazon-linux-extras install docker -y
-  sudo systemctl start docker
-  sudo docker run --name chatapp-redis -p 6379:6379 --restart always --detach redis
+  sudo dnf install docker -y
+  sudo systemctl enable --now docker
+  sudo docker run --name chatapp-redis -p 6379:6379 --restart always --detach redis:8.12-alpine
 fi
 
 if [ $(program_is_installed pm2) == 0 ]; then
