@@ -117,8 +117,9 @@ logs: ## Follow service logs
 	$(COMPOSE) --profile tools logs -f
 
 .PHONY: docker-clean
-docker-clean: ## Stop services and DELETE their data volumes
+docker-clean: ## Stop services and DELETE their data in ./.data
 	$(COMPOSE) --profile tools down -v
+	@node -e "require('fs').rmSync('.data', { recursive: true, force: true }); console.log('Deleted ./.data')"
 
 ##@ Cleanup
 

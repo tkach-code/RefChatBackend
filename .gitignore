@@ -147,3 +147,6 @@ build
 .svelte-kit
 
 # End of https://www.toptal.com/developers/gitignore/api/node
+
+# Docker Compose service data (bind mounts, see docker-compose.yml)
+.data/

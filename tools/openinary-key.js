@@ -48,7 +48,7 @@ if (!key) {
   console.error(
     `No API key in the ${SERVICE} log. Openinary prints it only on its very first start.\n` +
       `To get a new one, remove its data and start it again:\n` +
-      `  docker compose rm -sf ${SERVICE} && docker volume rm refchat_openinary-data && docker compose up -d ${SERVICE}`
+      `  docker compose rm -sf ${SERVICE}, delete the .data/openinary/data folder, then docker compose up -d ${SERVICE}`
   );
   process.exit(1);
 }

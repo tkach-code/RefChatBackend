@@ -2,7 +2,11 @@
 #
 #   docker compose up -d                    # MongoDB + Redis + Mailpit + Openinary
 #   docker compose --profile tools up -d    # + Mongo Express and Redis Commander UIs
-#   docker compose down                     # stop (add -v to also wipe data)
+#   docker compose down                     # stop; data stays in ./.data
+#   make docker-clean                       # stop and DELETE ./.data
+#
+# All container data is bind-mounted into ./.data/<service> (git-ignored), so it lives in
+# the project folder instead of in Docker volumes.
 #
 # Local test credentials, the same for every service: admin / YH2xFchzgufv
 #   MongoDB          root user admin (auth database: admin)
@@ -33,7 +37,7 @@ services:
       MONGO_INITDB_ROOT_PASSWORD: YH2xFchzgufv
       MONGO_INITDB_DATABASE: chat-backend
     volumes:
-      - mongodb-data:/data/db
+      - ./.data/mongodb:/data/db
     healthcheck:
       test: ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping').ok"]
       interval: 10s
@@ -62,7 +66,7 @@ services:
       - '&*'
       - '+@all'
     volumes:
-      - redis-cache:/data
+      - ./.data/redis:/data
     healthcheck:
       test: ['CMD', 'redis-cli', '--user', 'admin', '--pass', 'YH2xFchzgufv', '--no-auth-warning', 'ping']
       interval: 10s
@@ -86,7 +90,7 @@ services:
       MP_SMTP_AUTH_ACCEPT_ANY: 1
       MP_SMTP_AUTH_ALLOW_INSECURE: 1
     volumes:
-      - mailpit-data:/data
+      - ./.data/mailpit:/data
 
   # Image and video storage (replaces Cloudinary). Uploads: POST http://localhost:4000/upload;
   # files are served at http://localhost:4000/t/<path>. On its very first start it prints an
@@ -104,9 +108,9 @@ services:
       # Public /t/ requests per IP per minute (default 100 is low for a feed full of images)
       PUBLIC_RATE_LIMIT_MAX: 2000
     volumes:
-      - openinary-data:/app/data # auth database, including the API key
-      - openinary-public:/app/apps/api/public # uploaded files
-      - openinary-cache:/app/apps/api/cache # transformed variants
+      - ./.data/openinary/data:/app/data # auth database, including the API key
+      - ./.data/openinary/public:/app/apps/api/public # uploaded files
+      - ./.data/openinary/cache:/app/apps/api/cache # transformed variants
     healthcheck:
       test: ['CMD', 'node', '-e', "fetch('http://localhost:3000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 10s
@@ -145,15 +149,3 @@ services:
     depends_on:
       redis:
         condition: service_healthy
-
-# mongodb-data and redis-cache replace the mongo-data and redis-data volumes of the
-# MongoDB 7 / Redis 7 setup: MongoDB 9 can't open 7.0 data files, and the root user is
-# only created on an empty volume. The old volumes are left alone; remove them with
-#   docker volume rm refchat_mongo-data refchat_redis-data
-volumes:
-  mongodb-data:
-  redis-cache:
-  mailpit-data:
-  openinary-data:
-  openinary-public:
-  openinary-cache:

@@ -7,6 +7,8 @@ const config: Config.InitialOptions = {
   coverageDirectory: 'coverage',
   collectCoverage: true,
   testPathIgnorePatterns: ['/node_modules/'],
+  // Docker Compose service data: keep Jest from crawling database files
+  modulePathIgnorePatterns: ['<rootDir>/.data/'],
   transform: {
     '^.+\\.ts?$': 'ts-jest'
   },

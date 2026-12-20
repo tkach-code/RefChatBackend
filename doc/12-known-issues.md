@@ -110,6 +110,8 @@ Tasks for the future, added 2026-12-19.
 
 Done 2026-12-20: MongoDB 9.0, Redis 8.12, Mailpit v1.35.1, Openinary v0.12.3 and Mongo Express 1.0.2 are pinned in `docker-compose.yml` (Redis Commander publishes no version tags, so it stays on `latest`). Every service uses the local test login `admin` / `YH2xFchzgufv`. MongoDB and Redis moved to new volumes (`mongodb-data`, `redis-cache`), because MongoDB 9 can't open 7.0 data files and the root user is only created on an empty volume. The old `refchat_mongo-data` and `refchat_redis-data` volumes are left in place; delete them with `docker volume rm refchat_mongo-data refchat_redis-data` when no longer needed.
 
+Later on 2026-12-20, every service's data moved from named Docker volumes to bind mounts under `./.data/<service>` in the project folder (git-ignored). `make docker-clean` deletes that folder. The named volumes (`refchat_mongodb-data`, `refchat_redis-cache`, `refchat_mailpit-data`, `refchat_openinary-data`, `refchat_openinary-public`, `refchat_openinary-cache`) are no longer used and can be removed with `docker volume rm`.
+
 ### ~~Update npm dependencies~~
 
 Done 2026-12-20 on Node 26.15 / npm 12: every dependency is on its latest major (mongoose 9, redis 6, express 5, helmet 9, joi 18, jose 6, nodemailer 10, ejs 7, bcryptjs 3, @bull-board 9, faker 10, canvas 3, jest 30, eslint 10 + flat config, typescript-eslint 8, prettier 3). `bullmq`, `ip`, `express-async-errors`, `typescript-transform-paths`, `@types/bull`, `@types/ip` and `@types/bcryptjs` were removed. `engines.node` is `>=26` and `.nvmrc` pins 26. Existing `$2a$` password hashes still verify with bcryptjs 3. Left open:

@@ -74,7 +74,7 @@ The delete workers remove a file from Openinary (`DELETE /storage/{path}`, [`del
 
 ### Getting an API key
 
-Openinary prints an API key once, on its very first start. `make openinary-key` (also run by `make setup`) reads it from the container log and writes `OPENINARY_API_KEY` into `.env`. If the log no longer has it, remove the `refchat_openinary-data` volume and start the service again (the command prints the exact steps). The app logs a warning at startup when `OPENINARY_API_KEY` is empty.
+Openinary prints an API key once, on its very first start. `make openinary-key` (also run by `make setup`) reads it from the container log and writes `OPENINARY_API_KEY` into `.env`. If the log no longer has it, remove the service's `.data/openinary/data` folder and start the service again (the command prints the exact steps). The app logs a warning at startup when `OPENINARY_API_KEY` is empty.
 
 ### Not migrated
 
