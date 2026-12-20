@@ -2,11 +2,12 @@
 
 [← Extending](11-extending.md) · [Index](README.md)
 
-These were found by reading the code while writing this documentation. None of them has been fixed. Severity is a rough guide to priority:
+These were found by reading the code while writing this documentation. Fixed issues stay in the tables, struck through and marked ✅ with the date of the fix. Severity is a rough guide to priority:
 
 - 🔴 likely bug, or a security or privacy problem
 - 🟠 incorrect behaviour in edge cases, or data drift
 - 🟡 code smell or developer-experience trap
+- ✅ fixed
 
 Links point to the line on GitHub (`#Lnn`).
 
@@ -14,7 +15,7 @@ Links point to the line on GitHub (`#Lnn`).
 
 | Sev | Issue | Where |
 |---|---|---|
-| 🔴 | **Password-reset tokens never expire.** The expiry is computed as `Date.now() * 60 * 60 * 1000` (a timestamp multiplied, not offset). It should be `Date.now() + 60 * 60 * 1000`. | [`password.ts#L28`](../src/features/auth/controllers/password.ts#L28) |
+| ✅ | ~~**Password-reset tokens never expire.** The expiry is computed as `Date.now() * 60 * 60 * 1000` (a timestamp multiplied, not offset).~~ Fixed 2026-12-20: tokens expire one hour after the request. | [`password.ts`](../src/features/auth/controllers/password.ts) |
 | 🔴 | **All socket events are broadcast to every client**, including chat messages and notifications (`io.emit`). Any connected client can read other users' private messages. Use per-user rooms. | [06-realtime-sockets.md](06-realtime-sockets.md#63-events-server--client) |
 | 🔴 | **No ownership checks.** Users can delete or update any post (`DELETE /post/:postId`), notification, image or chat message by id. | post / notification / image / chat controllers |
 | 🔴 | `JWT_TOKEN` falls back to `'1234'`, and `validateConfig()` never fails because every value has a default. A missing env file means forgeable tokens. | [`config.ts#L28`](../src/config.ts#L28) |

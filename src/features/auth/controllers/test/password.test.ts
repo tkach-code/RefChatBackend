@@ -57,6 +57,18 @@ describe('Password', () => {
         message: 'Password reset email sent.'
       });
     });
+
+    it('should set the reset token to expire in one hour', async () => {
+      const req: Request = authMockRequest({}, { email: CORRECT_EMAIL }) as Request;
+      const res: Response = authMockResponse();
+      jest.spyOn(authService, 'getAuthUserByEmail').mockResolvedValue(authMock);
+      const updateToken = jest.spyOn(authService, 'updatePasswordToken');
+      const before = Date.now();
+      await Password.prototype.create(req, res);
+      const expiresAt: number = updateToken.mock.calls[0][2];
+      expect(expiresAt).toBeGreaterThanOrEqual(before + 60 * 60 * 1000);
+      expect(expiresAt).toBeLessThanOrEqual(Date.now() + 60 * 60 * 1000);
+    });
   });
 
   describe('update', () => {

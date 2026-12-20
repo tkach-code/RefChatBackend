@@ -14,6 +14,8 @@ import { resetPasswordTemplate } from '@service/emails/templates/reset-password/
 import { BadRequestError } from '@global/helpers/error-handler';
 import { Helpers } from '@global/helpers/helpers';
 
+const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000;
+
 export class Password {
   @joiValidation(emailSchema)
   public async create(req: Request, res: Response): Promise<void> {
@@ -25,7 +27,7 @@ export class Password {
 
     const randomBytes: Buffer = await Promise.resolve(crypto.randomBytes(20));
     const randomCharacters: string = randomBytes.toString('hex');
-    await authService.updatePasswordToken(`${existingUser._id!}`, randomCharacters, Date.now() * 60 * 60 * 1000);
+    await authService.updatePasswordToken(`${existingUser._id!}`, randomCharacters, Date.now() + PASSWORD_RESET_TTL_MS);
 
     const resetLink = `${config.CLIENT_URL}/reset-password?token=${randomCharacters}`;
     const template: string = forgotPasswordTemplate.passwordResetTemplate(existingUser.username!, resetLink);
