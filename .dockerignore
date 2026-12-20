@@ -1,0 +1,13 @@
+# Only package*.json, tsconfig.json, tools/ and src/ go into the image (see Dockerfile).
+.git
+.data
+.env
+.env.*
+node_modules
+build
+coverage
+logs
+*.log
+doc
+endpoints
+gateway

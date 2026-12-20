@@ -2,6 +2,7 @@
 #
 #   docker compose up -d                    # MongoDB + Redis + Mailpit + Openinary + Kong gateway
 #   docker compose --profile tools up -d    # + Mongo Express and Redis Commander UIs
+#   docker compose --profile app up -d --build   # + the backend itself, built from ./Dockerfile (make app-up)
 #   docker compose down                     # stop; data stays in ./.data
 #   make docker-clean                       # stop and DELETE ./.data
 #
@@ -17,7 +18,8 @@
 # Openinary has no user accounts: it uses the API key it prints on first start.
 #
 # Kong gateway (public entry point, doc/13-api-gateway.md): http://localhost:8000 proxies the API
-# (running on the host, port 5000) and Openinary's public media under /media. Admin API on
+# (on port 5000 of the host: npm run dev, or the api container, which publishes that port) and
+# Openinary's public media under /media. Admin API on
 # http://localhost:8001 and metrics on http://localhost:8100/metrics, both local only.
 #
 # Matching .env values when the app runs on the host (npm run dev):
@@ -174,6 +176,43 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+  # The backend (API, Socket.IO and the queue workers) built from ./Dockerfile: start it with
+  # `make app-up`. It takes .env, with the service addresses switched to the containers. It uses port
+  # 5000 like `npm run dev` on the host, so run one or the other; Kong reaches either one there.
+  api:
+    build: .
+    image: refchat-api:local
+    container_name: refchat-api
+    profiles: ['app']
+    init: true # forwards signals and reaps child processes
+    restart: unless-stopped
+    ports:
+      - '5000:5000'
+    env_file: .env
+    environment:
+      DATABASE_URL: mongodb://admin:YH2xFchzgufv@mongodb:27017/chat-backend?authSource=admin
+      REDIS_HOST: redis://admin:YH2xFchzgufv@redis:6379
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      OPENINARY_URL: http://openinary:3000
+      # What browsers load media from: never the container address above.
+      OPENINARY_PUBLIC_URL: ${OPENINARY_PUBLIC_URL:-http://localhost:8000/media}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      openinary:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://localhost:5000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
 
   # Optional admin UIs: start with --profile tools
   mongo-express:

@@ -50,6 +50,25 @@ npm run dev                           # tsx watch, logs piped through bunyan, po
 - Clients use the Kong gateway at `http://localhost:8000` ([13-api-gateway.md](13-api-gateway.md)); the API also answers directly on port 5000, without the gateway's limits. `make gateway-check` validates [`gateway/kong.yml`](../gateway/kong.yml), `make gateway-reload` loads it.
 - Useful tools: Bull Board at `/queues`, Prometheus metrics at `/metrics` (both on port 5000 only, not through the gateway), redis-commander, MongoDB Compass.
 
+### Running the backend in Docker
+
+Instead of `npm run dev`, the backend can run in a container: `make app-up` builds the image from the [`Dockerfile`](../Dockerfile) (the compiled build, run with `node build/src/app.js`, workers included) and starts it as the `api` service (compose profile `app`) together with the other services.
+
+| Command | Does |
+|---|---|
+| `make app-up` | Build the image and start the backend and every service. The API is on `http://localhost:5000`, through the gateway on `http://localhost:8000` |
+| `make app-logs` | Follow the backend's logs (bunyan JSON) |
+| `make app-restart` | Recreate the container without rebuilding, so it reads `.env` again (after `make openinary-key`, for example) |
+| `make app-build` | Build the image only |
+| `make app-down` | Stop and remove the backend container; the other services keep running |
+
+- The container reads `.env`, but compose sets the service addresses to the containers: `DATABASE_URL` (`mongodb:27017`, database `chat-backend`), `REDIS_HOST` (`redis:6379`), `SMTP_HOST`/`SMTP_PORT` (`mailpit:1025`) and `OPENINARY_URL` (`http://openinary:3000`). `OPENINARY_PUBLIC_URL` stays what browsers can reach.
+- It publishes port 5000, the port `npm run dev` uses, so run one or the other. Kong reaches either one at `host.docker.internal:5000`.
+- On fresh data, Openinary prints a new API key: run `make openinary-key`, then `make app-restart`.
+- Code changes need `make app-up` again, which rebuilds the image. There is no watch mode: use `npm run dev` while coding.
+- The image installs packages without install scripts, so `canvas` has no native binary there and the seeder doesn't run in it. `make seed` on the host works against the container (`API_URL=http://localhost:5000/api/v1`).
+- `make down`, `make ps` and `make logs` cover the backend container too.
+
 ### Scripts
 
 | Script | What it does |
@@ -81,7 +100,7 @@ No production deployment is defined in this repository. The AWS setup (Terraform
 
 Whatever the target, the server needs:
 
-- `npm run build`, then `npm start` (pm2, 5 processes; see [01-architecture.md §1.5](01-architecture.md#15-process-model)). To keep jobs off the API processes, set `RUN_WORKERS=false` for them and run `npm run start:worker` (one or more worker processes, on the same or another host).
+- `npm run build`, then `npm start` (pm2, 5 processes; see [01-architecture.md §1.5](01-architecture.md#15-process-model)). Or the [`Dockerfile`](../Dockerfile) image, which runs one process (`node build/src/app.js`) and is restarted by its container runtime; for a worker process, run it with the command `node build/src/worker.js`. To keep jobs off the API processes, set `RUN_WORKERS=false` for them and run `npm run start:worker` (one or more worker processes, on the same or another host).
 - MongoDB, Redis with persistence (AOF or RDB snapshots) and `maxmemory-policy noeviction`, an SMTP server and Openinary. Queued jobs hold writes that are not in Mongo yet, so the API refuses to start without them ([04-redis-cache.md §4.5](04-redis-cache.md#45-consistency-model)). A lost cache is rebuilt from Mongo when the API starts.
 - A process manager that restarts the API when it exits: pm2 does. An API process shuts down when Redis loses the cache, so that its restart rebuilds it.
 - The required variables from §10.1, plus `NODE_ENV=production`, `OPS_PASSWORD` and the `OPENINARY_*` values.

@@ -31,7 +31,7 @@ The API keeps its own security middleware (helmet, CORS, hpp, the 50 MB body par
 | `media` | `/media/t/` (GET, HEAD) | Openinary `http://openinary:3000/t` | 2000 a minute | — |
 
 - **Which route matches.** The `auth` and `uploads` routes are regular expressions, case-insensitive, with an optional trailing slash, because Express matches paths that way. Kong evaluates regex routes before prefix routes. Once the auth limit is used up, variants such as `/api/v1/SignIn/`, `/API/v1/signin`, `/api/v1//signin`, `/api/v1/sign%69n` and `/api/v1/x/../signin` get a 429 or a 404, never the API. The live test checks this.
-- **The API's address.** Kong reaches the API at `GATEWAY_API_URL`, by default `http://host.docker.internal:5000`, because the API runs on the host (`npm run dev`). On Linux, compose maps `host.docker.internal` with `extra_hosts`.
+- **The API's address.** Kong reaches the API at `GATEWAY_API_URL`, by default `http://host.docker.internal:5000`: port 5000 of the host, where the API runs (`npm run dev`) or where the `api` container publishes it (`make app-up`). On Linux, compose maps `host.docker.internal` with `extra_hosts`.
 - **Media URLs.** With `OPENINARY_PUBLIC_URL=http://localhost:8000/media` (the default in `.env`), the API hands out media URLs through the gateway: `http://localhost:8000/media/t/<path>`. It still uploads to Openinary directly, at `OPENINARY_URL`.
 - **Socket.IO.** Both transports pass through. With one API process no sticky routing is needed. Several API processes behind Kong would need sticky long-polling (a Kong upstream with `hash_on`), or clients that use WebSocket only.
 

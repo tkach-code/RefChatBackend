@@ -8,6 +8,8 @@
 
 COMPOSE ?= docker compose
 NPM     ?= npm
+# Every compose profile, so that down/ps/logs cover the optional services too
+ALL_PROFILES := --profile tools --profile app
 
 # Single-test helpers: make test-file FILE=src/features/auth/controllers/test/signin.test.ts T="should throw"
 FILE ?=
@@ -102,7 +104,7 @@ format-check: ## Check formatting with prettier
 .PHONY: check
 check: lint format-check typecheck test ## Lint, format check, type check and tests
 
-##@ Docker (MongoDB, Redis, Mailpit, Openinary, Kong)
+##@ Docker services (MongoDB, Redis, Mailpit, Openinary, Kong)
 
 .PHONY: up
 up: ## Start MongoDB, Redis, Mailpit, Openinary and the Kong gateway (:8000)
@@ -121,21 +123,43 @@ gateway-reload: ## Restart Kong so it reads gateway/kong.yml again
 	$(COMPOSE) restart kong
 
 .PHONY: down
-down: ## Stop all services
-	$(COMPOSE) --profile tools down
+down: ## Stop all services, the backend container included
+	$(COMPOSE) $(ALL_PROFILES) down
 
 .PHONY: ps
 ps: ## Show service status
-	$(COMPOSE) --profile tools ps
+	$(COMPOSE) $(ALL_PROFILES) ps
 
 .PHONY: logs
 logs: ## Follow service logs
-	$(COMPOSE) --profile tools logs -f
+	$(COMPOSE) $(ALL_PROFILES) logs -f
 
 .PHONY: docker-clean
 docker-clean: ## Stop services and DELETE their data in ./.data
-	$(COMPOSE) --profile tools down -v
+	$(COMPOSE) $(ALL_PROFILES) down -v
 	@node -e "require('fs').rmSync('.data', { recursive: true, force: true }); console.log('Deleted ./.data')"
+
+##@ Backend in Docker (instead of npm run dev; both use port 5000)
+
+.PHONY: app-up
+app-up: ## Build the backend image and start it with all services (API :5000, gateway :8000)
+	$(COMPOSE) --profile app up -d --build
+
+.PHONY: app-build
+app-build: ## Build the backend image only
+	$(COMPOSE) --profile app build api
+
+.PHONY: app-restart
+app-restart: ## Recreate the backend container without rebuilding (picks up .env changes)
+	$(COMPOSE) --profile app up -d --force-recreate --no-deps api
+
+.PHONY: app-logs
+app-logs: ## Follow the backend's logs
+	$(COMPOSE) --profile app logs -f api
+
+.PHONY: app-down
+app-down: ## Stop and remove the backend container (the other services keep running)
+	$(COMPOSE) --profile app rm --stop --force api
 
 ##@ Cleanup
 
