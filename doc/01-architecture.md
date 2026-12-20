@@ -126,8 +126,8 @@ sequenceDiagram
     App->>Srv: new ChatServer(express()).start()
     Srv->>Srv: securityMiddleware (query parser, cookie-session, helmet, cors)
     Srv->>Srv: standardMiddleware (compression, json 50mb, urlencoded, hpp)
-    Srv->>Srv: opsMiddleware (opsAuth on /queues, /api-monitoring, /env)
-    Srv->>Srv: apiMonitoring (swagger-stats at /api-monitoring)
+    Srv->>Srv: opsMiddleware (opsAuth on /queues, /metrics, /env)
+    Srv->>Srv: apiMonitoring (Prometheus metrics at /metrics, request timing)
     Srv->>Srv: routesMiddleware → routes.ts
     Srv->>Srv: globalErrorHandler (404 catch-all + CustomError serializer)
     Srv->>Redis: socket.io adapter pub/sub clients connect
@@ -209,6 +209,6 @@ Imports use aliases, not relative paths. They are defined **twice**, and both mu
 | Media | Openinary over `fetch` (no SDK) | [`media-upload.ts`](../src/shared/globals/helpers/media-upload.ts), [`media-url.ts`](../src/shared/globals/helpers/media-url.ts) |
 | Email | nodemailer, ejs | `shared/services/emails` |
 | Logging | bunyan (`config.createLogger(name)`) | everywhere |
-| Monitoring | swagger-stats | `/api-monitoring` |
+| Monitoring | @prometheus-io/client (Prometheus metrics) | `/metrics`, [`metrics.ts`](../src/shared/globals/helpers/metrics.ts) |
 | Tests | jest, ts-jest | `features/*/controllers/test`, `src/mocks` |
 | Runtime | pm2 (cluster), nodemon (dev) | `package.json` scripts |

@@ -13,8 +13,8 @@ flowchart TB
     cs --> helmet[helmet] --> cors["cors<br/>origin=CLIENT_URL, credentials"]
     cors --> comp[compression] --> json["json / urlencoded (50mb limit)"]
     json --> hpp["hpp (urlencoded bodies only)<br/>repeated field → last value"]
-    hpp --> ops["opsAuth<br/>/queues, /api-monitoring, /env"]
-    ops --> stats["swagger-stats<br/>records every request, serves /api-monitoring"]
+    hpp --> ops["opsAuth<br/>/queues, /metrics, /env"]
+    ops --> stats["metrics<br/>serves /metrics, times every other request"]
     stats --> router{routes.ts}
     router -->|/queues| bull[Bull Board UI]
     router -->|/health /env| health[healthRoutes]

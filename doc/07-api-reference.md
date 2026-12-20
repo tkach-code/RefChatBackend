@@ -15,7 +15,7 @@
 | GET | `/health` | 🔓 | [`healthRoutes`](../src/features/user/routes/healthRoutes.ts) | Plain-text pid + date. For load-balancer health checks. |
 | GET | `/env` | 🔑 | `healthRoutes` | Prints `NODE_ENV` |
 | GET | `/queues` | 🔑 | Bull Board | Queue dashboard (can retry and delete jobs) |
-| GET | `/api-monitoring` | 🔑 | swagger-stats | Metrics UI |
+| GET | `/metrics` | 🔑 | [`metrics.ts`](../src/shared/globals/helpers/metrics.ts) | Prometheus metrics in the text format, for a Prometheus scraper (no UI). See [configuration §10.4](10-configuration-and-deployment.md#104-monitoring) |
 
 🔑 = HTTP Basic auth with `OPS_USERNAME` / `OPS_PASSWORD` ([`ops-auth.ts`](../src/shared/globals/helpers/ops-auth.ts)). When `OPS_PASSWORD` is empty these pages are open in development and answer 404 everywhere else.
 

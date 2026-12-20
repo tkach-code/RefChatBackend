@@ -19,7 +19,7 @@ Loaded by `dotenv` in [`src/config.ts`](../src/config.ts) into the `config` sing
 | `OPENINARY_API_KEY` | Openinary API key (`make openinary-key` fills it in locally); empty → startup warning, uploads fail with 503 | `''` |
 | `SENDER_EMAIL` | From address | `no-reply@refchat.local` |
 | `SMTP_HOST`, `SMTP_PORT` | Mailpit SMTP server (all environments) | `localhost`, `1025` |
-| `OPS_USERNAME`, `OPS_PASSWORD` | HTTP Basic auth for `/queues`, `/api-monitoring` and `/env`. With no password those pages are open in development and return 404 elsewhere | `admin`, `''` |
+| `OPS_USERNAME`, `OPS_PASSWORD` | HTTP Basic auth for `/queues`, `/metrics` and `/env`. With no password those pages are open in development and return 404 elsewhere | `admin`, `''` |
 | `RUN_WORKERS` | `false`: the API process only enqueues jobs, and [`src/worker.ts`](../src/worker.ts) (`dev:worker` / `start:worker`) runs them. Anything else: the API runs the workers too | `true` |
 | `API_URL` | Used only by [`seeds.ts`](../src/seeds.ts) | — |
 
@@ -44,7 +44,7 @@ npm run dev                           # nodemon + ts paths, logs piped through b
 
 - With `NODE_ENV=development` the session cookie is `SameSite=Lax` and not `Secure`, so plain HTTP works; nothing needs editing in [`setupServer.ts`](../src/setupServer.ts).
 - The npm scripts and `make` targets work from bash on Linux/macOS and from PowerShell, cmd or Git Bash on Windows (GNU Make must be installed on Windows, e.g. `choco install make`).
-- Useful tools: Bull Board at `/queues`, swagger-stats at `/api-monitoring`, redis-commander, MongoDB Compass.
+- Useful tools: Bull Board at `/queues`, Prometheus metrics at `/metrics`, redis-commander, MongoDB Compass.
 
 ### Scripts
 
@@ -73,3 +73,22 @@ Whatever the target, the server needs:
 - The required variables from §10.1, plus `NODE_ENV=production`, `OPS_PASSWORD` and the `OPENINARY_*` values.
 - HTTPS in front: in production the session cookie is `SameSite=None; Secure`, and `trust proxy` is set for one proxy hop.
 - A health check on `GET /health`.
+
+## 10.4 Monitoring
+
+`GET /metrics` serves Prometheus metrics in the text format ([`metrics.ts`](../src/shared/globals/helpers/metrics.ts), using `@prometheus-io/client`). It is behind the ops Basic auth, so a scraper needs `OPS_USERNAME` / `OPS_PASSWORD`:
+
+```yaml
+scrape_configs:
+  - job_name: refchat-api
+    basic_auth: { username: admin, password: <OPS_PASSWORD> }
+    static_configs:
+      - targets: ['api-host:5000']
+```
+
+- **Default Node.js metrics**: CPU, memory, event-loop lag, GC, handles (`process_*`, `nodejs_*`).
+- **`http_request_duration_seconds`** (histogram), labelled `method`, `route` and `status_code`. `route` is the route pattern (`/api/v1/post/comments/:postId`), so ids don't create a time series each. A request that reaches no route has `route="unmatched"`: unknown paths (404) and requests that `authMiddleware.verifyUser` rejects before the route (401). Requests for `/metrics` itself are not timed.
+- Every series has `app_instance`, pm2's `NODE_APP_INSTANCE`. Each process counts only its own requests, and under pm2 cluster mode all of them share port 5000, so a scrape reaches whichever process pm2 picks. Because `app_instance` keeps each process's series apart, `sum(rate(http_request_duration_seconds_count[5m]))` still adds up correctly, but each process is sampled only every few scrapes. For exact per-scrape figures, give each process its own metrics port.
+- Worker processes (`src/worker.ts`) serve no metrics; Bull Board at `/queues` shows the queues.
+
+swagger-stats and its `/api-monitoring` UI were removed on 2026-12-20 (unmaintained since 2023, and the source of both high `npm audit` findings). For dashboards, point Grafana at Prometheus.

@@ -10,11 +10,11 @@ import { Server } from 'socket.io';
 import { createClient } from 'redis';
 import { createAdapter } from '@socket.io/redis-adapter';
 import Logger from 'bunyan';
-import apiStats from 'swagger-stats';
 import { config } from '@root/config';
 import applicationRoutes from '@root/routes';
 import { CustomError } from '@global/helpers/error-handler';
 import { OPS_PATHS, opsAuth } from '@global/helpers/ops-auth';
+import { METRICS_PATH, metricsHandler, metricsMiddleware } from '@global/helpers/metrics';
 import { SocketIOPostHandler } from '@socket/post';
 import { SocketIOFollowerHandler } from '@socket/follower';
 import { SocketIOUserHandler } from '@socket/user';
@@ -89,11 +89,8 @@ export class ChatServer {
   }
 
   private apiMonitoring(app: Application): void {
-    app.use(
-      apiStats.getMiddleware({
-        uriPath: '/api-monitoring'
-      })
-    );
+    app.get(METRICS_PATH, metricsHandler);
+    app.use(metricsMiddleware);
   }
 
   private globalErrorHandler(app: Application): void {

@@ -4,7 +4,7 @@ import HTTP_STATUS from 'http-status-codes';
 import { config } from '@root/config';
 
 // Ops pages that must not be public: Bull Board can retry and delete jobs.
-export const OPS_PATHS: string[] = ['/queues', '/api-monitoring', '/env'];
+export const OPS_PATHS: string[] = ['/queues', '/metrics', '/env'];
 
 function sameSecret(a: string, b: string): boolean {
   const hash = (value: string): Buffer => crypto.createHash('sha256').update(value).digest();

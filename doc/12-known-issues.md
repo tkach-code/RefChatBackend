@@ -45,7 +45,7 @@ Each of these needs a decision before it can be implemented, so here are the opt
 | Task | Notes |
 |---|---|
 | Drop the TypeScript 6 compatibility package | `tsc` (build and `typecheck`) is TypeScript 7.1 via the `@typescript/native` alias. The `typescript` dependency is still `@typescript/typescript6` because typescript-eslint (throws on TS ≥ 7; its tsgo backend is experimental), ts-jest (`<7`) and ts-node use the classic compiler API. Once they support the TS 7.1 API, make `typescript` plain `typescript@7` and drop the alias. ts-node → tsx and ts-jest → @swc/jest would remove two of the three earlier. |
-| `npm audit` (29 findings, 2 high) | All transitive: swagger-stats (pulls old fastify/find-my-way, send, uuid; unmaintained since 2023; both high findings) and Jest/nodemon dev tooling (glob, minimatch). npm's suggested fixes are downgrades. Real fix: replace swagger-stats. |
+| `npm audit` (21 moderate) | All transitive, and npm's suggested fixes are downgrades. Jest and nodemon pull old glob/minimatch (dev only). In production, bunyan's optional `mv` dependency pulls the same; bunyan uses it only for rotating log files, which this app doesn't use. Wait for upstream releases, or drop `mv` with an npm `overrides` entry. |
 | Kong gateway in front of the API | Not started. |
 | Remove unused Docker volumes | `refchat_mongo-data`, `refchat_redis-data`, `refchat_mongodb-data`, `refchat_redis-cache`, `refchat_mailpit-data`, `refchat_openinary-data`, `refchat_openinary-public` and `refchat_openinary-cache` are no longer used (data now lives in `./.data/<service>`); remove them with `docker volume rm`. |
 

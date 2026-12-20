@@ -41,7 +41,7 @@ export class Config {
     this.SENDER_EMAIL = process.env.SENDER_EMAIL || 'no-reply@refchat.local';
     this.SMTP_HOST = process.env.SMTP_HOST || 'localhost';
     this.SMTP_PORT = parseInt(process.env.SMTP_PORT || '1025', 10);
-    // Basic auth for /queues, /api-monitoring and /env. Without a password they are open only in development.
+    // Basic auth for /queues, /metrics and /env. Without a password they are open only in development.
     this.OPS_USERNAME = process.env.OPS_USERNAME || 'admin';
     this.OPS_PASSWORD = process.env.OPS_PASSWORD || '';
     // Whether the API process also runs the BullMQ workers. Set to false when they run in their own
