@@ -76,7 +76,7 @@ All three call `postCache.updatePostInCache` (HSET fields, then `HGETALL`), emit
 `DELETE /post/:postId`:
 
 1. Emits `delete post`.
-2. Cache: `ZREM post`, `DEL posts:{id}`, `comments:{id}` and `reactions:{id}`, and decrements `postsCount`.
+2. Cache: `ZREM post`, `DEL posts:{id}`, `comments:{id}`, `reactions:{id}` and `reactionVersions:{id}`, and decrements `postsCount`.
 3. Queues `deletePostFromDB`, which deletes the post, its `Comment` and `Reaction` documents and (if nothing else uses it) its image or video in Openinary, and decrements `postsCount` only if the post was still there.
 
 Only the author can delete a post (403 otherwise).

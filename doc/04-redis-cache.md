@@ -128,7 +128,8 @@ flowchart LR
 | `post:feed:createdAt` | STRING | `reindexPostFeed` | `reindexPostFeed` | Marker: set once the feed was re-scored from `uId` to `createdAt` |
 | `posts:{postId}` | HASH | create/update post; `commentsCount`; `reactions` | feed | Post fields, plus the author's `uId`. `reactions` is a JSON string. |
 | `comments:{postId}` | LIST | `savePostCommentToCache` (LPUSH, newest first) | comments endpoints | JSON `ICommentDocument` |
-| `reactions:{postId}` | LIST | `savePostReactionToCache` (LPUSH) | reaction endpoints | JSON `IReactionDocument` |
+| `reactions:{postId}` | LIST | `savePostReactionToCache` (LPUSH) | reaction endpoints | JSON `IReactionDocument`. Changed with `posts:{postId}.reactions` and `reactionVersions:{postId}` by one Lua script, so concurrent reactions don't lose counter changes. |
+| `reactionVersions:{postId}` | HASH | each reaction change (same Lua script) | the reaction jobs, through the job data | field username, value the version of the user's last change (ms, never going back). The Mongo jobs apply a change only over an older one ([§5.4](05-queues-and-workers.md#54-worker-pattern)). Deleted with the post. |
 | `followers:{userId}` | LIST | follow (LPUSH) / unfollow (LREM) | followers list, suggestions | follower userIds |
 | `following:{userId}` | LIST | follow / unfollow | following list | followee userIds |
 | `chatList:{userId}` | LIST | `addChatListToCache` (RPUSH, one per counterpart) | conversation list, message lookup | JSON `{receiverId, conversationId}` |

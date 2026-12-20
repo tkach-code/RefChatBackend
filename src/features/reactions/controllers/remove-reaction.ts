@@ -11,10 +11,11 @@ export class Remove {
   public async reaction(req: Request, res: Response): Promise<void> {
     // The :previousReaction and :postReactions URL segments are ignored: the server removes the user's current reaction.
     const { postId } = Helpers.params(req);
-    await reactionCache.removePostReactionFromCache(postId, `${req.currentUser!.username}`);
+    const { version } = await reactionCache.removePostReactionFromCache(postId, `${req.currentUser!.username}`);
     const databaseReactionData: IReactionJob = {
       postId,
-      username: req.currentUser!.username
+      username: req.currentUser!.username,
+      version
     };
     reactionQueue.addReactionJob('removeReactionFromDB', databaseReactionData);
     res.status(HTTP_STATUS.OK).json({ message: 'Reaction removed from post' });

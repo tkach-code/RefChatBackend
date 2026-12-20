@@ -41,7 +41,9 @@ describe('AddReaction', () => {
       authUserPayload
     ) as Request;
     const res: Response = reactionMockResponse();
-    const spy = jest.spyOn(ReactionCache.prototype, 'savePostReactionToCache');
+    const spy = jest
+      .spyOn(ReactionCache.prototype, 'savePostReactionToCache')
+      .mockResolvedValue({ reactions: { like: 0, love: 0, happy: 0, wow: 0, sad: 0, angry: 0 }, version: 42 });
     const reactionSpy = jest.spyOn(reactionQueue, 'addReactionJob');
 
     await Add.prototype.reaction(req, res);
@@ -50,7 +52,8 @@ describe('AddReaction', () => {
       spy.mock.calls[0][1],
       spy.mock.calls[0][2]
     );
-    expect(reactionQueue.addReactionJob).toHaveBeenCalledWith(reactionSpy.mock.calls[0][0], reactionSpy.mock.calls[0][1]);
+    // The version from the cache change orders this job against the user's other changes of the reaction.
+    expect(reactionSpy).toHaveBeenCalledWith('addReactionToDB', expect.objectContaining({ type: 'like', version: 42 }));
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({
       message: 'Reaction added successfully'

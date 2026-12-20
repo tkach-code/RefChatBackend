@@ -90,8 +90,8 @@ The field names are generic. Here is what they mean per job (types live in each 
 | `addPostToDB` | `{ key: userId, value: IPostDocument }` |
 | `updatePostInDB` | `{ key: postId, value: IPostDocument }` |
 | `deletePostFromDB` | `{ keyOne: postId, keyTwo: userId }` |
-| `addReactionToDB` | `IReactionJob { postId, userTo, userFrom, username, type, reactionObject }` (the counters change from the reaction's `countedType`, see §5.4) |
-| `removeReactionFromDB` | `{ postId, username }` |
+| `addReactionToDB` | `IReactionJob { postId, userTo, userFrom, username, type, reactionObject, version }` (the counters change from the reaction's `countedType`, see §5.4) |
+| `removeReactionFromDB` | `{ postId, username, version }` |
 | `addCommentToDB` | `ICommentJob { postId, userTo, userFrom, username, comment }` |
 | `addFollowerToDB` | `{ keyOne: currentUserId (follower), keyTwo: followeeId, username, followerDocumentId }` |
 | `removeFollowerFromDB` | `{ keyOne: followeeId, keyTwo: followerId }` |
@@ -125,7 +125,8 @@ Workers hold no logic. Business side effects such as notifications and emails li
 **Retries are safe** for these two jobs, which a retry after a partial run used to get wrong:
 
 - `addCommentToDB` upserts the comment by its id and sets `commentsCount` with `$max` to the number of saved comments (comments are only deleted with their post, so the count only grows and jobs may finish in any order).
-- `addReactionToDB` keeps `countedType` on the reaction: the type the post's counters include for it (`''` until counted). The counters change only in the run that switches `countedType` to the new type (`findOneAndUpdate` with `countedType: { $ne: type }`), so a retry neither counts twice nor loses the change. A reaction saved before the field existed gets `countedType` = its type first. `removeReactionFromDB` takes off `countedType` (or the type, for such a reaction).
+- `addReactionToDB` keeps `countedType` on the reaction: the type the post's counters include for it (`''` until counted). The counters change only in the run that switches `countedType` to the new type (`findOneAndUpdate` with `countedType: { $ne: type }`), so a retry neither counts twice nor loses the change. A reaction saved before the field existed gets `countedType` = its type first. `removeReactionFromDB` keeps the document as a **removal marker** (`type: ''`) and takes off `countedType` once, in the run that clears it (or the type, for such a reaction). The reaction reads leave markers out.
+- Jobs for one user's reaction on a post can also run **out of order** (one queue, concurrency 10): a remove can run before the add it undoes, or an older type change after a newer one. Each change carries a `version`, taken in Redis with the cache change itself (the Redis time in ms, or one more than the user's last version when that is not later; kept in `reactionVersions:{postId}`). A job writes only over a document whose `version` is not newer (`findOneAndUpdate` with `version: { $lte }`, upsert), and the unique `(postId, username)` index turns the upsert against a newer document into a duplicate-key error, which the job takes as "skip": no counters and no notification. Two jobs that insert the first document at once: the loser tries once more. Jobs queued before `version` existed count as 0, so any versioned change wins over them.
 - Both save their notification with `notificationService.insertNotificationOnce` (an upsert on recipient, sender, type, item and reaction) and queue the email only when it was new. The socket emit is repeated on a retry, which is harmless.
 
 ## 5.5 Notification fan-out from workers

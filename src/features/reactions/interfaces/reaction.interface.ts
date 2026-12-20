@@ -7,6 +7,7 @@ export interface IReactionDocument extends Document<string | ObjectId> {
   avataColor: string;
   type: string;
   countedType?: string;
+  version?: number;
   postId: string;
   profilePicture: string;
   createdAt?: Date;
@@ -32,6 +33,8 @@ export interface IReactionJob {
   userFrom?: string;
   type?: string;
   reactionObject?: IReactionDocument;
+  /** Orders the changes of one user's reaction on a post (reaction.cache.ts). Missing in old jobs: 0. */
+  version?: number;
 }
 
 export interface IQueryReaction {

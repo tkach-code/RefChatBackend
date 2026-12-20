@@ -27,7 +27,7 @@ export class Add {
       profilePicture
     } as IReactionDocument;
 
-    await reactionCache.savePostReactionToCache(postId, reactionObject, type);
+    const { version } = await reactionCache.savePostReactionToCache(postId, reactionObject, type);
 
     const databaseReactionData: IReactionJob = {
       postId,
@@ -35,7 +35,8 @@ export class Add {
       userFrom: req.currentUser!.userId,
       username: req.currentUser!.username,
       type,
-      reactionObject
+      reactionObject,
+      version
     };
     reactionQueue.addReactionJob('addReactionToDB', databaseReactionData);
     res.status(HTTP_STATUS.OK).json({ message: 'Reaction added successfully' });

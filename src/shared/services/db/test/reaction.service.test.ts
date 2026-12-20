@@ -28,8 +28,16 @@ const job: IReactionJob = {
   userTo: '60263f14648fed5246e322aa',
   userFrom: '60263f14648fed5246e322bb',
   type: 'love',
-  reactionObject: { _id: REACTION_ID, postId: POST_ID, type: 'love', username: 'Danny', avataColor: 'red', profilePicture: '' } as any
+  reactionObject: { _id: REACTION_ID, postId: POST_ID, type: 'love', username: 'Danny', avataColor: 'red', profilePicture: '' } as any,
+  version: 5
 };
+// The change applies only over a document that holds no newer change.
+const notNewer = (version: number) => ({
+  postId: POST_ID,
+  username: 'Danny',
+  $or: [{ version: { $lte: version } }, { version: { $exists: false } }]
+});
+const duplicateKey = () => Object.assign(new Error('E11000 duplicate key'), { code: 11000 });
 const owner = { username: 'Manny', email: 'manny@me.com', notifications: { reactions: true } };
 
 // findOneAndUpdate is called for the reaction upsert, the counter claim and the post $inc, in that order.
@@ -68,13 +76,16 @@ describe('reactionService.addReactionDataToDB', () => {
 
     expect(ReactionModel.findOneAndUpdate).toHaveBeenNthCalledWith(
       1,
-      { postId: POST_ID, username: 'Danny' },
-      { $set: expect.not.objectContaining({ _id: expect.anything() }), $setOnInsert: { _id: REACTION_ID, countedType: '' } },
+      notNewer(5),
+      {
+        $set: expect.objectContaining({ type: 'love', version: 5 }),
+        $setOnInsert: { _id: REACTION_ID, countedType: '' }
+      },
       { upsert: true, returnDocument: 'after' }
     );
     expect(ReactionModel.findOneAndUpdate).toHaveBeenNthCalledWith(
       2,
-      { _id: REACTION_ID, countedType: { $ne: 'love' } },
+      { _id: REACTION_ID, version: 5, countedType: { $ne: 'love' } },
       { $set: { countedType: 'love' } },
       expect.objectContaining({ returnDocument: 'before' })
     );
@@ -120,24 +131,110 @@ describe('reactionService.addReactionDataToDB', () => {
       { $set: { countedType: 'like' } }
     );
   });
+
+  it('should skip a change older than the stored one: no counters, no notification', async () => {
+    // The unique (postId, username) index refuses the upsert, as a newer change is stored.
+    jest.spyOn(ReactionModel, 'findOneAndUpdate').mockImplementation(() => {
+      throw duplicateKey();
+    });
+
+    await reactionService.addReactionDataToDB(job);
+
+    expect(ReactionModel.findOneAndUpdate).toHaveBeenCalledTimes(2);
+    expect(PostModel.findOneAndUpdate).not.toHaveBeenCalled();
+    expect(notificationService.insertNotificationOnce).not.toHaveBeenCalled();
+  });
+
+  it('should try once more when another job inserted the document first', async () => {
+    jest
+      .spyOn(ReactionModel, 'findOneAndUpdate')
+      .mockImplementationOnce(() => {
+        throw duplicateKey();
+      })
+      .mockReturnValueOnce(query({ _id: REACTION_ID, type: 'love' }))
+      .mockReturnValueOnce(query({ _id: REACTION_ID, countedType: '' }));
+
+    await reactionService.addReactionDataToDB(job);
+
+    expect(PostModel.findOneAndUpdate).toHaveBeenCalledWith(
+      { _id: POST_ID },
+      { $inc: { 'reactions.love': 1 } },
+      { returnDocument: 'after' }
+    );
+  });
 });
 
 describe('reactionService.removeReactionDataFromDB', () => {
+  const removal: IReactionJob = { postId: POST_ID, username: 'Danny', version: 9 };
+
   beforeEach(() => {
     jest.restoreAllMocks();
     jest.clearAllMocks();
     jest.spyOn(PostModel, 'updateOne').mockReturnValue(query({}));
+    jest.spyOn(ReactionModel, 'findOne').mockReturnValue(query(null));
+    jest.spyOn(ReactionModel, 'updateOne').mockReturnValue(query({}));
+  });
+
+  it('should leave a marker with no type, then take off the counted type once', async () => {
+    jest
+      .spyOn(ReactionModel, 'findOneAndUpdate')
+      .mockReturnValueOnce(query({ _id: REACTION_ID, type: '' }))
+      .mockReturnValueOnce(query({ _id: REACTION_ID, countedType: 'like' }));
+
+    await reactionService.removeReactionDataFromDB(removal);
+
+    expect(ReactionModel.findOneAndUpdate).toHaveBeenNthCalledWith(
+      1,
+      notNewer(9),
+      { $set: { type: '', version: 9 }, $setOnInsert: { countedType: '' } },
+      { upsert: true, returnDocument: 'after' }
+    );
+    expect(ReactionModel.findOneAndUpdate).toHaveBeenNthCalledWith(
+      2,
+      { _id: REACTION_ID, version: 9, countedType: { $ne: '' } },
+      { $set: { countedType: '' } },
+      expect.objectContaining({ returnDocument: 'before' })
+    );
+    expect(PostModel.updateOne).toHaveBeenCalledWith({ _id: POST_ID }, { $inc: { 'reactions.like': -1 } });
   });
 
   it.each([
-    ['the counted type', { type: 'love', countedType: 'like' }, { 'reactions.like': -1 }],
-    ['the type of a reaction saved before countedType existed', { type: 'love' }, { 'reactions.love': -1 }],
-    ['nothing for a reaction never counted', { type: 'love', countedType: '' }, {}]
-  ])('should take off %s', async (_label, removed, inc) => {
-    jest.spyOn(ReactionModel, 'findOneAndDelete').mockReturnValue(query(removed));
+    ['a reaction never counted', { _id: REACTION_ID, countedType: '' }],
+    ['a retry after the counters were changed', null]
+  ])('should take off nothing for %s', async (_label, claimed) => {
+    jest
+      .spyOn(ReactionModel, 'findOneAndUpdate')
+      .mockReturnValueOnce(query({ _id: REACTION_ID, type: '' }))
+      .mockReturnValueOnce(query(claimed));
 
-    await reactionService.removeReactionDataFromDB({ postId: POST_ID, username: 'Danny' });
+    await reactionService.removeReactionDataFromDB(removal);
 
-    expect(PostModel.updateOne).toHaveBeenCalledWith({ _id: POST_ID }, { $inc: inc });
+    expect(PostModel.updateOne).not.toHaveBeenCalled();
+  });
+
+  it('should take off the type of a reaction saved before countedType existed', async () => {
+    jest.spyOn(ReactionModel, 'findOne').mockReturnValue(query({ _id: REACTION_ID, type: 'love' }));
+    jest
+      .spyOn(ReactionModel, 'findOneAndUpdate')
+      .mockReturnValueOnce(query({ _id: REACTION_ID, type: '' }))
+      .mockReturnValueOnce(query({ _id: REACTION_ID, countedType: 'love' }));
+
+    await reactionService.removeReactionDataFromDB(removal);
+
+    expect(ReactionModel.updateOne).toHaveBeenCalledWith(
+      { _id: REACTION_ID, countedType: { $exists: false } },
+      { $set: { countedType: 'love' } }
+    );
+    expect(PostModel.updateOne).toHaveBeenCalledWith({ _id: POST_ID }, { $inc: { 'reactions.love': -1 } });
+  });
+
+  it('should skip a removal older than the stored change', async () => {
+    jest.spyOn(ReactionModel, 'findOneAndUpdate').mockImplementation(() => {
+      throw duplicateKey();
+    });
+
+    await reactionService.removeReactionDataFromDB(removal);
+
+    expect(PostModel.updateOne).not.toHaveBeenCalled();
   });
 });

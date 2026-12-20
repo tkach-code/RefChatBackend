@@ -33,7 +33,9 @@ describe('Remove', () => {
       })
     }) as Request;
     const res: Response = reactionMockResponse();
-    jest.spyOn(ReactionCache.prototype, 'removePostReactionFromCache');
+    jest
+      .spyOn(ReactionCache.prototype, 'removePostReactionFromCache')
+      .mockResolvedValue({ reactions: { like: 0, love: 0, happy: 0, wow: 0, sad: 0, angry: 0 }, version: 42 });
     const spy = jest.spyOn(reactionQueue, 'addReactionJob');
 
     await Remove.prototype.reaction(req, res);
@@ -41,7 +43,12 @@ describe('Remove', () => {
       '6027f77087c9d9ccb1555268',
       `${req.currentUser?.username}`
     );
-    expect(reactionQueue.addReactionJob).toHaveBeenCalledWith(spy.mock.calls[0][0], spy.mock.calls[0][1]);
+    // The version from the cache change orders this job against the user's other changes of the reaction.
+    expect(spy).toHaveBeenCalledWith('removeReactionFromDB', {
+      postId: '6027f77087c9d9ccb1555268',
+      username: `${req.currentUser?.username}`,
+      version: 42
+    });
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({
       message: 'Reaction removed from post'
@@ -55,7 +62,9 @@ describe('Remove', () => {
       postReactions: '{not json'
     }) as Request;
     const res: Response = reactionMockResponse();
-    jest.spyOn(ReactionCache.prototype, 'removePostReactionFromCache');
+    jest
+      .spyOn(ReactionCache.prototype, 'removePostReactionFromCache')
+      .mockResolvedValue({ reactions: { like: 0, love: 0, happy: 0, wow: 0, sad: 0, angry: 0 }, version: 42 });
     await Remove.prototype.reaction(req, res);
     expect(res.status).toHaveBeenCalledWith(200);
   });

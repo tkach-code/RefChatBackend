@@ -18,7 +18,6 @@ None open beyond the [privacy and blocking gaps](#privacy-and-blocking-gaps) bel
 
 | Sev | Issue | Where |
 |---|---|---|
-| 🟡 | **A reaction removed right after it was added can stay in Mongo.** `addReactionToDB` and `removeReactionFromDB` for the same user and post are separate jobs in one queue with concurrency 10, so the remove can run first, find nothing, and the add then saves the reaction (and counts it). The Redis cache, which clients read first, is right; Mongo keeps a reaction the user removed. Fix idea: have the remove leave a marker (for example a `removedAt` on the reaction, or a short-lived tombstone) that a later add for the same reaction honours. BullMQ job ids only de-duplicate jobs, they don't order them. | [`reaction.service.ts`](../src/shared/services/db/reaction.service.ts) |
 
 ## Privacy and blocking gaps
 

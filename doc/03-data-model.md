@@ -82,6 +82,7 @@ erDiagram
         ObjectId postId
         string type
         string countedType "type the post counters include"
+        number version "last change applied"
         string username
         string avataColor "sic"
         string profilePicture
@@ -154,7 +155,7 @@ erDiagram
 | `User` | [`user.schema.ts`](../src/features/user/models/user.schema.ts) | [`IUserDocument`](../src/features/user/interfaces/user.interface.ts) | `authId` |
 | `Post` | [`post.schema.ts`](../src/features/post/models/post.schema.ts) | [`IPostDocument`](../src/features/post/interfaces/post.interface.ts) | `userId` |
 | `Comment` | [`comment.schema.ts`](../src/features/comments/models/comment.schema.ts) | [`ICommentDocument`](../src/features/comments/interfaces/comment.interface.ts) | `postId` |
-| `Reaction` | [`reaction.schema.ts`](../src/features/reactions/models/reaction.schema.ts) | [`IReactionDocument`](../src/features/reactions/interfaces/reaction.interface.ts) | `postId` |
+| `Reaction` | [`reaction.schema.ts`](../src/features/reactions/models/reaction.schema.ts) | [`IReactionDocument`](../src/features/reactions/interfaces/reaction.interface.ts) | `postId`; `(postId, username)` unique. A removed reaction stays as a marker with `type: ''` ([§5.4](05-queues-and-workers.md#54-worker-pattern)). |
 | `Follower` | [`follower.schema.ts`](../src/features/followers/models/follower.schema.ts) | [`IFollowerDocument`](../src/features/followers/interfaces/follower.interface.ts) | `followerId`, `followeeId` |
 | `Notification` | [`notification.schema.ts`](../src/features/notifications/models/notification.schema.ts) | [`INotificationDocument`](../src/features/notifications/interfaces/notification.interface.ts) | `userTo` |
 | `Image` | [`image.schema.ts`](../src/features/images/models/image.schema.ts) | [`IFileImageDocument`](../src/features/images/interfaces/image.interface.ts) | `userId`, `createdAt` |
