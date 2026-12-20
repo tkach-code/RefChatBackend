@@ -1,4 +1,4 @@
-import { Job } from 'bull';
+import { Job } from 'bullmq';
 import Logger from 'bunyan';
 import { config } from '@root/config';
 import { imageService } from '@service/db/image.service';
@@ -10,7 +10,7 @@ class ImageWorker {
     try {
       const { key, value, imgId, imgVersion } = job.data;
       await imageService.addUserProfileImageToDB(key, value, imgId, imgVersion);
-      job.progress(100);
+      await job.updateProgress(100);
     } catch (error) {
       log.error(error);
       throw error;
@@ -21,7 +21,7 @@ class ImageWorker {
     try {
       const { key, imgId, imgVersion } = job.data;
       await imageService.addBackgroundImageToDB(key, imgId, imgVersion);
-      job.progress(100);
+      await job.updateProgress(100);
     } catch (error) {
       log.error(error);
       throw error;
@@ -32,7 +32,7 @@ class ImageWorker {
     try {
       const { key, imgId, imgVersion } = job.data;
       await imageService.addImage(key, imgId, imgVersion, '');
-      job.progress(100);
+      await job.updateProgress(100);
     } catch (error) {
       log.error(error);
       throw error;
@@ -43,7 +43,7 @@ class ImageWorker {
     try {
       const { imageId } = job.data;
       await imageService.removeImageFromDB(imageId);
-      job.progress(100);
+      await job.updateProgress(100);
     } catch (error) {
       log.error(error);
       throw error;

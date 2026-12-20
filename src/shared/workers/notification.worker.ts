@@ -1,4 +1,4 @@
-import { Job } from 'bull';
+import { Job } from 'bullmq';
 import Logger from 'bunyan';
 import { config } from '@root/config';
 import { notificationService } from '@service/db/notification.service';
@@ -10,7 +10,7 @@ class NotificationWorker {
     try {
       const { key } = job.data;
       await notificationService.updateNotification(key);
-      job.progress(100);
+      await job.updateProgress(100);
     } catch (error) {
       log.error(error);
       throw error;
@@ -21,7 +21,7 @@ class NotificationWorker {
     try {
       const { key } = job.data;
       await notificationService.deleteNotification(key);
-      job.progress(100);
+      await job.updateProgress(100);
     } catch (error) {
       log.error(error);
       throw error;

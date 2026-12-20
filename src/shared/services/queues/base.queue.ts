@@ -1,7 +1,7 @@
-import Queue, { Job } from 'bull';
+import { Job, Queue, Worker } from 'bullmq';
 import Logger from 'bunyan';
 import { createBullBoard } from '@bull-board/api';
-import { BullAdapter } from '@bull-board/api/bullAdapter';
+import { BullMQAdapter } from '@bull-board/api/bullMQAdapter';
 import { ExpressAdapter } from '@bull-board/express';
 import { config } from '@root/config';
 import { IAuthJob } from '@auth/interfaces/auth.interface';
@@ -28,17 +28,38 @@ type IBaseJobData =
   | IMessageData
   | IUserJob;
 
-let bullAdapters: BullAdapter[] = [];
+export type JobProcessor = (job: Job) => Promise<void>;
+
+// BullMQ can't read the Redis data Bull wrote, so its queues live under their own key prefix
+// (bullmq:<queue>:*) instead of Bull's default `bull`.
+const QUEUE_PREFIX = 'bullmq';
+
+// BullMQ passes `url` to ioredis, which reads the username and password from it.
+const connection = { url: config.REDIS_HOST };
+
+const bullAdapters: BullMQAdapter[] = [];
+const workers: Worker[] = [];
+const queues: Queue[] = [];
 export let serverAdapter: ExpressAdapter;
 
 export abstract class BaseQueue {
-  queue: Queue.Queue;
+  queue: Queue;
   log: Logger;
+  private worker?: Worker;
+  private readonly processors = new Map<string, JobProcessor>();
 
-  constructor(queueName: string) {
-    this.queue = new Queue(queueName, `${config.REDIS_HOST}`);
-    bullAdapters.push(new BullAdapter(this.queue));
-    bullAdapters = [...new Set(bullAdapters)];
+  constructor(private readonly queueName: string) {
+    this.queue = new Queue(queueName, {
+      connection,
+      prefix: QUEUE_PREFIX,
+      defaultJobOptions: {
+        attempts: 3,
+        backoff: { type: 'fixed', delay: 5000 },
+        removeOnComplete: true
+      }
+    });
+    queues.push(this.queue);
+    bullAdapters.push(new BullMQAdapter(this.queue));
     serverAdapter = new ExpressAdapter();
     serverAdapter.setBasePath('/queues');
 
@@ -48,25 +69,49 @@ export abstract class BaseQueue {
     });
 
     this.log = config.createLogger(`${queueName}Queue`);
-
-    this.queue.on('completed', (job: Job) => {
-      job.remove();
-    });
-
-    this.queue.on('global:completed', (jobId: string) => {
-      this.log.info(`Job ${jobId} completed`);
-    });
-
-    this.queue.on('global:stalled', (jobId: string) => {
-      this.log.info(`Job ${jobId} is stalled`);
-    });
+    this.queue.on('error', (error: Error) => this.log.error(error));
   }
 
   protected addJob(name: string, data: IBaseJobData): void {
-    this.queue.add(name, data, { attempts: 3, backoff: { type: 'fixed', delay: 5000 } });
+    this.queue.add(name, data).catch((error: Error) => this.log.error(error, `Could not add job ${name}`));
   }
 
-  protected processJob(name: string, concurrency: number, callback: Queue.ProcessPromiseFunction<void>): void {
-    this.queue.process(name, concurrency, callback);
+  // BullMQ has one processor per worker, not one per job name as Bull had: every queue gets a
+  // single worker that dispatches on job.name, with the concurrency of all its job names combined.
+  protected processJob(name: string, concurrency: number, processor: JobProcessor): void {
+    this.processors.set(name, processor);
+    if (!this.worker) {
+      this.worker = this.createWorker(concurrency);
+    } else {
+      this.worker.concurrency += concurrency;
+    }
   }
+
+  private createWorker(concurrency: number): Worker {
+    const worker = new Worker(
+      this.queueName,
+      async (job: Job) => {
+        const processor = this.processors.get(job.name);
+        if (!processor) {
+          throw new Error(`No processor registered for job ${job.name} in queue ${this.queueName}`);
+        }
+        await processor(job);
+      },
+      { connection, prefix: QUEUE_PREFIX, concurrency }
+    );
+    worker.on('completed', (job: Job) => this.log.info(`Job ${job.id} completed`));
+    worker.on('failed', (job: Job | undefined, error: Error) =>
+      this.log.error(error, `Job ${job?.id} (${job?.name}) failed, attempt ${job?.attemptsMade}`)
+    );
+    worker.on('stalled', (jobId: string) => this.log.info(`Job ${jobId} is stalled`));
+    worker.on('error', (error: Error) => this.log.error(error));
+    workers.push(worker);
+    return worker;
+  }
+}
+
+// Lets running jobs finish, then closes every worker and queue connection.
+export async function closeQueues(): Promise<void> {
+  await Promise.all(workers.map((worker: Worker) => worker.close()));
+  await Promise.all(queues.map((queue: Queue) => queue.close()));
 }

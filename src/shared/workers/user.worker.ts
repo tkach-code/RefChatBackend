@@ -1,4 +1,4 @@
-import { Job } from 'bull';
+import { Job } from 'bullmq';
 import Logger from 'bunyan';
 import { config } from '@root/config';
 import { userService } from '@service/db/user.service';
@@ -10,7 +10,7 @@ class UserWorker {
     try {
       const { value } = job.data;
       await userService.addUserData(value);
-      job.progress(100);
+      await job.updateProgress(100);
     } catch (error) {
       log.error(error);
       throw error;
@@ -21,7 +21,7 @@ class UserWorker {
     try {
       const { key, value } = job.data;
       await userService.updateUserInfo(key, value);
-      job.progress(100);
+      await job.updateProgress(100);
     } catch (error) {
       log.error(error);
       throw error;
@@ -32,7 +32,7 @@ class UserWorker {
     try {
       const { key, value } = job.data;
       await userService.updateSocialLinks(key, value);
-      job.progress(100);
+      await job.updateProgress(100);
     } catch (error) {
       log.error(error);
       throw error;
@@ -43,7 +43,7 @@ class UserWorker {
     try {
       const { key, value } = job.data;
       await userService.updateNotificationSettings(key, value);
-      job.progress(100);
+      await job.updateProgress(100);
     } catch (error) {
       log.error(error);
       throw error;

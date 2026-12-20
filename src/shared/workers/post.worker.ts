@@ -1,4 +1,4 @@
-import { Job } from 'bull';
+import { Job } from 'bullmq';
 import Logger from 'bunyan';
 import { config } from '@root/config';
 import { postService } from '@service/db/post.service';
@@ -10,7 +10,7 @@ class PostWorker {
     try {
       const { key, value } = job.data;
       await postService.addPostToDB(key, value);
-      job.progress(100);
+      await job.updateProgress(100);
     } catch (error) {
       log.error(error);
       throw error;
@@ -21,7 +21,7 @@ class PostWorker {
     try {
       const { keyOne, keyTwo } = job.data;
       await postService.deletePost(keyOne, keyTwo);
-      job.progress(100);
+      await job.updateProgress(100);
     } catch (error) {
       log.error(error);
       throw error;
@@ -32,7 +32,7 @@ class PostWorker {
     try {
       const { key, value } = job.data;
       await postService.editPost(key, value);
-      job.progress(100);
+      await job.updateProgress(100);
     } catch (error) {
       log.error(error);
       throw error;

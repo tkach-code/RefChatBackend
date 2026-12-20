@@ -3,6 +3,9 @@ import { ChatServer } from '@root/setupServer';
 import databaseConnection from '@root/setupDatabase';
 import { config } from '@root/config';
 import Logger from 'bunyan';
+import { closeQueues } from '@service/queues/base.queue';
+
+const SHUTDOWN_TIMEOUT_MS = 10000;
 
 const log: Logger = config.createLogger('app');
 
@@ -50,7 +53,9 @@ class Application {
   }
 
   private static shutDownProperly(exitCode: number): void {
-    Promise.resolve()
+    // Let running queue jobs finish, but don't let a stuck job block the exit.
+    const timeout = new Promise<void>((resolve) => setTimeout(resolve, SHUTDOWN_TIMEOUT_MS).unref());
+    Promise.race([closeQueues(), timeout])
       .then(() => {
         log.info('Shutdown complete');
         process.exit(exitCode);

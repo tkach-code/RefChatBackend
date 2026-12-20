@@ -1,4 +1,4 @@
-import { Job } from 'bull';
+import { Job } from 'bullmq';
 import Logger from 'bunyan';
 import { config } from '@root/config';
 import { followerService } from '@service/db/follower.service';
@@ -10,7 +10,7 @@ class FollowerWorker {
     try {
       const { keyOne, keyTwo, username, followerDocumentId } = job.data;
       await followerService.addFollowerToDB(keyOne, keyTwo, username, followerDocumentId);
-      job.progress(100);
+      await job.updateProgress(100);
     } catch (error) {
       log.error(error);
       throw error;
@@ -21,7 +21,7 @@ class FollowerWorker {
     try {
       const { keyOne, keyTwo } = job.data;
       await followerService.removeFollowerFromDB(keyOne, keyTwo);
-      job.progress(100);
+      await job.updateProgress(100);
     } catch (error) {
       log.error(error);
       throw error;

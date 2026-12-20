@@ -1,4 +1,4 @@
-import { Job } from 'bull';
+import { Job } from 'bullmq';
 import Logger from 'bunyan';
 import { config } from '@root/config';
 import { authService } from '@service/db/auth.service';
@@ -10,7 +10,7 @@ class AuthWorker {
     try {
       const { value } = job.data;
       await authService.createAuthUser(value);
-      job.progress(100);
+      await job.updateProgress(100);
     } catch (error) {
       log.error(error);
       throw error;

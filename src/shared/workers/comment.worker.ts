@@ -1,4 +1,4 @@
-import { Job } from 'bull';
+import { Job } from 'bullmq';
 import Logger from 'bunyan';
 import { config } from '@root/config';
 import { commentService } from '@service/db/comment.service';
@@ -10,7 +10,7 @@ class CommentWorker {
     try {
       const { data } = job;
       await commentService.addCommentToDB(data);
-      job.progress(100);
+      await job.updateProgress(100);
     } catch (error) {
       log.error(error);
       throw error;

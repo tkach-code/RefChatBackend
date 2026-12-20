@@ -1,6 +1,6 @@
 import { config } from '@root/config';
 import { chatService } from '@service/db/chat.service';
-import { Job } from 'bull';
+import { Job } from 'bullmq';
 import Logger from 'bunyan';
 
 const log: Logger = config.createLogger('chatWorker');
@@ -9,7 +9,7 @@ class ChatWorker {
   async addChatMessageToDB(jobQueue: Job): Promise<void> {
     try {
       await chatService.addMessageToDB(jobQueue.data);
-      jobQueue.progress(100);
+      await jobQueue.updateProgress(100);
     } catch (error) {
       log.error(error);
       throw error;
@@ -20,7 +20,7 @@ class ChatWorker {
     try {
       const { messageId, type } = jobQueue.data;
       await chatService.markMessageAsDeleted(messageId, type);
-      jobQueue.progress(100);
+      await jobQueue.updateProgress(100);
     } catch (error) {
       log.error(error);
       throw error;
@@ -31,7 +31,7 @@ class ChatWorker {
     try {
       const { senderId, receiverId } = jobQueue.data;
       await chatService.markMessagesAsRead(senderId, receiverId);
-      jobQueue.progress(100);
+      await jobQueue.updateProgress(100);
     } catch (error) {
       log.error(error);
       throw error;
@@ -42,7 +42,7 @@ class ChatWorker {
     try {
       const { messageId, senderName, reaction, type } = jobQueue.data;
       await chatService.updateMessageReaction(messageId, senderName, reaction, type);
-      jobQueue.progress(100);
+      await jobQueue.updateProgress(100);
     } catch (error) {
       log.error(error);
       throw error;
