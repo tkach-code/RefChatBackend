@@ -12,7 +12,7 @@
 | Services | [`image.service.ts`](../../src/shared/services/db/image.service.ts), [`image.queue.ts`](../../src/shared/services/queues/image.queue.ts), [`image.worker.ts`](../../src/shared/workers/image.worker.ts), [`media-upload.ts`](../../src/shared/globals/helpers/media-upload.ts), [`media-url.ts`](../../src/shared/globals/helpers/media-url.ts) |
 | Socket | [`sockets/image.ts`](../../src/shared/sockets/image.ts) |
 
-The `Image` collection is a per-user **gallery**. It records every profile picture, background image and post image a user uploads. A post image carries the `postId` of its post (one record per post and image, an upsert, so a retried job adds none), and others see it only while they may see that post ([privacy](../13-privacy-and-blocking.md)). Images have no Redis cache; `GET /images/:userId` reads Mongo, and the posts' privacy from the post cache first.
+The `Image` collection is a per-user **gallery**. It records every profile picture, background image and post image a user uploads. A post image carries the `postId` of its post (one record per post and image, an upsert, so a retried job adds none), and others see it only while they may see that post ([privacy](../12-privacy-and-blocking.md)). Images have no Redis cache; `GET /images/:userId` reads Mongo, and the posts' privacy from the post cache first.
 
 ## Profile picture
 

@@ -57,7 +57,7 @@ The follower is always the current user (the `:followerId` segment is ignored). 
 
 ## Lists
 
-`GET /user/following` and `GET /user/followers/:userId` read the Redis list of ids and expand each one through `userCache.getUserFromCache` (skipping ids whose user hash is missing) into `IFollowerData` (`_id`, `username`, `avatarColor`, `postCount`, `followersCount`, `followingCount`, `profilePicture`, `uId`, `userProfile`, the public view of the user: see [13.4](../13-privacy-and-blocking.md#134-what-users-see-of-each-other)). The DB fallback runs an aggregate on `Follower` with `$lookup` to `User` and `Auth`.
+`GET /user/following` and `GET /user/followers/:userId` read the Redis list of ids and expand each one through `userCache.getUserFromCache` (skipping ids whose user hash is missing) into `IFollowerData` (`_id`, `username`, `avatarColor`, `postCount`, `followersCount`, `followingCount`, `profilePicture`, `uId`, `userProfile`, the public view of the user: see [12.4](../12-privacy-and-blocking.md#124-what-users-see-of-each-other)). The DB fallback runs an aggregate on `Follower` with `$lookup` to `User` and `Auth`.
 
 ## Block / unblock
 
@@ -66,4 +66,4 @@ The follower is always the current user (the `:followerId` segment is ignored). 
 - A block ends the follows between the two users in both directions (`removeFollow` twice).
 - Mongo is written in the request, before the cache, with no queue: `blockUserService` uses `UserModel.bulkWrite` with `$push`, guarded by `$ne`, to block, and `$pull` to unblock. Mongo is where `hiddenUserIds` looks for a user whose Redis hash is missing, so the block holds at once for every user, and quick block/unblock toggles reach Mongo in order. If the write fails the request fails and the cache is left as it was.
 - Real-time: clients emit `block user` / `unblock user`, which are relayed as `blocked user id` / `unblocked user id` to the blocker's own sockets only. The blocked user is not told. The server sends both users a fresh `user online` list and notification list (`insert notification`), leaving out each other while the block lasts.
-- **The server enforces blocks both ways**: profiles, posts, comments, reactions, follows and chat. See [13-privacy-and-blocking.md](../13-privacy-and-blocking.md).
+- **The server enforces blocks both ways**: profiles, posts, comments, reactions, follows and chat. See [12-privacy-and-blocking.md](../12-privacy-and-blocking.md).

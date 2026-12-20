@@ -1,6 +1,6 @@
 import { IUserDocument } from '@user/interfaces/user.interface';
 
-// What one user may see of another, and of themself (doc/13-privacy-and-blocking.md §13.4).
+// What one user may see of another, and of themself (doc/12-privacy-and-blocking.md §12.4).
 //
 // The public view is an allowlist, so a field added to the user later stays private until it is added
 // here. Left out: email, the block lists (whom someone blocked, and who blocked them), notification

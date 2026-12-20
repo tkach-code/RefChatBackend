@@ -117,7 +117,7 @@ export class SocketIOUserHandler {
   }
 }
 
-// Users in a block (doc/13-privacy-and-blocking.md) get the list without the users hidden from them;
+// Users in a block (doc/12-privacy-and-blocking.md) get the list without the users hidden from them;
 // everyone else, nearly everyone, shares one list.
 async function broadcastOnlineUsers(io: Server): Promise<void> {
   const online: string[] = await presenceCache.getOnlineUsers();

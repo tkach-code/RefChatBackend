@@ -23,9 +23,9 @@
 | `GET /user/profile/user/suggestions` | shuffle all `user` members, take 10, drop those in `followers:{me}` and self | `$sample` 10, drop already-followed |
 | `GET /user/profile/search/:query` | — | regex (escaped, case-insensitive) on `Auth.username` + `$lookup` User |
 
-Users across a block with the current user are left out of all, suggestions and search, and their profiles answer 404 ([13-privacy-and-blocking.md](../13-privacy-and-blocking.md)). `/user/all` leaves them out before paging, so every page but the last holds 12 and `totalUsers` counts only the users the viewer may see.
+Users across a block with the current user are left out of all, suggestions and search, and their profiles answer 404 ([12-privacy-and-blocking.md](../12-privacy-and-blocking.md)). `/user/all` leaves them out before paging, so every page but the last holds 12 and `totalUsers` counts only the users the viewer may see.
 
-Every other user in these responses is `publicUser(user)`: no email, block lists or notification settings. `GET /user/profile` (and `/user/profile/:userId` with your own id) returns `ownUser(user)`, which drops only `blockedBy`. See [13.4](../13-privacy-and-blocking.md#134-what-users-see-of-each-other).
+Every other user in these responses is `publicUser(user)`: no email, block lists or notification settings. `GET /user/profile` (and `/user/profile/:userId` with your own id) returns `ownUser(user)`, which drops only `blockedBy`. See [12.4](../12-privacy-and-blocking.md#124-what-users-see-of-each-other).
 
 `getUserFromCache` returns a parsed object (see [Redis serialization](../04-redis-cache.md#43-serialization-rules)), or `null` when the `users:<id>` hash does not exist (`HGETALL` of a missing key is `{}`). Callers fall back to `userService.getUserById` on `null`; follower lists skip ids whose hash is gone.
 
@@ -57,4 +57,4 @@ sequenceDiagram
 
 ## Presence (socket)
 
-`setup` → the socket is counted in the Redis presence set (shared by all processes) + `user online` broadcast (users in a block get their own list, see [13](../13-privacy-and-blocking.md)). See [real-time](../06-realtime-sockets.md#64-events-client--server).
+`setup` → the socket is counted in the Redis presence set (shared by all processes) + `user online` broadcast (users in a block get their own list, see [13](../12-privacy-and-blocking.md)). See [real-time](../06-realtime-sockets.md#64-events-client--server).

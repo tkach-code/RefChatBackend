@@ -1,8 +1,8 @@
-# 13. Post privacy and blocking
+# 12. Post privacy and blocking
 
 The rules live in one module, [`visibility.ts`](../src/shared/globals/helpers/visibility.ts). Every read path, write path and socket event that shows one user's content to another goes through it. The privacy values are in [`post-privacy.ts`](../src/shared/globals/helpers/post-privacy.ts), which has no imports, so the post model and schemas can use it.
 
-## 13.1 Rules
+## 12.1 Rules
 
 **Post privacy.** `privacy` is one of:
 
@@ -28,9 +28,9 @@ The rules live in one module, [`visibility.ts`](../src/shared/globals/helpers/vi
 | Chat | sending a message, reading the messages (`GET /chat/message/user/:receiverId`) and reacting to a message answer **403** (`You cannot message this user`). The conversation is left out of both chat lists. |
 | Live events | `add post`, `update post`, the `update like`/`update comment` relays, `update user`, `add follower`, `remove follower` and `delete image` do not reach the other user. Each gets an online list (`user online`) without the other, a fresh one right after the block or unblock. Chat-window events (`add/remove chat users`) go only to the two users of a pair. |
 
-The blocked user gets no notification and never sees `blockedBy` (§13.4), and unblocking restores visibility. If both users blocked each other, both must unblock.
+The blocked user gets no notification and never sees `blockedBy` (§12.4), and unblocking restores visibility. If both users blocked each other, both must unblock.
 
-## 13.2 How it works
+## 12.2 How it works
 
 ```mermaid
 flowchart LR
@@ -65,7 +65,7 @@ flowchart LR
   - `updateBlockedUserPropInCache` is one Lua script per user hash. It is atomic, never duplicates an id, and skips a user who is not cached (Mongo already has the block), so it can't create a half-filled hash.
   - `removeFollowInCache` (Lua: `LREM` both lists, lower both counts only if the follow was there) and `removeFollowerFromDB` (counts change only when the document was deleted) are safe to repeat. Unfollow uses them too.
 
-## 13.3 Adding a read path
+## 12.3 Adding a read path
 
 Anything that shows one user's content or profile to another must apply the rules:
 
@@ -74,11 +74,11 @@ Anything that shows one user's content or profile to another must apply the rule
 3. For a post or anything addressed by post id: `await assertCanSeePost(viewer, postId)` (404). Filter post lists with `canSeePost`.
 4. For comments, reactions and anything else that names its author by username: `withoutHiddenUsernames(viewer, items)`.
 5. For a socket event about a post: `emitToAudience(io, await postAudience(post), event, ...)`. Never use `io.emit`.
-6. For a user in a response or event: `publicUser(user)` when someone else sees it, `ownUser(user)` when the user does (§13.4). Never send a user document as it comes from the cache or Mongo.
+6. For a user in a response or event: `publicUser(user)` when someone else sees it, `ownUser(user)` when the user does (§12.4). Never send a user document as it comes from the cache or Mongo.
 
 In controller tests, replace the module with [`src/mocks/visibility.mock.ts`](../src/mocks/visibility.mock.ts) (see its header). Its lookups default to "no blocks, a Public post", and the rule functions are the real ones. [`privacy-and-blocking.test.ts`](../src/test/privacy-and-blocking.test.ts) covers each enforcement point, [`user-privacy.test.ts`](../src/test/user-privacy.test.ts) covers the user views, and [`visibility.test.ts`](../src/shared/globals/helpers/test/visibility.test.ts) covers the module.
 
-## 13.4 What users see of each other
+## 12.4 What users see of each other
 
 The cached user hash and the Mongo user hold private fields: the email, the block lists and the notification settings. [`user-view.ts`](../src/shared/globals/helpers/user-view.ts) has the two views that leave the server:
 
@@ -93,6 +93,6 @@ The cached user hash and the Mongo user hold private fields: the email, the bloc
 - Posts do not store the author's email. Comments, reactions and messages never did.
 - Search projects only `_id`, `username`, `avatarColor` and `profilePicture`.
 
-## 13.5 Not covered
+## 12.5 Not covered
 
 Nothing known: every path that shows content or a profile goes through these rules.

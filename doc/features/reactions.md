@@ -52,7 +52,7 @@ sequenceDiagram
 
 `countedType` makes the job safe to retry: only the run that switches it changes the counters. `version` makes it safe to run out of order: a change older than the stored one is skipped, so a remove that runs before the add it undoes still wins. See [queues §5.4](../05-queues-and-workers.md#54-worker-pattern).
 
-Clients also emit the socket event `reaction`, which the server relays as `update like` to the users who may see the post (see [sockets](../06-realtime-sockets.md)). The reads answer 404 for a post the user may not see and leave out reactions by users across a block ([privacy and blocking](../13-privacy-and-blocking.md)).
+Clients also emit the socket event `reaction`, which the server relays as `update like` to the users who may see the post (see [sockets](../06-realtime-sockets.md)). The reads answer 404 for a post the user may not see and leave out reactions by users across a block ([privacy and blocking](../12-privacy-and-blocking.md)).
 
 ## Remove
 

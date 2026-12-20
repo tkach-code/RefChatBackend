@@ -43,7 +43,7 @@ sequenceDiagram
 
 The job is safe to retry and waits for its post when it runs first; see [queues §5.4](../05-queues-and-workers.md#54-worker-pattern).
 
-There is no edit or delete for comments. Clients also emit the socket event `comment`, which is relayed as `update comment` to the users who may see the post. The reads answer 404 for a post the user may not see and leave out comments by users across a block ([privacy and blocking](../13-privacy-and-blocking.md)).
+There is no edit or delete for comments. Clients also emit the socket event `comment`, which is relayed as `update comment` to the users who may see the post. The reads answer 404 for a post the user may not see and leave out comments by users across a block ([privacy and blocking](../12-privacy-and-blocking.md)).
 
 ## Reads
 

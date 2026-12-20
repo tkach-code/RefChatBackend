@@ -1,6 +1,6 @@
 # 11. Extending the project: recipes
 
-[← Configuration & deployment](10-configuration-and-deployment.md) · [Index](README.md) · Next: [Privacy and blocking →](13-privacy-and-blocking.md)
+[← Configuration & deployment](10-configuration-and-deployment.md) · [Index](README.md) · Next: [Privacy and blocking →](12-privacy-and-blocking.md)
 
 Each recipe lists the files to touch, in order, and follows the conventions already in the code. Use the "bookmarks" feature (users saving posts) as an example throughout.
 
@@ -77,7 +77,7 @@ flowchart LR
 2. Add a method to an existing controller class, or create a new controller file named `verb-noun.ts`.
 3. Register it in the feature's `routes/*Routes.ts` with `authMiddleware.checkAuthentication`.
 4. Watch for **route ordering and collisions**. Feature routers share `/api/v1`, and paths like `/user/...` appear in both [`followerRoutes`](../src/features/followers/routes/followerRoutes.ts) and [`userRoutes`](../src/features/user/routes/userRoutes.ts). Routers are mounted in the order given in `routes.ts`, and the first match wins.
-5. If it shows one user's content or profile to another, apply the privacy and block rules ([13-privacy-and-blocking.md §13.3](13-privacy-and-blocking.md#133-adding-a-read-path)).
+5. If it shows one user's content or profile to another, apply the privacy and block rules ([12-privacy-and-blocking.md §12.3](12-privacy-and-blocking.md#123-adding-a-read-path)).
 6. Add a test, an `.http` sample and an API reference row.
 
 ## Add a background job
@@ -127,7 +127,7 @@ Remember:
 
 ## Add a socket event
 
-**Server → client** (most common): import an existing emitter and emit after the cache write, only to the users who may see the event ([13-privacy-and-blocking.md](13-privacy-and-blocking.md)). Don't use a plain `io.emit`: it reaches every socket, including users in a block.
+**Server → client** (most common): import an existing emitter and emit after the cache write, only to the users who may see the event ([12-privacy-and-blocking.md](12-privacy-and-blocking.md)). Don't use a plain `io.emit`: it reaches every socket, including users in a block.
 
 ```ts
 import { socketIOPostObject } from '@socket/post';
@@ -236,6 +236,6 @@ describe('Add.bookmark', () => {
 - [ ] `npm run build` succeeds: `tsc` is strict, with `noImplicitAny`.
 - [ ] New job names registered with `processJob`. New payload types added to `IBaseJobData`.
 - [ ] Redis writes awaited (including `multi.exec()`).
-- [ ] Content shown to other users goes through `@global/helpers/visibility`, post events through `emitToAudience`, and users sent to others through `publicUser` ([13-privacy-and-blocking.md](13-privacy-and-blocking.md)).
+- [ ] Content shown to other users goes through `@global/helpers/visibility`, post events through `emitToAudience`, and users sent to others through `publicUser` ([12-privacy-and-blocking.md](12-privacy-and-blocking.md)).
 - [ ] New socket events, keys, jobs and endpoints documented in `doc/`.
 - [ ] `endpoints/*.http` sample added.

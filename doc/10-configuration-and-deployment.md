@@ -22,7 +22,7 @@ Loaded by `dotenv` in [`src/config.ts`](../src/config.ts) into the `config` sing
 | `OPS_USERNAME`, `OPS_PASSWORD` | HTTP Basic auth for `/queues`, `/metrics` and `/env`. With no password those pages are open in development and return 404 elsewhere | `admin`, `''` |
 | `RUN_WORKERS` | `false`: the API process only enqueues jobs, and [`src/worker.ts`](../src/worker.ts) (`dev:worker` / `start:worker`) runs them. Anything else: the API runs the workers too | `true` |
 | `REDIS_PERSISTENCE_CHECK` | `require`: refuse to start when Redis has neither AOF nor RDB snapshots on, or evicts keys ([04-redis-cache.md §4.5](04-redis-cache.md#45-consistency-model)). `warn`: log it and start, for a Redis that persists in a way the check can't see | `warn` when `NODE_ENV=development`, else `require` |
-| `GATEWAY_API_URL` | Where the Kong gateway reaches the API. Read by docker compose, not by the API ([14-api-gateway.md](14-api-gateway.md)) | `http://host.docker.internal:5000` |
+| `GATEWAY_API_URL` | Where the Kong gateway reaches the API. Read by docker compose, not by the API ([13-api-gateway.md](13-api-gateway.md)) | `http://host.docker.internal:5000` |
 | `API_URL` | Used only by [`seeds.ts`](../src/seeds.ts) | — |
 
 `config.validateConfig()` runs at startup and throws, listing every missing value, when a **required** variable is unset or empty. The other variables fall back to the defaults above.
@@ -47,7 +47,7 @@ npm run dev                           # tsx watch, logs piped through bunyan, po
 
 - With `NODE_ENV=development` the session cookie is `SameSite=Lax` and not `Secure`, so plain HTTP works; nothing needs editing in [`setupServer.ts`](../src/setupServer.ts).
 - The npm scripts and `make` targets work from bash on Linux/macOS and from PowerShell, cmd or Git Bash on Windows (GNU Make must be installed on Windows, e.g. `choco install make`).
-- Clients use the Kong gateway at `http://localhost:8000` ([14-api-gateway.md](14-api-gateway.md)); the API also answers directly on port 5000, without the gateway's limits. `make gateway-check` validates [`gateway/kong.yml`](../gateway/kong.yml), `make gateway-reload` loads it.
+- Clients use the Kong gateway at `http://localhost:8000` ([13-api-gateway.md](13-api-gateway.md)); the API also answers directly on port 5000, without the gateway's limits. `make gateway-check` validates [`gateway/kong.yml`](../gateway/kong.yml), `make gateway-reload` loads it.
 - Useful tools: Bull Board at `/queues`, Prometheus metrics at `/metrics` (both on port 5000 only, not through the gateway), redis-commander, MongoDB Compass.
 
 ### Scripts
@@ -88,7 +88,7 @@ Whatever the target, the server needs:
 - HTTPS in front: in production the session cookie is `SameSite=None; Secure`, and `trust proxy` is set for one proxy hop.
 - A health check on `GET /health`.
 - Before the first deploy over old data: drain the jobs left under the old Bull `bull:*` keys (BullMQ uses `bullmq:*`, see [05-queues-and-workers.md](05-queues-and-workers.md)). Media uploaded to Cloudinary before the switch to Openinary was not migrated.
-- The Kong gateway in front ([14-api-gateway.md](14-api-gateway.md)), with TLS (on Kong or a load balancer), `KONG_TRUSTED_IPS`/`KONG_REAL_IP_HEADER` when a load balancer sits in front of it, and the API reachable only from Kong.
+- The Kong gateway in front ([13-api-gateway.md](13-api-gateway.md)), with TLS (on Kong or a load balancer), `KONG_TRUSTED_IPS`/`KONG_REAL_IP_HEADER` when a load balancer sits in front of it, and the API reachable only from Kong.
 
 ## 10.4 Monitoring
 

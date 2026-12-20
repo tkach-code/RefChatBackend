@@ -8,7 +8,7 @@ Only **controllers** have tests. They are unit tests and every dependency is moc
 
 - Test location: `src/features/<feature>/controllers/test/*.test.ts`. Jest's `testMatch` is `<rootDir>/src/**/test/*.ts`.
 - Shared fixtures: [`src/mocks/*.mock.ts`](../src/mocks), with one file per domain (`auth`, `user`, `post`, `reactions`, `followers`, `image`, `notification`, `chat`, `visibility`).
-- Privacy and blocking: [`src/test/privacy-and-blocking.test.ts`](../src/test/privacy-and-blocking.test.ts) checks each enforcement point, and [`visibility.test.ts`](../src/shared/globals/helpers/test/visibility.test.ts) the rules module ([13-privacy-and-blocking.md](13-privacy-and-blocking.md)).
+- Privacy and blocking: [`src/test/privacy-and-blocking.test.ts`](../src/test/privacy-and-blocking.test.ts) checks each enforcement point, and [`visibility.test.ts`](../src/shared/globals/helpers/test/visibility.test.ts) the rules module ([12-privacy-and-blocking.md](12-privacy-and-blocking.md)).
 - Config: [`jest.config.ts`](../jest.config.ts) (@swc/jest transform with legacy decorators, node env, path alias mapping, coverage on by default). SWC only strips types; `npm run typecheck` checks them.
 
 ## 9.2 Running

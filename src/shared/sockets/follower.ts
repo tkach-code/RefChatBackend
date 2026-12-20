@@ -25,7 +25,7 @@ export class SocketIOFollowerHandler {
   }
 
   // Relays a client's unfollow as `remove follower` to the users hidden from neither the sender nor the
-  // unfollowed user (doc/13-privacy-and-blocking.md). Only the user id is passed on.
+  // unfollowed user (doc/12-privacy-and-blocking.md). Only the user id is passed on.
   private async relay(socket: Socket, data: IFollowers): Promise<void> {
     try {
       const unfollowed = `${data?.userId}`;

@@ -17,7 +17,7 @@ import { FollowerCache } from '@service/redis/follower.cache';
 const presenceCache: PresenceCache = new PresenceCache();
 const followerCache: FollowerCache = new FollowerCache();
 
-// Who may see what (doc/13-privacy-and-blocking.md):
+// Who may see what (doc/12-privacy-and-blocking.md):
 // - A post is seen by its author, and otherwise by: everyone (Public), the author's followers
 //   (Followers), nobody else (Private). The values are in post-privacy.ts.
 // - A block works both ways: while either user has blocked the other, neither sees the other's

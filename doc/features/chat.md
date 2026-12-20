@@ -77,7 +77,7 @@ sequenceDiagram
 
 ## Real-time and privacy
 
-- Across a block ([13-privacy-and-blocking.md](../13-privacy-and-blocking.md)), sending a message, reading the messages and reacting to one answer 403, and the conversation is left out of the conversation list.
+- Across a block ([12-privacy-and-blocking.md](../12-privacy-and-blocking.md)), sending a message, reading the messages and reacting to one answer 403, and the conversation is left out of the conversation list.
 
 - Message events (`message received`, `chat list`, `message read`, `message deleted`, `message reaction`) go only to the `user:<id>` rooms of the sender and the receiver (`chatRooms` in [`sockets/chat.ts`](../../src/shared/sockets/chat.ts)).
 - `add chat users` and `remove chat users` go only to the two users of the pair, each with the pairs that include them. The pair must include the current user (400). Opening a chat window across a block answers 403, and closing one does not tell the other user.

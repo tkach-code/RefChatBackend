@@ -1,25 +1,25 @@
-# 14. API gateway (Kong)
+# 13. API gateway (Kong)
 
-[← Privacy and blocking](13-privacy-and-blocking.md) · [Index](README.md)
+[← Privacy and blocking](12-privacy-and-blocking.md) · [Index](README.md)
 
 [Kong Gateway](https://github.com/Kong/kong) OSS 3.9.5 is the public entry point: clients reach the API, Socket.IO and the media files through it on port 8000. It runs DB-less from one declarative file, [`gateway/kong.yml`](../gateway/kong.yml), as the `kong` service in [`docker-compose.yml`](../docker-compose.yml).
 
 3.9.5 is the last open-source (Apache 2.0) release. Kong 3.10 and later ship only as the Enterprise image `kong/kong-gateway`.
 
-## 14.1 What it does
+## 13.1 What it does
 
 | Duty | How | Where |
 |---|---|---|
 | Exposes only the public routes | Routes for `/api/v1`, `/socket.io/`, `/health` and `/media/t/`. Anything else (`/queues`, `/metrics`, `/env`) gets Kong's 404 | `routes` in `kong.yml` |
-| Rate limits per client IP | `rate-limiting`, counters in each Kong node's memory (`policy: local`) | §14.3 |
-| Caps request bodies | `request-size-limiting`: 1 MB on most routes, 50 MB where a file is uploaded | §14.3 |
-| Request ids | `correlation-id` sets `X-Request-ID` (a UUID, or the client's own) on the request to the API and on the response. Kong's access log prints it; the API logs it with its errors | §14.4 |
-| Gateway metrics | `prometheus`: requests per service, route and status, latencies, bandwidth | §14.4 |
-| Serves the media | `/media/t/<path>` → Openinary's `/t/<path>`, GET and HEAD only, so Openinary's upload and admin API stay unreachable | §14.2 |
+| Rate limits per client IP | `rate-limiting`, counters in each Kong node's memory (`policy: local`) | §13.3 |
+| Caps request bodies | `request-size-limiting`: 1 MB on most routes, 50 MB where a file is uploaded | §13.3 |
+| Request ids | `correlation-id` sets `X-Request-ID` (a UUID, or the client's own) on the request to the API and on the response. Kong's access log prints it; the API logs it with its errors | §13.4 |
+| Gateway metrics | `prometheus`: requests per service, route and status, latencies, bandwidth | §13.4 |
+| Serves the media | `/media/t/<path>` → Openinary's `/t/<path>`, GET and HEAD only, so Openinary's upload and admin API stay unreachable | §13.2 |
 
 The API keeps its own security middleware (helmet, CORS, hpp, the 50 MB body parser, ops Basic auth), so it stays safe when called directly, as in local development.
 
-## 14.2 Routes
+## 13.2 Routes
 
 | Route | Paths | Service | Rate limit per IP | Body limit |
 |---|---|---|---|---|
@@ -35,7 +35,7 @@ The API keeps its own security middleware (helmet, CORS, hpp, the 50 MB body par
 - **Media URLs.** With `OPENINARY_PUBLIC_URL=http://localhost:8000/media` (the default in `.env`), the API hands out media URLs through the gateway: `http://localhost:8000/media/t/<path>`. It still uploads to Openinary directly, at `OPENINARY_URL`.
 - **Socket.IO.** Both transports pass through. With one API process no sticky routing is needed. Several API processes behind Kong would need sticky long-polling (a Kong upstream with `hash_on`), or clients that use WebSocket only.
 
-## 14.3 Limits
+## 13.3 Limits
 
 - **Rate limits.**
   - A plugin on a route replaces the one on its service. So the `auth` and `socket-io` routes count apart from the rest of the API.
@@ -49,7 +49,7 @@ The API keeps its own security middleware (helmet, CORS, hpp, the 50 MB body par
   - Behind a load balancer, set `KONG_TRUSTED_IPS` and `KONG_REAL_IP_HEADER`, or every client counts as the load balancer.
   - Locally, all requests from the host come from Docker's gateway address and share one counter.
 
-## 14.4 Request ids, logs and metrics
+## 13.4 Request ids, logs and metrics
 
 - **Request ids.** [`request-id.ts`](../src/shared/globals/helpers/request-id.ts) keeps the `X-Request-ID` that Kong set, or makes a UUID when the API is called directly. It echoes the id and stores it in `res.locals.requestId`. The global error handler logs with it, as `"requestId"`.
 - **Access log.** Kong's access log (`docker compose logs kong`) has one line per request, ending in `upstream=<status> request_id=<id>`. The format is set by `KONG_NGINX_HTTP_LOG_FORMAT` in compose.
@@ -57,7 +57,7 @@ The API keeps its own security middleware (helmet, CORS, hpp, the 50 MB body par
 - **Admin API.** It is at `http://localhost:8001`, also local only. In DB-less mode it is read-only, but `POST /config` replaces the whole configuration until the next restart.
 - **Headers.** `KONG_HEADERS=off` keeps the `Server`/`Via` headers that name Kong and its version, and the latency headers, out of responses.
 
-## 14.5 Changing the configuration
+## 13.5 Changing the configuration
 
 1. Edit [`gateway/kong.yml`](../gateway/kong.yml). `{{API_URL}}` and `{{CLIENT_URL}}` are filled in when the container starts, from `GATEWAY_API_URL` and `CLIENT_URL` in `.env`.
 2. `make gateway-check` validates the file with Kong's own parser (`kong config parse`).
@@ -65,7 +65,7 @@ The API keeps its own security middleware (helmet, CORS, hpp, the 50 MB body par
 
 To add an endpoint that takes a file, add its path to the `uploads` route, or Kong refuses bodies over 1 MB. A new public path outside `/api/v1` needs its own route.
 
-## 14.6 Not covered
+## 13.6 Not covered
 
 - **TLS.** Kong listens on plain HTTP. In production, the session cookie is `SameSite=None; Secure`, so a deployment needs HTTPS in front of the API: TLS on Kong (`KONG_PROXY_LISTEN` with `ssl` and a certificate) or on a load balancer. See [10-configuration-and-deployment.md §10.3](10-configuration-and-deployment.md#103-deployment).
 - **Load balancing** over several API processes, with health checks and sticky long-polling.

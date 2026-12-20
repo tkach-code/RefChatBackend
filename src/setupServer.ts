@@ -57,7 +57,7 @@ export class ChatServer {
   }
 
   private securityMiddleware(app: Application): void {
-    // One hop: the Kong gateway (doc/14-api-gateway.md), so req.ip is the client it saw.
+    // One hop: the Kong gateway (doc/13-api-gateway.md), so req.ip is the client it saw.
     app.set('trust proxy', 1);
     // Repeated query parameters keep their last value (hpp can't do this in Express 5: see query-parser.ts).
     app.set('query parser', parseQueryString);

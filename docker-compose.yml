@@ -16,7 +16,7 @@
 #   Redis Commander  http://localhost:8082
 # Openinary has no user accounts: it uses the API key it prints on first start.
 #
-# Kong gateway (public entry point, doc/14-api-gateway.md): http://localhost:8000 proxies the API
+# Kong gateway (public entry point, doc/13-api-gateway.md): http://localhost:8000 proxies the API
 # (running on the host, port 5000) and Openinary's public media under /media. Admin API on
 # http://localhost:8001 and metrics on http://localhost:8100/metrics, both local only.
 #

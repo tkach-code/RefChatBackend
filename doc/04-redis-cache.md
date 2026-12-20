@@ -162,7 +162,7 @@ skip  = (page - 1) * PAGE_SIZE;  limit = PAGE_SIZE;   // Mongo: $skip / $limit
 start = skip;  end = skip + PAGE_SIZE - 1;            // Redis: ZRANGE start end REV (end is inclusive)
 ```
 
-Both paths return at most `PAGE_SIZE` items per page (10 posts, 12 users), and pages do not overlap. A feed page holds only the posts the viewer may see ([13-privacy-and-blocking.md](13-privacy-and-blocking.md)), so it is not a fixed range of the shared `post` ZSET:
+Both paths return at most `PAGE_SIZE` items per page (10 posts, 12 users), and pages do not overlap. A feed page holds only the posts the viewer may see ([12-privacy-and-blocking.md](12-privacy-and-blocking.md)), so it is not a fixed range of the shared `post` ZSET:
 
 - **Where a page starts.** Each page served is remembered in `feedPages:{viewerId}:{kind}` as the position of its last post: its score and id. The next page starts right after that position. `getFeedStart` takes the deepest remembered page before the one asked for and counts the pages in between from there. With nothing remembered, it counts from the top. Page 1 clears what was remembered.
   - So a page costs about the same at any depth when the viewer scrolls.

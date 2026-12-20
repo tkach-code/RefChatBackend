@@ -1,5 +1,5 @@
 # Kong Gateway (OSS 3.9.5) declarative configuration, DB-less: the public entry point in front of the
-# API and Openinary's public media. See doc/14-api-gateway.md.
+# API and Openinary's public media. See doc/13-api-gateway.md.
 #
 # {{API_URL}} and {{CLIENT_URL}} are filled in when the container starts (docker-compose.yml, from
 # GATEWAY_API_URL and CLIENT_URL in .env, with defaults). Check the file with `make gateway-check`; Kong refuses to start

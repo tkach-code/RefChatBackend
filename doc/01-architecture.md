@@ -46,7 +46,7 @@ flowchart LR
     io <-->|pub/sub| redis
 ```
 
-Clients reach the server through the Kong gateway, which exposes only the public routes and applies rate and body limits ([14-api-gateway.md](14-api-gateway.md)). The API still uploads to Openinary directly.
+Clients reach the server through the Kong gateway, which exposes only the public routes and applies rate and body limits ([13-api-gateway.md](13-api-gateway.md)). The API still uploads to Openinary directly.
 
 ## 1.3 Layered structure
 

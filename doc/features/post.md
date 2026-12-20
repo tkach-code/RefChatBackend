@@ -48,7 +48,7 @@ sequenceDiagram
 
 ## Read (feed)
 
-`Get.posts`, `postsWithImages` and `postsWithVideos` use `PAGE_SIZE = 10` and return only the posts the current user may see ([privacy and blocking](../13-privacy-and-blocking.md)).
+`Get.posts`, `postsWithImages` and `postsWithVideos` use `PAGE_SIZE = 10` and return only the posts the current user may see ([privacy and blocking](../12-privacy-and-blocking.md)).
 
 - A page starts where the viewer's previous page ended (`feedPages:{viewerId}:{kind}`, see [04-redis-cache.md §4.4](../04-redis-cache.md#44-pagination-and-ordering)), so deep pages cost about as much as the first. Page 1 starts over.
 - Cache: `postCache.getFeedFromCache(keep, skip, limit, after)` walks the `post` ZSET newest first and keeps the posts that pass `keep`: visibility, plus the kind of feed. It returns `null` when the feed is not cached.
@@ -56,11 +56,11 @@ sequenceDiagram
 - Images: (`imgId` and `imgVersion`) or `gifUrl` in the cache; `imgId` or `gifUrl` not empty in Mongo.
 - Videos: `videoId` (and `videoVersion` in the cache).
 - Only `/post/all` returns `totalPosts`: `postService.countFeed`, counted in Mongo (it can trail the cache by a few seconds).
-- `commentsCount` and `reactions` leave out the comments and reactions of users in a block with the viewer (`withVisibleCounts`, see [13.2](../13-privacy-and-blocking.md#132-how-it-works)). Profile posts do the same.
+- `commentsCount` and `reactions` leave out the comments and reactions of users in a block with the viewer (`withVisibleCounts`, see [12.2](../12-privacy-and-blocking.md#122-how-it-works)). Profile posts do the same.
 
 ## Privacy
 
-`privacy` is `Public` (the default when left out on create), `Followers` or `Private`; anything else answers 400. An update that leaves it out keeps the current value. `add post` and `update post` go only to the users who may see the post, and an update sends `delete post` to everyone else. See [13-privacy-and-blocking.md](../13-privacy-and-blocking.md).
+`privacy` is `Public` (the default when left out on create), `Followers` or `Private`; anything else answers 400. An update that leaves it out keeps the current value. `add post` and `update post` go only to the users who may see the post, and an update sends `delete post` to everyone else. See [12-privacy-and-blocking.md](../12-privacy-and-blocking.md).
 
 ## Update
 
@@ -70,7 +70,7 @@ sequenceDiagram
 | `PUT /post/image/:postId` | If the body has `imgId` and `imgVersion`, the update keeps that image. Otherwise it uploads `image` and replaces it. |
 | `PUT /post/video/:postId` | Same, for `videoId`/`videoVersion` vs `video`. |
 
-All three call `postCache.updatePostInCache` (HSET fields, then `HGETALL`), emit `update post` with `(post, 'posts')` (viewers who hide someone get their own counts, see [privacy](../13-privacy-and-blocking.md)) and queue `updatePostInDB` (`$set`). A new image also queues `addImageToDB`.
+All three call `postCache.updatePostInCache` (HSET fields, then `HGETALL`), emit `update post` with `(post, 'posts')` (viewers who hide someone get their own counts, see [privacy](../12-privacy-and-blocking.md)) and queue `updatePostInDB` (`$set`). A new image also queues `addImageToDB`.
 
 ## Delete
 

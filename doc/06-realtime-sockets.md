@@ -8,7 +8,7 @@ In [`setupServer.ts`](../src/setupServer.ts):
 
 - `new Server(httpServer, { cors: { origin: CLIENT_URL, credentials: true } })`.
 - `@socket.io/redis-adapter` with a pub client and a sub client, so `io.emit` reaches clients connected to **any** process or instance.
-- Clients connect through the Kong gateway (`http://localhost:8000/socket.io/`, both transports, its own rate limit of 600 requests a minute per IP: [14-api-gateway.md](14-api-gateway.md#142-routes)).
+- Clients connect through the Kong gateway (`http://localhost:8000/socket.io/`, both transports, its own rate limit of 600 requests a minute per IP: [13-api-gateway.md](13-api-gateway.md#132-routes)).
 - `socketIOConnections(io)` creates the six handlers in [`src/shared/sockets/`](../src/shared/sockets) and calls `listen()` on each.
 
 ### Authentication
@@ -37,12 +37,12 @@ These are all the same `io` instance under different names. The references are a
 
 ## 6.3 Events: server → client
 
-Private events go only to the rooms of the users involved: `io.to(userRoom(id))` (one user) or `io.to(chatRooms(senderId, receiverId))` (both people in a conversation). Post events go to the post's audience ([13-privacy-and-blocking.md](13-privacy-and-blocking.md): `emitToAudience`). Events about a user (`update user`, `add follower`, `remove follower`, `delete image`) go to everyone except users in a block with that user, and users in a block get their own `user online` list. Nothing is sent with a plain `io.emit` to every socket except `user online` when nobody online is in a block. Each socket joins `user:<userId>` on connect (see [Authentication](#authentication)), so a user with several tabs open gets the event in each of them.
+Private events go only to the rooms of the users involved: `io.to(userRoom(id))` (one user) or `io.to(chatRooms(senderId, receiverId))` (both people in a conversation). Post events go to the post's audience ([12-privacy-and-blocking.md](12-privacy-and-blocking.md): `emitToAudience`). Events about a user (`update user`, `add follower`, `remove follower`, `delete image`) go to everyone except users in a block with that user, and users in a block get their own `user online` list. Nothing is sent with a plain `io.emit` to every socket except `user online` when nobody online is in a block. Each socket joins `user:<userId>` on connect (see [Authentication](#authentication)), so a user with several tabs open gets the event in each of them.
 
 | Event | Payload | Delivered to | Emitted from |
 |---|---|---|---|
 | `add post` | `IPostDocument` | who may see the post (author; followers for `Followers`; everyone but users in a block with the author for `Public`) | [create-post](../src/features/post/controllers/create-post.ts) |
-| `update post` | `IPostDocument`, `'posts'` | who may see the post. Online viewers who are or were in a block get their own copy, with `commentsCount` and `reactions` leaving out the users they hide ([13.2](13-privacy-and-blocking.md#132-how-it-works)). Everyone else gets `delete post` with its id, so a post that became less visible disappears | [update-post](../src/features/post/controllers/update-post.ts) |
+| `update post` | `IPostDocument`, `'posts'` | who may see the post. Online viewers who are or were in a block get their own copy, with `commentsCount` and `reactions` leaving out the users they hide ([12.2](12-privacy-and-blocking.md#122-how-it-works)). Everyone else gets `delete post` with its id, so a post that became less visible disappears | [update-post](../src/features/post/controllers/update-post.ts) |
 | `delete post` | `postId` | everyone | [delete-post](../src/features/post/controllers/delete-post.ts) |
 | `update like` | `IReactionDocument` | who may see the post, minus users in a block with the sender | relay of client `reaction` (dropped if the sender may not see the post) |
 | `update comment` | `ICommentDocument` | as `update like` | relay of client `comment` |
@@ -50,7 +50,7 @@ Private events go only to the rooms of the users involved: `io.to(userRoom(id))`
 | `remove follower` | `{ userId }` (only the id is passed on) | everyone except users in a block with the sender or with `userId` | relay of client `unfollow user` |
 | `user online` | `string[]` of user ids online in **any** process | everyone; a user who is or was in a block gets their own list without the users hidden from them | on `setup` / `disconnect`, when a dead process's sockets are swept, and to the two users right after a block or unblock |
 | `blocked user id` / `unblocked user id` | `ISocketData { blockedUser, blockedBy }` | `blockedBy` only (the blocker's other tabs); the blocked user is not told | relays of `block user` / `unblock user` |
-| `update user` | the user, or `{ bgImageId, bgImageVersion, userId: user }` | the user's own sockets get `ownUser`; everyone else except users in a block with the user gets `publicUser` ([13.4](13-privacy-and-blocking.md#134-what-users-see-of-each-other)) | [add-image](../src/features/images/controllers/add-image.ts) |
+| `update user` | the user, or `{ bgImageId, bgImageVersion, userId: user }` | the user's own sockets get `ownUser`; everyone else except users in a block with the user gets `publicUser` ([12.4](12-privacy-and-blocking.md#124-what-users-see-of-each-other)) | [add-image](../src/features/images/controllers/add-image.ts) |
 | `delete image` | image id | everyone except users in a block with the owner | [delete-image](../src/features/images/controllers/delete-image.ts) |
 | `insert notification` | `INotificationDocument[]`, `{ userTo }` | `userTo` | comment, reaction and follower services; also both users after a block or unblock. The list is the whole list without senders in a block with `userTo`, so clients replace theirs |
 | `update notification` | `notificationId` | the recipient | [update-notification](../src/features/notifications/controllers/update-notification.ts) |

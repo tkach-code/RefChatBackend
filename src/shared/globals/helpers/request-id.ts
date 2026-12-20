@@ -7,7 +7,7 @@ export const REQUEST_ID_HEADER = 'X-Request-ID';
 const VALID_REQUEST_ID = /^[\w.:-]{1,128}$/;
 
 /**
- * Gives every request an id: the X-Request-ID the gateway set (doc/14-api-gateway.md), or a new
+ * Gives every request an id: the X-Request-ID the gateway set (doc/13-api-gateway.md), or a new
  * UUID when the API is called directly. It is echoed in the response and kept in
  * `res.locals.requestId`, so error logs can name it.
  */
