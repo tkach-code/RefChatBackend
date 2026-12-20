@@ -55,4 +55,11 @@ export class Helpers {
   static escapeRegex(text: string): string {
     return text.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
   }
+
+  // A 1-based page as a Mongo skip/limit and an inclusive Redis ZRANGE start/end, each exactly pageSize long.
+  static page(page: string, pageSize: number): { skip: number; limit: number; start: number; end: number } {
+    const pageNumber: number = Math.max(parseInt(page, 10) || 1, 1);
+    const skip: number = (pageNumber - 1) * pageSize;
+    return { skip, limit: pageSize, start: skip, end: skip + pageSize - 1 };
+  }
 }

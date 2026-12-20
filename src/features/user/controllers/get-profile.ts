@@ -15,7 +15,8 @@ import { postService } from '@service/db/post.service';
 const PAGE_SIZE = 12;
 
 interface IUserAll {
-  newSkip: number;
+  start: number;
+  end: number;
   limit: number;
   skip: number;
   userId: string;
@@ -27,12 +28,10 @@ const followerCache: FollowerCache = new FollowerCache();
 
 export class Get {
   public async all(req: Request, res: Response): Promise<void> {
-    const { page } = Helpers.params(req);
-    const skip: number = (parseInt(page) - 1) * PAGE_SIZE;
-    const limit: number = PAGE_SIZE * parseInt(page);
-    const newSkip: number = skip === 0 ? skip : skip + 1;
+    const { skip, limit, start, end } = Helpers.page(Helpers.params(req).page, PAGE_SIZE);
     const allUsers = await Get.prototype.allUsers({
-      newSkip,
+      start,
+      end,
       limit,
       skip,
       userId: `${req.currentUser!.userId}`
@@ -80,10 +79,10 @@ export class Get {
     res.status(HTTP_STATUS.OK).json({ message: 'User suggestions', users: randomUsers });
   }
 
-  private async allUsers({ newSkip, limit, skip, userId }: IUserAll): Promise<IAllUsers> {
+  private async allUsers({ start, end, limit, skip, userId }: IUserAll): Promise<IAllUsers> {
     let users;
     let type: string;
-    const cachedUsers: IUserDocument[] = (await userCache.getUsersFromCache(newSkip, limit, userId)) as IUserDocument[];
+    const cachedUsers: IUserDocument[] = (await userCache.getUsersFromCache(start, end, userId)) as IUserDocument[];
     if (cachedUsers.length) {
       type = 'redis';
       users = cachedUsers;

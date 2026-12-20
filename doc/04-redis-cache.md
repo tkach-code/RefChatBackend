@@ -135,18 +135,17 @@ flowchart LR
 
 ## 4.4 Pagination and ordering
 
-Paged endpoints compute:
+Paged endpoints use `Helpers.page(page, PAGE_SIZE)`:
 
 ```ts
-skip    = (page - 1) * PAGE_SIZE;
-limit   = PAGE_SIZE * page;            // used as ZRANGE *end index* (inclusive)
-newSkip = skip === 0 ? skip : skip + 1;
-ZRANGE post newSkip limit REV          // cache path
+skip  = (page - 1) * PAGE_SIZE;  limit = PAGE_SIZE;   // Mongo: $skip / $limit
+start = skip;  end = skip + PAGE_SIZE - 1;            // Redis: ZRANGE start end REV (end is inclusive)
 ```
+
+Both paths return at most `PAGE_SIZE` items per page (10 posts, 12 users), and pages do not overlap. The image and video feeds filter the cached page after reading it, so they can return fewer.
 
 - **Ordering of the `post` ZSET is by score = author `uId`**, then by member (`postId`, an ObjectId, roughly time-ordered) for equal scores. `REV` therefore gives "posts grouped by author (highest uId first), newest first within an author". It does **not** give a global chronological feed. The Mongo fallback sorts by `createdAt: -1`, so the two paths order posts differently.
 - `getUserPostsFromCache('post', uId)` uses `ZRANGE … BY SCORE` with `uId` as both bounds to get one author's posts.
-- Page sizes differ between the cache path and the DB path. See [12-known-issues.md](12-known-issues.md).
 
 ## 4.5 Consistency model
 

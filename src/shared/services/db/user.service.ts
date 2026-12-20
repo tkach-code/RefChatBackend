@@ -64,9 +64,10 @@ class UserService {
   public async getAllUsers(userId: string, skip: number, limit: number): Promise<IUserDocument[]> {
     const users: IUserDocument[] = await UserModel.aggregate([
       { $match: { _id: { $ne: new mongoose.Types.ObjectId(userId) } } },
+      // User has no createdAt; _id is time-ordered. Sort before paging.
+      { $sort: { _id: -1 } },
       { $skip: skip },
       { $limit: limit },
-      { $sort: { createdAt: -1 } },
       { $lookup: { from: 'Auth', localField: 'authId', foreignField: '_id', as: 'authId' } },
       { $unwind: '$authId' },
       { $project: this.aggregateProject() }

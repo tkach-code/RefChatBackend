@@ -10,13 +10,10 @@ const PAGE_SIZE = 10;
 
 export class Get {
   public async posts(req: Request, res: Response): Promise<void> {
-    const { page } = Helpers.params(req);
-    const skip: number = (parseInt(page) - 1) * PAGE_SIZE;
-    const limit: number = PAGE_SIZE * parseInt(page);
-    const newSkip: number = skip === 0 ? skip : skip + 1;
+    const { skip, limit, start, end } = Helpers.page(Helpers.params(req).page, PAGE_SIZE);
     let posts: IPostDocument[];
     let totalPosts: number;
-    const cachedPosts: IPostDocument[] = await postCache.getPostsFromCache('post', newSkip, limit);
+    const cachedPosts: IPostDocument[] = await postCache.getPostsFromCache('post', start, end);
     if (cachedPosts.length) {
       posts = cachedPosts;
       totalPosts = await postCache.getTotalPostsInCache();
@@ -28,12 +25,9 @@ export class Get {
   }
 
   public async postsWithImages(req: Request, res: Response): Promise<void> {
-    const { page } = Helpers.params(req);
-    const skip: number = (parseInt(page) - 1) * PAGE_SIZE;
-    const limit: number = PAGE_SIZE * parseInt(page);
-    const newSkip: number = skip === 0 ? skip : skip + 1;
+    const { skip, limit, start, end } = Helpers.page(Helpers.params(req).page, PAGE_SIZE);
 
-    const cachedPosts: IPostDocument[] = await postCache.getPostsWithImagesFromCache('post', newSkip, limit);
+    const cachedPosts: IPostDocument[] = await postCache.getPostsWithImagesFromCache('post', start, end);
     const posts: IPostDocument[] = cachedPosts.length
       ? cachedPosts
       : await postService.getPosts({ imgId: '$ne', gifUrl: '$ne' }, skip, limit, { createdAt: -1 });
@@ -41,12 +35,9 @@ export class Get {
   }
 
   public async postsWithVideos(req: Request, res: Response): Promise<void> {
-    const { page } = Helpers.params(req);
-    const skip: number = (parseInt(page) - 1) * PAGE_SIZE;
-    const limit: number = PAGE_SIZE * parseInt(page);
-    const newSkip: number = skip === 0 ? skip : skip + 1;
+    const { skip, limit, start, end } = Helpers.page(Helpers.params(req).page, PAGE_SIZE);
 
-    const cachedPosts: IPostDocument[] = await postCache.getPostsWithVideosFromCache('post', newSkip, limit);
+    const cachedPosts: IPostDocument[] = await postCache.getPostsWithVideosFromCache('post', start, end);
     const posts: IPostDocument[] = cachedPosts.length
       ? cachedPosts
       : await postService.getPosts({ videoId: '$ne' }, skip, limit, { createdAt: -1 });
