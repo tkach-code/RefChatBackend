@@ -97,7 +97,7 @@ Feature guide: [features/followers.md](features/followers.md)
 |---|---|---|---|
 | GET | `/user/following` | [`Get.userFollowing`](../src/features/followers/controllers/get-followers.ts) | Cache `following:{me}` → DB |
 | GET | `/user/followers/:userId` | `Get.userFollowers` | Cache `followers:{userId}` → DB |
-| PUT | `/user/follow/:followerId` | [`Add.follower`](../src/features/followers/controllers/follower-user.ts) | C counts + lists, S `add follower`, Q `addFollowerToDB`. `:followerId` is the user **being followed**. |
+| PUT | `/user/follow/:followerId` | [`Add.follower`](../src/features/followers/controllers/follower-user.ts) | C counts + lists, S `add follower`, Q `addFollowerToDB`. `:followerId` is the user **being followed**. 400 if it is yourself or you already follow them. |
 | PUT | `/user/unfollow/:followeeId/:followerId` | [`Remove.follower`](../src/features/followers/controllers/unfollow-user.ts) | C, Q `removeFollowerFromDB` |
 | PUT | `/user/block/:followerId` | [`AddUser.block`](../src/features/followers/controllers/block-user.ts) | C `blocked`/`blockedBy`, Q `addBlockedUserToDB` |
 | PUT | `/user/unblock/:followerId` | `AddUser.unblock` | C, Q `removeBlockedUserFromDB` |

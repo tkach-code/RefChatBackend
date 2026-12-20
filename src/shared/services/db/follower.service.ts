@@ -17,9 +17,20 @@ import { map } from 'lodash';
 const userCache: UserCache = new UserCache();
 
 class FollowerService {
+  public async isFollowing(userId: string, followeeId: string): Promise<boolean> {
+    if (!mongoose.isValidObjectId(userId) || !mongoose.isValidObjectId(followeeId)) {
+      return false;
+    }
+    return (await FollowerModel.exists({ followerId: userId, followeeId }).exec()) !== null;
+  }
+
   public async addFollowerToDB(userId: string, followeeId: string, username: string, followerDocumentId: ObjectId): Promise<void> {
     const followeeObjectId: ObjectId = new mongoose.Types.ObjectId(followeeId);
     const followerObjectId: ObjectId = new mongoose.Types.ObjectId(userId);
+    // A retried job or a duplicate request must not add a second Follower document or count it twice.
+    if (await this.isFollowing(userId, followeeId)) {
+      return;
+    }
 
     const following = await FollowerModel.create({
       _id: followerDocumentId,

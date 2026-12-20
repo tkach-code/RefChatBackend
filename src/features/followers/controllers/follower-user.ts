@@ -10,6 +10,8 @@ import mongoose from 'mongoose';
 import { socketIOFollowerObject } from '@socket/follower';
 import { followerQueue } from '@service/queues/follower.queue';
 import { Helpers } from '@global/helpers/helpers';
+import { BadRequestError } from '@global/helpers/error-handler';
+import { followerService } from '@service/db/follower.service';
 
 const followerCache: FollowerCache = new FollowerCache();
 const userCache: UserCache = new UserCache();
@@ -17,6 +19,15 @@ const userCache: UserCache = new UserCache();
 export class Add {
   public async follower(req: Request, res: Response): Promise<void> {
     const { followerId } = Helpers.params(req);
+    const currentUserId = `${req.currentUser!.userId}`;
+    if (!mongoose.isValidObjectId(followerId) || followerId === currentUserId) {
+      throw new BadRequestError('Invalid user to follow');
+    }
+    // The cached following list decides; Mongo only when the list is not cached.
+    const inCache: boolean | null = await followerCache.isInListInCache(`following:${currentUserId}`, `${followerId}`);
+    if (inCache ?? (await followerService.isFollowing(currentUserId, `${followerId}`))) {
+      throw new BadRequestError('You already follow this user');
+    }
     // update count in cache
     const followersCount: Promise<void> = followerCache.updateFollowersCountInCache(`${followerId}`, 'followersCount', 1);
     const followeeCount: Promise<void> = followerCache.updateFollowersCountInCache(`${req.currentUser!.userId}`, 'followingCount', 1);

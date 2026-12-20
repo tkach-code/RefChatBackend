@@ -9,12 +9,14 @@ import { Add } from '@follower/controllers/follower-user';
 import { UserCache } from '@service/redis/user.cache';
 import { FollowerCache } from '@service/redis/follower.cache';
 import { userService } from '@service/db/user.service';
+import { followerService } from '@service/db/follower.service';
 
 jest.useFakeTimers();
 jest.mock('@service/queues/base.queue');
 jest.mock('@service/redis/user.cache');
 jest.mock('@service/redis/follower.cache');
 jest.mock('@service/db/user.service');
+jest.mock('@service/db/follower.service');
 
 Object.defineProperties(followerServer, {
   socketIOFollowerObject: {
@@ -26,6 +28,7 @@ Object.defineProperties(followerServer, {
 describe('Add', () => {
   beforeEach(() => {
     jest.restoreAllMocks();
+    jest.spyOn(FollowerCache.prototype, 'isInListInCache').mockResolvedValue(false);
   });
 
   afterEach(() => {
@@ -34,6 +37,27 @@ describe('Add', () => {
   });
 
   describe('follower', () => {
+    it('should reject following a user twice with 400', async () => {
+      jest.spyOn(FollowerCache.prototype, 'isInListInCache').mockResolvedValue(true);
+      jest.spyOn(followerQueue, 'addFollowerJob');
+      const req: Request = followersMockRequest({}, authUserPayload, { followerId: '6064861bc25eaa5a5d2f9bf4' }) as Request;
+      await expect(Add.prototype.follower(req, followersMockResponse())).rejects.toMatchObject({ statusCode: 400 });
+      expect(followerQueue.addFollowerJob).not.toHaveBeenCalled();
+    });
+
+    it('should check Mongo when the following list is not cached', async () => {
+      jest.spyOn(FollowerCache.prototype, 'isInListInCache').mockResolvedValue(null);
+      jest.spyOn(followerService, 'isFollowing').mockResolvedValue(true);
+      const req: Request = followersMockRequest({}, authUserPayload, { followerId: '6064861bc25eaa5a5d2f9bf4' }) as Request;
+      await expect(Add.prototype.follower(req, followersMockResponse())).rejects.toMatchObject({ statusCode: 400 });
+      expect(followerService.isFollowing).toHaveBeenCalledWith(`${authUserPayload.userId}`, '6064861bc25eaa5a5d2f9bf4');
+    });
+
+    it('should reject following yourself with 400', async () => {
+      const req: Request = followersMockRequest({}, authUserPayload, { followerId: `${authUserPayload.userId}` }) as Request;
+      await expect(Add.prototype.follower(req, followersMockResponse())).rejects.toMatchObject({ statusCode: 400 });
+    });
+
     it('should read users missing from the cache from Mongo', async () => {
       const req: Request = followersMockRequest({}, authUserPayload, { followerId: '6064861bc25eaa5a5d2f9bf4' }) as Request;
       jest.spyOn(UserCache.prototype, 'getUserFromCache').mockResolvedValue(null);

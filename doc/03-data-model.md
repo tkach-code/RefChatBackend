@@ -74,7 +74,7 @@ erDiagram
         ObjectId postId
         string comment
         string username
-        string avataColor "sic"
+        string avatarColor
         string profilePicture
         Date createdAt
     }
@@ -205,8 +205,8 @@ erDiagram
 
 ### Schema quirks to watch
 
-- `Comment.avataColor` and `Reaction.avataColor` are misspelled. The comment controller writes `avatarColor`, which the schema drops, so the colour is **not persisted** for comments.
-- `Comment`, `Reaction`, `Follower` and `Notification` use `default: Date.now()`, which is evaluated **once at module load**. Comment and Notification callers pass `createdAt` explicitly. **Reaction and Follower documents do not**, so they get the process start time.
+- `Reaction.avataColor` is misspelled (the reaction controller writes the same spelling, so it is stored). `Comment.avatarColor` was also misspelled until 2026-12-20, so comments saved before then have no colour.
+- `createdAt` defaults are `default: Date.now` (evaluated per document). Until 2026-12-20 they were `Date.now()`, evaluated once at module load, so older Reaction and Follower documents carry the process start time.
 - `User` has no `createdAt`, yet `userService.getAllUsers` sorts by it.
 
 See [12-known-issues.md](12-known-issues.md) for the full list.

@@ -29,6 +29,22 @@ export class FollowerCache extends BaseCache {
     }
   }
 
+  // Whether the list holds the value, or null when the list is not in the cache.
+  public async isInListInCache(key: string, value: string): Promise<boolean | null> {
+    try {
+      if (!this.client.isOpen) {
+        await this.client.connect();
+      }
+      if (!(await this.client.EXISTS(key))) {
+        return null;
+      }
+      return (await this.client.LPOS(key, value)) !== null;
+    } catch (error) {
+      log.error(error);
+      throw new ServerError('Server error. Try again.');
+    }
+  }
+
   public async removeFollowerFromCache(key: string, value: string): Promise<void> {
     try {
       if (!this.client.isOpen) {
