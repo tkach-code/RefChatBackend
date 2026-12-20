@@ -61,7 +61,11 @@ export class FollowerCache extends BaseCache {
       const response: string[] = await this.client.LRANGE(key, 0, -1);
       const list: IFollowerData[] = [];
       for (const item of response) {
-        const user: IUserDocument = (await userCache.getUserFromCache(item)) as IUserDocument;
+        const user: IUserDocument | null = await userCache.getUserFromCache(item);
+        // Skip ids whose user hash is gone instead of returning a half-filled entry.
+        if (!user) {
+          continue;
+        }
         const data: IFollowerData = {
           _id: new mongoose.Types.ObjectId(user._id),
           username: user.username!,

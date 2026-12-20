@@ -3,6 +3,7 @@ import { ObjectId } from 'mongodb';
 import HTTP_STATUS from 'http-status-codes';
 import { FollowerCache } from '@service/redis/follower.cache';
 import { UserCache } from '@service/redis/user.cache';
+import { userService } from '@service/db/user.service';
 import { IUserDocument } from '@user/interfaces/user.interface';
 import { IFollowerData } from '@follower/interfaces/follower.interface';
 import mongoose from 'mongoose';
@@ -21,8 +22,10 @@ export class Add {
     const followeeCount: Promise<void> = followerCache.updateFollowersCountInCache(`${req.currentUser!.userId}`, 'followingCount', 1);
     await Promise.all([followersCount, followeeCount]);
 
-    const cachedFollower: Promise<IUserDocument> = userCache.getUserFromCache(followerId) as Promise<IUserDocument>;
-    const cachedFollowee: Promise<IUserDocument> = userCache.getUserFromCache(`${req.currentUser!.userId}`) as Promise<IUserDocument>;
+    const userFromCacheOrDB = async (userId: string): Promise<IUserDocument> =>
+      (await userCache.getUserFromCache(userId)) ?? (await userService.getUserById(userId));
+    const cachedFollower: Promise<IUserDocument> = userFromCacheOrDB(`${followerId}`);
+    const cachedFollowee: Promise<IUserDocument> = userFromCacheOrDB(`${req.currentUser!.userId}`);
     const response: [IUserDocument, IUserDocument] = await Promise.all([cachedFollower, cachedFollowee]);
 
     const followerObjectId: ObjectId = new ObjectId();

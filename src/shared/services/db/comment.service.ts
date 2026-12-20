@@ -4,6 +4,7 @@ import { IPostDocument } from '@post/interfaces/post.interface';
 import { PostModel } from '@post/models/post.schema';
 import mongoose, { Query } from 'mongoose';
 import { UserCache } from '@service/redis/user.cache';
+import { userService } from '@service/db/user.service';
 import { IUserDocument } from '@user/interfaces/user.interface';
 import { NotificationModel } from '@notification/models/notification.schema';
 import { INotificationDocument, INotificationTemplate } from '@notification/interfaces/notification.interface';
@@ -23,10 +24,10 @@ class CommentService {
       { $inc: { commentsCount: 1 } },
       { returnDocument: 'after' }
     ) as Query<IPostDocument, IPostDocument>;
-    const user: Promise<IUserDocument> = userCache.getUserFromCache(userTo) as Promise<IUserDocument>;
+    const user: Promise<IUserDocument> = userCache.getUserFromCache(userTo).then((cached) => cached ?? userService.getUserById(userTo));
     const response: [ICommentDocument, IPostDocument, IUserDocument] = await Promise.all([comments, post, user]);
 
-    if (response[2].notifications.comments && userFrom !== userTo) {
+    if (response[2]?.notifications?.comments && userFrom !== userTo) {
       const notificationModel: INotificationDocument = new NotificationModel();
       const notifications = await notificationModel.insertNotification({
         userFrom,

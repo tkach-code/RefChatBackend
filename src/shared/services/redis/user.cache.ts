@@ -82,6 +82,10 @@ export class UserCache extends BaseCache {
       }
 
       const response: IUserDocument = (await this.client.HGETALL(`users:${userId}`)) as unknown as IUserDocument;
+      // HGETALL returns {} for a missing key: report a cache miss so callers fall back to Mongo.
+      if (!response || Object.keys(response).length === 0) {
+        return null;
+      }
       response.createdAt = new Date(Helpers.parseJson(`${response.createdAt}`));
       response.postsCount = Helpers.parseJson(`${response.postsCount}`);
       response.blocked = Helpers.parseJson(`${response.blocked}`);

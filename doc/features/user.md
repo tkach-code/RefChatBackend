@@ -23,7 +23,7 @@
 | `GET /user/profile/user/suggestions` | shuffle all `user` members, take 10, drop those in `followers:{me}` and self | `$sample` 10, drop already-followed |
 | `GET /user/profile/search/:query` | — | regex (escaped, case-insensitive) on `Auth.username` + `$lookup` User |
 
-`getUserFromCache` returns a parsed object (see [Redis serialization](../04-redis-cache.md#43-serialization-rules)). For an unknown id it returns an object with empty or garbage fields, **not** `null`. `HGETALL` of a missing key is `{}`, which is still truthy, so cache-or-DB checks written as `cachedUser ? … : …` never fall back to the DB.
+`getUserFromCache` returns a parsed object (see [Redis serialization](../04-redis-cache.md#43-serialization-rules)), or `null` when the `users:<id>` hash does not exist (`HGETALL` of a missing key is `{}`). Callers fall back to `userService.getUserById` on `null`; follower lists skip ids whose hash is gone.
 
 ## Writes
 

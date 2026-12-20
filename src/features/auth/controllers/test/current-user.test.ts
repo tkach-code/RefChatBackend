@@ -4,6 +4,7 @@ import { authMockRequest, authMockResponse, authUserPayload } from '@root/mocks/
 import { existingUser } from '@root/mocks/user.mock';
 import { UserCache } from '@service/redis/user.cache';
 import { IUserDocument } from '@user/interfaces/user.interface';
+import { userService } from '@service/db/user.service';
 
 jest.mock('@service/queues/base.queue');
 jest.mock('@service/redis/user.cache');
@@ -25,7 +26,8 @@ describe('CurrentUser', () => {
     it('should set session token to null and send correct json response', async () => {
       const req: Request = authMockRequest({}, { username: USERNAME, password: PASSWORD }, authUserPayload) as Request;
       const res: Response = authMockResponse();
-      jest.spyOn(UserCache.prototype, 'getUserFromCache').mockResolvedValue({} as IUserDocument);
+      jest.spyOn(UserCache.prototype, 'getUserFromCache').mockResolvedValue(null);
+      jest.spyOn(userService, 'getUserById').mockResolvedValue(undefined as unknown as IUserDocument);
 
       await CurrentUser.prototype.read(req, res);
       expect(res.status).toHaveBeenCalledWith(200);
@@ -34,6 +36,17 @@ describe('CurrentUser', () => {
         isUser: false,
         user: null
       });
+    });
+
+    it('should fall back to Mongo when the user is not in the cache', async () => {
+      const req: Request = authMockRequest({ jwt: '12djdj34' }, { username: USERNAME, password: PASSWORD }, authUserPayload) as Request;
+      const res: Response = authMockResponse();
+      jest.spyOn(UserCache.prototype, 'getUserFromCache').mockResolvedValue(null);
+      jest.spyOn(userService, 'getUserById').mockResolvedValue(existingUser);
+
+      await CurrentUser.prototype.read(req, res);
+      expect(userService.getUserById).toHaveBeenCalledWith(`${authUserPayload.userId}`);
+      expect(res.json).toHaveBeenCalledWith({ token: req.session?.jwt, isUser: true, user: existingUser });
     });
 
     it('should set session token and send correct json response', async () => {

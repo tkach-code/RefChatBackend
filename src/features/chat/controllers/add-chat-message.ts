@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import HTTP_STATUS from 'http-status-codes';
 import { UserCache } from '@service/redis/user.cache';
+import { userService } from '@service/db/user.service';
 import { IUserDocument } from '@user/interfaces/user.interface';
 import { joiValidation } from '@global/decorators/joi-validation.decorators';
 import { addChatSchema } from '@chat/schemes/chat';
@@ -36,7 +37,8 @@ export class Add {
     const messageObjectId: ObjectId = new ObjectId();
     const conversationObjectId: ObjectId = !conversationId ? new ObjectId() : new mongoose.Types.ObjectId(conversationId);
 
-    const sender: IUserDocument = (await userCache.getUserFromCache(`${req.currentUser!.userId}`)) as IUserDocument;
+    const sender: IUserDocument =
+      (await userCache.getUserFromCache(`${req.currentUser!.userId}`)) ?? (await userService.getUserById(`${req.currentUser!.userId}`));
 
     if (selectedImage) {
       const result: IMediaUploadResult = await uploadImage(selectedImage, 'chat');
@@ -102,8 +104,9 @@ export class Add {
   }
 
   private async messageNotification({ currentUser, message, receiverName, receiverId }: IMessageNotification): Promise<void> {
-    const cachedUser: IUserDocument = (await userCache.getUserFromCache(`${receiverId}`)) as IUserDocument;
-    if (cachedUser.notifications.messages) {
+    const cachedUser: IUserDocument | undefined =
+      (await userCache.getUserFromCache(`${receiverId}`)) ?? (await userService.getUserById(`${receiverId}`));
+    if (cachedUser?.notifications?.messages) {
       const templateParams: INotificationTemplate = {
         username: receiverName,
         message,

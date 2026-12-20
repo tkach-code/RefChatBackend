@@ -4,6 +4,7 @@ import { PostModel } from '@post/models/post.schema';
 import { IQueryReaction, IReactionDocument, IReactionJob } from '@reaction/interfaces/reaction.interface';
 import { ReactionModel } from '@reaction/models/reaction.schema';
 import { UserCache } from '@service/redis/user.cache';
+import { userService } from '@service/db/user.service';
 import { IUserDocument } from '@user/interfaces/user.interface';
 import { omit } from 'lodash';
 import mongoose from 'mongoose';
@@ -24,7 +25,7 @@ class ReactionService {
       updatedReactionObject = omit(reactionObject, ['_id']) as IReactionDocument;
     }
     const updatedReaction: [IUserDocument, IReactionDocument, IPostDocument] = (await Promise.all([
-      userCache.getUserFromCache(`${userTo}`),
+      userCache.getUserFromCache(`${userTo}`).then((cached) => cached ?? userService.getUserById(`${userTo}`)),
       ReactionModel.replaceOne({ postId, type: previousReaction, username }, updatedReactionObject, { upsert: true }),
       PostModel.findOneAndUpdate(
         { _id: postId },

@@ -57,7 +57,7 @@ The cache does `LREM` on both lists and `HINCRBY -1` on both counters. The queue
 
 ## Lists
 
-`GET /user/following` and `GET /user/followers/:userId` read the Redis list of ids and expand each one through `userCache.getUserFromCache` into `IFollowerData` (`_id`, `username`, `avatarColor`, `postCount`, `followersCount`, `followingCount`, `profilePicture`, `uId`, `userProfile`). The DB fallback runs an aggregate on `Follower` with `$lookup` to `User` and `Auth`.
+`GET /user/following` and `GET /user/followers/:userId` read the Redis list of ids and expand each one through `userCache.getUserFromCache` (skipping ids whose user hash is missing) into `IFollowerData` (`_id`, `username`, `avatarColor`, `postCount`, `followersCount`, `followingCount`, `profilePicture`, `uId`, `userProfile`). The DB fallback runs an aggregate on `Follower` with `$lookup` to `User` and `Auth`.
 
 ## Block / unblock
 

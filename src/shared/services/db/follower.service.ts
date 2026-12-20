@@ -42,7 +42,13 @@ class FollowerService {
       }
     ]);
 
-    const response: [BulkWriteResult, IUserDocument | null] = await Promise.all([users, userCache.getUserFromCache(followeeId)]);
+    const response: [BulkWriteResult, IUserDocument | null] = await Promise.all([
+      users,
+      // UserModel directly: user.service imports this module.
+      userCache
+        .getUserFromCache(followeeId)
+        .then((cached) => cached ?? (UserModel.findById(followeeId, { notifications: 1 }).lean().exec() as Promise<IUserDocument | null>))
+    ]);
 
     if (response[1]?.notifications.follows && userId !== followeeId) {
       const notificationModel: INotificationDocument = new NotificationModel();

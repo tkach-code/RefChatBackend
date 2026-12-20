@@ -8,11 +8,13 @@ import { followerQueue } from '@service/queues/follower.queue';
 import { Add } from '@follower/controllers/follower-user';
 import { UserCache } from '@service/redis/user.cache';
 import { FollowerCache } from '@service/redis/follower.cache';
+import { userService } from '@service/db/user.service';
 
 jest.useFakeTimers();
 jest.mock('@service/queues/base.queue');
 jest.mock('@service/redis/user.cache');
 jest.mock('@service/redis/follower.cache');
+jest.mock('@service/db/user.service');
 
 Object.defineProperties(followerServer, {
   socketIOFollowerObject: {
@@ -32,6 +34,17 @@ describe('Add', () => {
   });
 
   describe('follower', () => {
+    it('should read users missing from the cache from Mongo', async () => {
+      const req: Request = followersMockRequest({}, authUserPayload, { followerId: '6064861bc25eaa5a5d2f9bf4' }) as Request;
+      jest.spyOn(UserCache.prototype, 'getUserFromCache').mockResolvedValue(null);
+      jest.spyOn(userService, 'getUserById').mockResolvedValue(existingUser);
+      jest.spyOn(followerServer.socketIOFollowerObject, 'emit');
+
+      await Add.prototype.follower(req, followersMockResponse());
+      expect(userService.getUserById).toHaveBeenCalledWith('6064861bc25eaa5a5d2f9bf4');
+      expect(userService.getUserById).toHaveBeenCalledWith(`${authUserPayload.userId}`);
+    });
+
     it('should call updateFollowersCountInCache', async () => {
       const req: Request = followersMockRequest({}, authUserPayload, { followerId: '6064861bc25eaa5a5d2f9bf4' }) as Request;
       const res: Response = followersMockResponse();
