@@ -32,7 +32,7 @@ class Application {
       Application.shutDownProperly(1);
     });
 
-    process.on('unhandleRejection', (reason: Error) => {
+    process.on('unhandledRejection', (reason: unknown) => {
       log.error(`Unhandled rejection at promise: ${reason}`);
       Application.shutDownProperly(2);
     });
