@@ -78,7 +78,7 @@ sequenceDiagram
     P->>EQ: forgotPasswordEmail (confirmation template, IP + date)
 ```
 
-⚠ The expiry is computed as `Date.now() * 60 * 60 * 1000`, which never expires. See [known issues](../12-known-issues.md).
+The token expires one hour after it is issued (`PASSWORD_RESET_TTL_MS` in [`password.ts`](../../src/features/auth/controllers/password.ts)); `getAuthUserByPasswordToken` accepts it only while `passwordResetExpires` is in the future, and a successful reset clears it.
 
 ## Validation limits
 

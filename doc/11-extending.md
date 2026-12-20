@@ -147,7 +147,7 @@ To give a new domain its own handler:
 
 **Client → server:** add `socket.on('event', handler)` inside the handler's `io.on('connection')`.
 
-Every existing event is broadcast to all clients. For anything private, consider `io.to(room).emit` with per-user rooms (for example, join `userId` on `setup`) instead of following the broadcast pattern. See [12-known-issues.md](12-known-issues.md).
+Each socket joins its user's room (`userRoom(userId)`) when it connects, so `io.to(userRoom(id))` reaches all of one user's sockets in every API process. The existing events go only to their audience this way; see [06-realtime-sockets.md](06-realtime-sockets.md) for who gets each one.
 
 ## Add a notification type
 

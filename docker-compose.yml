@@ -38,6 +38,9 @@ services:
       MONGO_INITDB_DATABASE: chat-backend
     volumes:
       - ./.data/mongodb:/data/db
+      # The image also declares /data/configdb a volume: mounted here, so a new container doesn't leave an
+      # anonymous volume behind that `docker compose down` keeps.
+      - ./.data/mongodb-config:/data/configdb
     healthcheck:
       test: ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping').ok"]
       interval: 10s
