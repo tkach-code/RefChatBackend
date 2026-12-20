@@ -6,7 +6,7 @@ Background persistence and email go through **BullMQ 6** queues stored in Redis 
 
 - Queues: [`src/shared/services/queues/`](../src/shared/services/queues)
 - Workers: [`src/shared/workers/`](../src/shared/workers)
-- Bull Board dashboard: **`GET /queues`** (not authenticated)
+- Bull Board dashboard: **`GET /queues`** (HTTP Basic auth with `OPS_USERNAME` / `OPS_PASSWORD`; open in development when no password is set)
 
 ## 5.1 BaseQueue
 

@@ -13,9 +13,11 @@
 | Method | Path | Auth | Handler | Notes |
 |---|---|---|---|---|
 | GET | `/health` | 🔓 | [`healthRoutes.health`](../src/features/user/routes/healthRoutes.ts) | Plain-text pid + date. Used by the ALB target group. |
-| GET | `/env` | 🔓 | `healthRoutes.env` | Prints `NODE_ENV` |
-| GET | `/queues` | 🔓 | Bull Board | Queue dashboard |
-| GET | `/api-monitoring` | 🔓 | swagger-stats | Metrics UI |
+| GET | `/env` | 🔑 | `healthRoutes.env` | Prints `NODE_ENV` |
+| GET | `/queues` | 🔑 | Bull Board | Queue dashboard (can retry and delete jobs) |
+| GET | `/api-monitoring` | 🔑 | swagger-stats | Metrics UI |
+
+🔑 = HTTP Basic auth with `OPS_USERNAME` / `OPS_PASSWORD` ([`ops-auth.ts`](../src/shared/globals/helpers/ops-auth.ts)). When `OPS_PASSWORD` is empty these pages are open in development and answer 404 everywhere else.
 
 ## Auth
 

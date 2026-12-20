@@ -14,6 +14,7 @@ import apiStats from 'swagger-stats';
 import { config } from '@root/config';
 import applicationRoutes from '@root/routes';
 import { CustomError } from '@global/helpers/error-handler';
+import { OPS_PATHS, opsAuth } from '@global/helpers/ops-auth';
 import { SocketIOPostHandler } from '@socket/post';
 import { SocketIOFollowerHandler } from '@socket/follower';
 import { SocketIOUserHandler } from '@socket/user';
@@ -34,6 +35,7 @@ export class ChatServer {
   public start(): void {
     this.securityMiddleware(this.app);
     this.standardMiddleware(this.app);
+    this.opsMiddleware(this.app);
     this.routesMiddleware(this.app);
     this.apiMonitoring(this.app);
     this.globalErrorHandler(this.app);
@@ -67,6 +69,10 @@ export class ChatServer {
     app.use(compression());
     app.use(json({ limit: '50mb' }));
     app.use(urlencoded({ extended: true, limit: '50mb' }));
+  }
+
+  private opsMiddleware(app: Application): void {
+    app.use(OPS_PATHS, opsAuth);
   }
 
   private routesMiddleware(app: Application): void {

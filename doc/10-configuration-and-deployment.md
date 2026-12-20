@@ -19,6 +19,7 @@ Loaded by `dotenv` in [`src/config.ts`](../src/config.ts) into the `config` sing
 | `OPENINARY_API_KEY` | Openinary API key (`make openinary-key` fills it in locally); empty → startup warning, uploads fail with 503 | `''` |
 | `SENDER_EMAIL` | From address | `no-reply@refchat.local` |
 | `SMTP_HOST`, `SMTP_PORT` | Mailpit SMTP server (all environments) | `localhost`, `1025` |
+| `OPS_USERNAME`, `OPS_PASSWORD` | HTTP Basic auth for `/queues`, `/api-monitoring` and `/env`. With no password those pages are open in development and return 404 elsewhere | `admin`, `''` |
 | `API_URL` | Used only by [`seeds.ts`](../src/seeds.ts) | — |
 
 `config.validateConfig()` runs at startup and throws, listing every missing value, when a **required** variable is unset or empty. The other variables fall back to the defaults above.

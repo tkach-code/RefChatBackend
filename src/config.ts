@@ -20,6 +20,8 @@ export class Config {
   public SENDER_EMAIL: string | undefined;
   public SMTP_HOST: string | undefined;
   public SMTP_PORT: number | undefined;
+  public OPS_USERNAME: string | undefined;
+  public OPS_PASSWORD: string | undefined;
 
   private readonly DEFAULT_DATABASE_URL = 'mongodb://admin:YH2xFchzgufv@localhost:27017/chat-backend?authSource=admin';
 
@@ -38,6 +40,9 @@ export class Config {
     this.SENDER_EMAIL = process.env.SENDER_EMAIL || 'no-reply@refchat.local';
     this.SMTP_HOST = process.env.SMTP_HOST || 'localhost';
     this.SMTP_PORT = parseInt(process.env.SMTP_PORT || '1025', 10);
+    // Basic auth for /queues, /api-monitoring and /env. Without a password they are open only in development.
+    this.OPS_USERNAME = process.env.OPS_USERNAME || 'admin';
+    this.OPS_PASSWORD = process.env.OPS_PASSWORD || '';
   }
 
   public createLogger(name: string): bunyan {
