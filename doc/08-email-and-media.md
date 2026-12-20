@@ -50,7 +50,7 @@ Rules:
 - Every upload gets a new name, `{folder}/{uuid}.{ext}`. Openinary never overwrites: a name already taken gets a ` (1)` suffix, so the helpers always store the `path` Openinary returns. `publicId` is that path.
 - Openinary has no asset versions. The `*Version` fields (`imgVersion`, `videoVersion`, `bgImageVersion`) still get a value, the upload time in seconds, so their shape and the `imgId && imgVersion` checks stay as they were with Cloudinary. Clients may use it to bust caches.
 - The helpers **throw**: `BadRequestError` (400) for input the client can fix (not a data URL, unsupported type, Openinary's per-file errors such as wrong content or too large), `ServerError` (503, generic message) when Openinary is unreachable or refuses the key. Controllers just `await` them.
-- Delivery: `GET {OPENINARY_PUBLIC_URL}/t/{publicId}` serves the file (images are converted to WebP when the browser accepts it). Clients can add transformations, e.g. `/t/w_200,h_200,c_fill/{publicId}`. The first request for a new variant may return `202` with `Retry-After` while it renders.
+- Delivery: `GET {OPENINARY_PUBLIC_URL}/t/{publicId}` serves the file. Locally `OPENINARY_PUBLIC_URL` is `http://localhost:8000/media`, so files come through the Kong gateway, which passes only GET and HEAD on `/media/t/` to Openinary ([14-api-gateway.md](14-api-gateway.md#142-routes)) (images are converted to WebP when the browser accepts it). Clients can add transformations, e.g. `/t/w_200,h_200,c_fill/{publicId}`. The first request for a new variant may return `202` with `Retry-After` while it renders.
 
 ### Where uploads happen
 

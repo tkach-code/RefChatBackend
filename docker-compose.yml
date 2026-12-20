@@ -1,6 +1,6 @@
 # Local development dependencies for RefChatBackend.
 #
-#   docker compose up -d                    # MongoDB + Redis + Mailpit + Openinary
+#   docker compose up -d                    # MongoDB + Redis + Mailpit + Openinary + Kong gateway
 #   docker compose --profile tools up -d    # + Mongo Express and Redis Commander UIs
 #   docker compose down                     # stop; data stays in ./.data
 #   make docker-clean                       # stop and DELETE ./.data
@@ -16,11 +16,16 @@
 #   Redis Commander  http://localhost:8082
 # Openinary has no user accounts: it uses the API key it prints on first start.
 #
+# Kong gateway (public entry point, doc/14-api-gateway.md): http://localhost:8000 proxies the API
+# (running on the host, port 5000) and Openinary's public media under /media. Admin API on
+# http://localhost:8001 and metrics on http://localhost:8100/metrics, both local only.
+#
 # Matching .env values when the app runs on the host (npm run dev):
 #   DATABASE_URL=mongodb://admin:YH2xFchzgufv@localhost:27017/chat-backend?authSource=admin
 #   REDIS_HOST=redis://admin:YH2xFchzgufv@localhost:6379
 #   SMTP_HOST=localhost  SMTP_PORT=1025   (inbox UI: http://localhost:8025)
 #   OPENINARY_URL=http://localhost:4000  OPENINARY_API_KEY=<from `make openinary-key`>
+#   OPENINARY_PUBLIC_URL=http://localhost:8000/media   (media through the gateway)
 
 name: refchat
 
@@ -116,6 +121,56 @@ services:
       - ./.data/openinary/cache:/app/apps/api/cache # transformed variants
     healthcheck:
       test: ['CMD', 'node', '-e', "fetch('http://localhost:3000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # API gateway: Kong OSS, DB-less, configured by gateway/kong.yml. 3.9.5 is the last open-source
+  # (Apache 2.0) release: 3.10 and later ship only as the Enterprise image kong/kong-gateway.
+  kong:
+    image: kong:3.9.5
+    container_name: refchat-kong
+    restart: unless-stopped
+    ports:
+      - '8000:8000' # proxy: the public entry point
+      - '127.0.0.1:8001:8001' # Admin API (read-only in DB-less mode, but POST /config replaces the config)
+      - '127.0.0.1:8100:8100' # status API: /status and Prometheus /metrics
+    extra_hosts:
+      - 'host.docker.internal:host-gateway' # the API runs on the host (Linux needs this mapping)
+    environment:
+      KONG_DATABASE: 'off'
+      KONG_DECLARATIVE_CONFIG: /tmp/kong.yml
+      KONG_PROXY_LISTEN: 0.0.0.0:8000
+      KONG_ADMIN_LISTEN: 0.0.0.0:8001
+      KONG_STATUS_LISTEN: 0.0.0.0:8100
+      KONG_ADMIN_GUI_LISTEN: 'off'
+      # No Server/Via headers naming Kong and its version, and no latency headers.
+      KONG_HEADERS: 'off'
+      KONG_NGINX_HTTP_LOG_FORMAT: >-
+        refchat '$$remote_addr [$$time_local] "$$request" $$status $$body_bytes_sent
+        $$request_time upstream=$$upstream_status request_id=$$http_x_request_id'
+      KONG_PROXY_ACCESS_LOG: /dev/stdout refchat
+      KONG_PROXY_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_ACCESS_LOG: /dev/stdout
+      KONG_ADMIN_ERROR_LOG: /dev/stderr
+      # Filled into gateway/kong.yml at start (from .env, or these defaults).
+      REFCHAT_API_URL: ${GATEWAY_API_URL:-http://host.docker.internal:5000}
+      REFCHAT_CLIENT_URL: ${CLIENT_URL:-http://localhost:3000}
+    volumes:
+      - ./gateway/kong.yml:/gateway/kong.yml:ro
+    # Fill in kong.yml, then start Kong; `docker compose run --rm --no-deps kong check` only validates it.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        sed -e "s|{{API_URL}}|$$REFCHAT_API_URL|g" -e "s|{{CLIENT_URL}}|$$REFCHAT_CLIENT_URL|g" /gateway/kong.yml > /tmp/kong.yml
+        if [ "$$1" = check ]; then exec kong config parse /tmp/kong.yml; fi
+        exec /docker-entrypoint.sh kong docker-start
+      - gateway
+    command: [start]
+    healthcheck:
+      test: ['CMD', 'kong', 'health']
       interval: 10s
       timeout: 5s
       retries: 5

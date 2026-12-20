@@ -19,6 +19,7 @@ RefChatBackend is a single Node.js/TypeScript service, a modular monolith, that 
 ```mermaid
 flowchart LR
     client["Web client (SPA)<br/>cookie session + socket.io-client"]
+    kong["Kong gateway :8000<br/>rate and body limits · request ids"]
     subgraph server["RefChatBackend process (×N via pm2)"]
         api["Express REST API<br/>/api/v1/*"]
         io["Socket.IO server"]
@@ -29,8 +30,11 @@ flowchart LR
     cloud["Openinary<br/>images / video"]
     mail["Mailpit SMTP"]
 
-    client -- HTTPS JSON --> api
-    client <-->|WebSocket| io
+    client -- HTTP JSON · media --> kong
+    client <-->|WebSocket / long-polling| kong
+    kong -- /api/v1, /health --> api
+    kong <-->|/socket.io/| io
+    kong -- /media/t/ --> cloud
     api -- read/write --> redis
     api -- read (cache miss) --> mongo
     api -- enqueue jobs --> redis
@@ -41,6 +45,8 @@ flowchart LR
     api -- upload --> cloud
     io <-->|pub/sub| redis
 ```
+
+Clients reach the server through the Kong gateway, which exposes only the public routes and applies rate and body limits ([14-api-gateway.md](14-api-gateway.md)). The API still uploads to Openinary directly.
 
 ## 1.3 Layered structure
 

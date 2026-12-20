@@ -8,6 +8,7 @@ In [`setupServer.ts`](../src/setupServer.ts):
 
 - `new Server(httpServer, { cors: { origin: CLIENT_URL, credentials: true } })`.
 - `@socket.io/redis-adapter` with a pub client and a sub client, so `io.emit` reaches clients connected to **any** process or instance.
+- Clients connect through the Kong gateway (`http://localhost:8000/socket.io/`, both transports, its own rate limit of 600 requests a minute per IP: [14-api-gateway.md](14-api-gateway.md#142-routes)).
 - `socketIOConnections(io)` creates the six handlers in [`src/shared/sockets/`](../src/shared/sockets) and calls `listen()` on each.
 
 ### Authentication

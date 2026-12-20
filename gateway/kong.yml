@@ -1,0 +1,125 @@
+# Kong Gateway (OSS 3.9.5) declarative configuration, DB-less: the public entry point in front of the
+# API and Openinary's public media. See doc/14-api-gateway.md.
+#
+# {{API_URL}} and {{CLIENT_URL}} are filled in when the container starts (docker-compose.yml, from
+# GATEWAY_API_URL and CLIENT_URL in .env, with defaults). Check the file with `make gateway-check`; Kong refuses to start
+# with an invalid one.
+#
+# Only the routes below are proxied: /queues, /metrics and /env stay off the gateway.
+# Limits count per client IP in each Kong node's memory (policy local).
+_format_version: '3.0'
+
+services:
+  - name: refchat-api
+    url: '{{API_URL}}'
+    routes:
+      # Auth endpoints: a tighter rate limit. Case-insensitive, with an optional trailing slash, as
+      # Express matches them; otherwise /api/v1/SignIn/ would fall through to the looser `api` route.
+      - name: auth
+        paths:
+          - '~/(?i)api/v1/(signup|signin|forgot-password|reset-password/[^/]+)/?$'
+        strip_path: false
+        plugins:
+          - name: rate-limiting
+            config:
+              minute: 10
+              hour: 60
+              limit_by: ip
+              policy: local
+              error_message: 'Too many requests: try again later'
+          # Signup carries the avatar image as a base64 data URL.
+          - name: request-size-limiting
+            config:
+              allowed_payload_size: 50
+              size_unit: megabytes
+      # Endpoints that take a base64 file (images, videos, chat images): the app's 50 MB body limit.
+      - name: uploads
+        paths:
+          - '~/(?i)api/v1/(chat/message|images/(profile|background)|post/(image|video)/[^/]+)/?$'
+        strip_path: false
+        plugins:
+          - name: request-size-limiting
+            config:
+              allowed_payload_size: 50
+              size_unit: megabytes
+      - name: api
+        paths:
+          - /api/v1
+        strip_path: false
+      - name: socket-io
+        paths:
+          - /socket.io/
+        strip_path: false
+        plugins:
+          # Its own counter: long-polling and emits don't use up the API's limit.
+          - name: rate-limiting
+            config:
+              minute: 600
+              limit_by: ip
+              policy: local
+              error_message: 'Too many requests: try again later'
+      - name: health
+        paths:
+          - '~/health$'
+        methods: [GET, HEAD]
+        strip_path: false
+    plugins:
+      # For every route of the API that sets none of its own (auth and socket-io do): one counter
+      # per IP across them.
+      - name: rate-limiting
+        config:
+          minute: 300
+          limit_by: ip
+          policy: local
+          error_message: 'Too many requests: try again later'
+      # Bodies everywhere but auth and uploads: JSON fields and Socket.IO packets (its default
+      # maxHttpBufferSize is 1 MB too).
+      - name: request-size-limiting
+        config:
+          allowed_payload_size: 1
+          size_unit: megabytes
+      # Kong's own responses (429, 413) carry the CORS headers the API sends, or a browser reports a
+      # CORS error in place of the status. `add` sets a header only when the response lacks it, so
+      # the API's own responses are unchanged.
+      - name: response-transformer
+        config:
+          add:
+            headers:
+              - 'Access-Control-Allow-Origin:{{CLIENT_URL}}'
+              - 'Access-Control-Allow-Credentials:true'
+
+  # Openinary's public delivery path only (GET /t/<path>): uploads and its admin API stay unreachable.
+  # OPENINARY_PUBLIC_URL=http://localhost:8000/media makes the API hand out these URLs.
+  - name: openinary-media
+    url: http://openinary:3000/t
+    routes:
+      - name: media
+        paths:
+          - /media/t/
+        methods: [GET, HEAD]
+        strip_path: true
+    plugins:
+      # Openinary keeps its own limit too (PUBLIC_RATE_LIMIT_MAX); it trusts X-Forwarded-For from
+      # Kong, so both count per client.
+      - name: rate-limiting
+        config:
+          minute: 2000
+          limit_by: ip
+          policy: local
+          error_message: 'Too many requests: try again later'
+
+plugins:
+  # X-Request-ID on the request to the API and on the response: the API logs it with its errors and
+  # Kong's access log prints it. A client's own X-Request-ID is kept.
+  - name: correlation-id
+    config:
+      header_name: X-Request-ID
+      generator: uuid
+      echo_downstream: true
+  # Gateway metrics at http://localhost:8100/metrics (status listener, not proxied).
+  - name: prometheus
+    config:
+      status_code_metrics: true
+      latency_metrics: true
+      bandwidth_metrics: true
+      upstream_health_metrics: false

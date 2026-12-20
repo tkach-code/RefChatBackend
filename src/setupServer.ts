@@ -23,6 +23,7 @@ import { SocketIOImageHandler } from '@socket/image';
 import { SocketIOChatHandler } from '@socket/chat';
 import { socketAuth } from '@socket/auth';
 import { parseQueryString } from '@global/helpers/query-parser';
+import { requestId } from '@global/helpers/request-id';
 
 const SERVER_PORT = 5000;
 const log: Logger = config.createLogger('server');
@@ -56,9 +57,11 @@ export class ChatServer {
   }
 
   private securityMiddleware(app: Application): void {
+    // One hop: the Kong gateway (doc/14-api-gateway.md), so req.ip is the client it saw.
     app.set('trust proxy', 1);
     // Repeated query parameters keep their last value (hpp can't do this in Express 5: see query-parser.ts).
     app.set('query parser', parseQueryString);
+    app.use(requestId);
     app.use(this.sessionMiddleware);
     app.use(helmet());
     app.use(
@@ -99,7 +102,7 @@ export class ChatServer {
     });
 
     app.use((error: Error & { status?: number; expose?: boolean }, _req: Request, res: Response, next: NextFunction) => {
-      log.error(error);
+      log.child({ requestId: res.locals.requestId }).error(error);
       if (res.headersSent) {
         return next(error);
       }

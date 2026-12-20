@@ -29,7 +29,6 @@ None open.
 | Task | Notes |
 |---|---|
 | Drop the TypeScript 6 compatibility package | `tsc` (build and `typecheck`) is TypeScript 7.1 via the `@typescript/native` alias. The `typescript` dependency is still `@typescript/typescript6` only for typescript-eslint, which uses the classic compiler API and supports TypeScript `<6.1` (8.76, checked 2026-12-20; its tsgo backend is experimental). Once it supports TypeScript 7, make `typescript` plain `typescript@7` and drop the alias. Dev (tsx) and tests (@swc/jest) don't use it. |
-| Kong gateway in front of the API | Not started. |
 
 Note: `overrides` in `package.json` forces `glob` to `^15.0.9` and `minimatch` to `^11.0.19`, the current releases, past the moderate advisories `npm audit` reported (glob ≤14.0.5, minimatch 7.0.0–11.0.7), until the packages below release fixes. Their old versions came from Jest 30.5 (`@jest/reporters`, `jest-config`, `jest-runtime`, and `test-exclude` through `babel-plugin-istanbul`) and bunyan's optional `mv` (`rimraf@2` → `glob@6`). Each of those calls only `glob()`, `glob.sync()` or `minimatch(path, pattern, options)`, which the new majors keep; `mv` always passes `disableGlob`, so rimraf only loads glob. When a Jest release depends on glob 15 itself, check `npm ls glob minimatch` and drop the overrides that are no longer needed.
 

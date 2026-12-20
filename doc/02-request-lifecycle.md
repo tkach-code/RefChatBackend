@@ -9,7 +9,8 @@ Set up in [`ChatServer.start()`](../src/setupServer.ts), in this order:
 ```mermaid
 flowchart TB
     req([HTTP request]) -.-> qp["query parser (parseQueryString)<br/>req.query on every read; repeated parameter → last value"]
-    req --> cs["cookie-session<br/>name='session', keys=[SECRET_KEY_ONE, SECRET_KEY_TWO]<br/>maxAge 7d, secure and sameSite 'none' unless development (then 'lax')"]
+    req --> rid["requestId<br/>X-Request-ID from the gateway, or a new UUID; echoed"]
+    rid --> cs["cookie-session<br/>name='session', keys=[SECRET_KEY_ONE, SECRET_KEY_TWO]<br/>maxAge 7d, secure and sameSite 'none' unless development (then 'lax')"]
     cs --> helmet[helmet] --> cors["cors<br/>origin=CLIENT_URL, credentials"]
     cors --> comp[compression] --> json["json / urlencoded (50mb limit)"]
     json --> hpp["hpp (urlencoded bodies only)<br/>repeated field → last value"]

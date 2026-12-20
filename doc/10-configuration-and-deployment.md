@@ -15,13 +15,14 @@ Loaded by `dotenv` in [`src/config.ts`](../src/config.ts) into the `config` sing
 | `CLIENT_URL` | CORS origin (HTTP + Socket.IO), reset-password link | **required** |
 | `REDIS_HOST` | Redis URL (`redis://[user:password@]host:6379`) for cache, BullMQ and the Socket.IO adapter. Locally `redis://admin:YH2xFchzgufv@localhost:6379` | **required** |
 | `OPENINARY_URL` | Openinary API the server uploads to | `http://localhost:4000` |
-| `OPENINARY_PUBLIC_URL` | Base URL clients load media from (`{base}/t/{path}`), when it differs from `OPENINARY_URL` | `OPENINARY_URL` |
+| `OPENINARY_PUBLIC_URL` | Base URL clients load media from (`{base}/t/{path}`), when it differs from `OPENINARY_URL`. Locally `http://localhost:8000/media`: through the Kong gateway | `OPENINARY_URL` |
 | `OPENINARY_API_KEY` | Openinary API key (`make openinary-key` fills it in locally); empty → startup warning, uploads fail with 503 | `''` |
 | `SENDER_EMAIL` | From address | `no-reply@refchat.local` |
 | `SMTP_HOST`, `SMTP_PORT` | Mailpit SMTP server (all environments) | `localhost`, `1025` |
 | `OPS_USERNAME`, `OPS_PASSWORD` | HTTP Basic auth for `/queues`, `/metrics` and `/env`. With no password those pages are open in development and return 404 elsewhere | `admin`, `''` |
 | `RUN_WORKERS` | `false`: the API process only enqueues jobs, and [`src/worker.ts`](../src/worker.ts) (`dev:worker` / `start:worker`) runs them. Anything else: the API runs the workers too | `true` |
 | `REDIS_PERSISTENCE_CHECK` | `require`: refuse to start when Redis has neither AOF nor RDB snapshots on, or evicts keys ([04-redis-cache.md §4.5](04-redis-cache.md#45-consistency-model)). `warn`: log it and start, for a Redis that persists in a way the check can't see | `warn` when `NODE_ENV=development`, else `require` |
+| `GATEWAY_API_URL` | Where the Kong gateway reaches the API. Read by docker compose, not by the API ([14-api-gateway.md](14-api-gateway.md)) | `http://host.docker.internal:5000` |
 | `API_URL` | Used only by [`seeds.ts`](../src/seeds.ts) | — |
 
 `config.validateConfig()` runs at startup and throws, listing every missing value, when a **required** variable is unset or empty. The other variables fall back to the defaults above.
@@ -35,7 +36,8 @@ Prerequisites: Node 26 (`.nvmrc`) and Docker.
 Every local service uses the test login `admin` / `YH2xFchzgufv`: the MongoDB root user, the Redis `admin` ACL user (the default user takes the same password), and the Mailpit, Mongo Express and Redis Commander web UIs. Openinary has no accounts; it uses the API key from `make openinary-key`.
 
 ```bash
-docker compose up -d                  # MongoDB 9 :27017, Redis 8 :6379, Mailpit SMTP :1025 / UI :8025, Openinary :4000
+docker compose up -d                  # MongoDB 9 :27017, Redis 8 :6379, Mailpit SMTP :1025 / UI :8025, Openinary :4000,
+                                      # Kong gateway :8000 (admin :8001 and metrics :8100, local only)
                                       # --profile tools adds Mongo Express :8081 and Redis Commander :8082
 cp .env.development.example .env      # fill in values; NODE_ENV=development
 node tools/openinary-key.js           # = make openinary-key: copies the Openinary API key into .env
@@ -45,7 +47,8 @@ npm run dev                           # tsx watch, logs piped through bunyan, po
 
 - With `NODE_ENV=development` the session cookie is `SameSite=Lax` and not `Secure`, so plain HTTP works; nothing needs editing in [`setupServer.ts`](../src/setupServer.ts).
 - The npm scripts and `make` targets work from bash on Linux/macOS and from PowerShell, cmd or Git Bash on Windows (GNU Make must be installed on Windows, e.g. `choco install make`).
-- Useful tools: Bull Board at `/queues`, Prometheus metrics at `/metrics`, redis-commander, MongoDB Compass.
+- Clients use the Kong gateway at `http://localhost:8000` ([14-api-gateway.md](14-api-gateway.md)); the API also answers directly on port 5000, without the gateway's limits. `make gateway-check` validates [`gateway/kong.yml`](../gateway/kong.yml), `make gateway-reload` loads it.
+- Useful tools: Bull Board at `/queues`, Prometheus metrics at `/metrics` (both on port 5000 only, not through the gateway), redis-commander, MongoDB Compass.
 
 ### Scripts
 
@@ -75,6 +78,7 @@ Whatever the target, the server needs:
 - The required variables from §10.1, plus `NODE_ENV=production`, `OPS_PASSWORD` and the `OPENINARY_*` values.
 - HTTPS in front: in production the session cookie is `SameSite=None; Secure`, and `trust proxy` is set for one proxy hop.
 - A health check on `GET /health`.
+- The Kong gateway in front ([14-api-gateway.md](14-api-gateway.md)), with TLS (on Kong or a load balancer), `KONG_TRUSTED_IPS`/`KONG_REAL_IP_HEADER` when a load balancer sits in front of it, and the API reachable only from Kong.
 
 ## 10.4 Monitoring
 
