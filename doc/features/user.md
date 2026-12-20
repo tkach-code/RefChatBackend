@@ -49,7 +49,7 @@ sequenceDiagram
 
 ## Health routes
 
-`healthRoutes` lives in this feature but is mounted at the root, without auth, in [`routes.ts`](../../src/routes.ts). The routes are `/health`, `/env`, `/instance` and `/fibo/:num`. All four methods add routes to **one shared router**, which `routes.ts` then mounts four times.
+`healthRoutes` lives in this feature but is mounted at the root, without auth, in [`routes.ts`](../../src/routes.ts). The routes are `/health` and `/env`. Both methods add routes to **one shared router**, which `routes.ts` then mounts twice.
 
 ## Presence (socket)
 

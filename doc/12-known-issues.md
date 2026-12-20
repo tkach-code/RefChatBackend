@@ -20,7 +20,7 @@ Links point to the line on GitHub (`#Lnn`).
 | 🔴 | `JWT_TOKEN` falls back to `'1234'`, and `validateConfig()` never fails because every value has a default. A missing env file means forgeable tokens. | [`config.ts#L28`](../src/config.ts#L28) |
 | 🟠 | JWTs have no `exp`. A token taken from a cookie stays valid until the secret is rotated. | [`signin.ts`](../src/features/auth/controllers/signin.ts), [`signup.ts`](../src/features/auth/controllers/signup.ts) |
 | 🟠 | Sockets have no authentication. `setup {userId}` trusts the client. | [`sockets/user.ts`](../src/shared/sockets/user.ts) |
-| 🟠 | Unauthenticated ops endpoints: `/queues` (Bull Board, which can retry or delete jobs), `/api-monitoring`, `/env`, and `/fibo/:num` (CPU-bound, exponential, so easy to use for DoS). | [`routes.ts`](../src/routes.ts), [`healthRoutes.ts`](../src/features/user/routes/healthRoutes.ts) |
+| 🟠 | Unauthenticated ops endpoints: `/queues` (Bull Board, which can retry or delete jobs), `/api-monitoring` and `/env`. | [`routes.ts`](../src/routes.ts), [`healthRoutes.ts`](../src/features/user/routes/healthRoutes.ts) |
 | 🟠 | Post `privacy` and user `blocked`/`blockedBy` are stored but never enforced on the server. | feeds, chat |
 
 ## Correctness
@@ -36,7 +36,6 @@ Links point to the line on GitHub (`#Lnn`).
 | 🟠 | `getAllUsers` applies `$skip`/`$limit` **before** `$sort`, and sorts by `createdAt`, which does not exist on `User`. | [`user.service.ts#L69`](../src/shared/services/db/user.service.ts#L69) |
 | 🟠 | **Reaction counters drift or fail.** When `previousReaction` is empty or missing, `$inc` targets `reactions.` or `reactions.undefined`. Redis stores client-sent counters, while Mongo increments its own. | [`reaction.service.ts#L32`](../src/shared/services/db/reaction.service.ts#L32) |
 | 🟠 | `DELETE /post/reaction/.../:postReactions` runs `JSON.parse` on a URL param without validation. Malformed input gives a non-`CustomError` exception. | [`remove-reaction.ts#L12`](../src/features/reactions/controllers/remove-reaction.ts#L12) |
-| 🟠 | **Non-`CustomError` exceptions are not answered properly.** The error handler calls `next()` without the error, so Express's default handling responds (typically a 404 page instead of a 500 JSON). | [`setupServer.ts#L95`](../src/setupServer.ts#L95) |
 | 🟠 | **Promises are not awaited (fire-and-forget).** `multi.exec()` in `savePostToCache`, `updateBlockedUser` in block/unblock, `userService.updatePassword` in change-password, and `updatePost` in post-with-image/video updates. Errors are lost, and the response can be sent before the write. | [`post.cache.ts#L76`](../src/shared/services/redis/post.cache.ts#L76), [`block-user.ts#L11`](../src/features/followers/controllers/block-user.ts#L11), [`change-password.ts#L28`](../src/features/user/controllers/change-password.ts#L28), [`update-post.ts#L44`](../src/features/post/controllers/update-post.ts#L44) |
 | 🟠 | Deleting a post does not delete its comments or reactions in Mongo (`// delete reactions here`), and deleting images never removes them from Openinary. | [`post.service.ts#L34`](../src/shared/services/db/post.service.ts#L34) |
 | 🟠 | Deleting a background image clears the cache but not `User.bgImageId`/`bgImageVersion` in Mongo. | [`delete-image.ts`](../src/features/images/controllers/delete-image.ts) |

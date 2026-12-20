@@ -17,7 +17,6 @@ class Config {
   public SENDER_EMAIL: string | undefined;
   public SMTP_HOST: string | undefined;
   public SMTP_PORT: number | undefined;
-  public EC2_URL: string | undefined;
 
   private readonly DEFAULT_DATABASE_URL = 'mongodb://localhost:27017/chat-backend';
 
@@ -36,7 +35,6 @@ class Config {
     this.SENDER_EMAIL = process.env.SENDER_EMAIL || 'no-reply@refchat.local';
     this.SMTP_HOST = process.env.SMTP_HOST || 'localhost';
     this.SMTP_PORT = parseInt(process.env.SMTP_PORT || '1025', 10);
-    this.EC2_URL = process.env.EC2_URL || '';
   }
 
   public createLogger(name: string): bunyan {

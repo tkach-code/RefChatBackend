@@ -19,7 +19,6 @@ Loaded by `dotenv` in [`src/config.ts`](../src/config.ts) into the `config` sing
 | `OPENINARY_API_KEY` | Openinary API key (`make openinary-key` fills it in locally); empty → startup warning, uploads fail with 503 | `''` |
 | `SENDER_EMAIL` | From address | `no-reply@refchat.local` |
 | `SMTP_HOST`, `SMTP_PORT` | Mailpit SMTP server (all environments) | `localhost`, `1025` |
-| `EC2_URL` | Instance-metadata URL for `/instance` and `/fibo` | `''` |
 | `API_URL` | Used only by [`seeds.ts`](../src/seeds.ts) | — |
 
 `config.validateConfig()` throws only when a value is `undefined`. Every field falls back to a default, so **it never throws**, and missing variables show up later as runtime failures.

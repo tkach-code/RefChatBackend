@@ -14,7 +14,7 @@ import apiStats from 'swagger-stats';
 import 'express-async-errors';
 import { config } from '@root/config';
 import applicationRoutes from '@root/routes';
-import { CustomError, IErrorResponse } from '@global/helpers/error-handler';
+import { CustomError } from '@global/helpers/error-handler';
 import { SocketIOPostHandler } from '@socket/post';
 import { SocketIOFollowerHandler } from '@socket/follower';
 import { SocketIOUserHandler } from '@socket/user';
@@ -87,12 +87,20 @@ export class ChatServer {
       res.status(HTTP_STATUS.NOT_FOUND).json({ message: `${req.originalUrl} not found` });
     });
 
-    app.use((error: IErrorResponse, _req: Request, res: Response, next: NextFunction) => {
+    app.use((error: Error & { status?: number; expose?: boolean }, _req: Request, res: Response, next: NextFunction) => {
       log.error(error);
+      if (res.headersSent) {
+        return next(error);
+      }
       if (error instanceof CustomError) {
         return res.status(error.statusCode).json(error.serializeErrors());
       }
-      next();
+      // Client errors raised by middleware (e.g. malformed JSON from body-parser) carry their own status and a safe message.
+      if (error.expose && error.status && error.status >= 400 && error.status < 500) {
+        return res.status(error.status).json({ message: error.message, status: 'error', statusCode: error.status });
+      }
+      const statusCode = HTTP_STATUS.INTERNAL_SERVER_ERROR;
+      res.status(statusCode).json({ message: 'Internal server error', status: 'error', statusCode });
     });
   }
 

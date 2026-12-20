@@ -13,13 +13,13 @@ flowchart TB
     cors --> comp[compression] --> json["json / urlencoded (50mb limit)"]
     json --> router{routes.ts}
     router -->|/queues| bull[Bull Board UI]
-    router -->|/health /env /instance /fibo/:num| health[healthRoutes]
+    router -->|/health /env| health[healthRoutes]
     router -->|/api/v1 signup, signin, forgot/reset, signout| auth[authRoutes - public]
     router -->|/api/v1/*| verify["authMiddleware.verifyUser<br/>JWT from req.session.jwt → req.currentUser"]
     verify --> feat["feature router<br/>authMiddleware.checkAuthentication → controller"]
     router -->|no match| stats["swagger-stats (/api-monitoring)"]
     stats --> nf["app.all('*') → 404 JSON"]
-    feat -. throw .-> eh["error handler<br/>CustomError → status + serializeErrors()"]
+    feat -. throw .-> eh["error handler<br/>CustomError → status + serializeErrors()<br/>other errors → 500 JSON"]
     auth -. throw .-> eh
 ```
 
@@ -83,7 +83,7 @@ Error classes live in [`error-handler.ts`](../src/shared/globals/helpers/error-h
 
 Response body: `{ message, status: 'error', statusCode }`.
 
-The global handler serializes only `CustomError`s. Any other error, such as a Mongoose CastError, is logged and passed on with `next()` **without the error**, so Express's default handler answers. See [12-known-issues.md](12-known-issues.md).
+The global handler logs every error. A `CustomError` is serialized as above. A client error raised by middleware (such as malformed JSON from body-parser, which carries `status` 400 and `expose: true`) is answered with its own status and message in the same shape. Any other error, such as a Mongoose CastError, is answered with `500 { message: 'Internal server error', status: 'error', statusCode: 500 }`, without exposing details.
 
 ## 2.5 Core pattern: write path (cache first, persist later)
 

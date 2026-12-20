@@ -13,8 +13,6 @@
 |---|---|---|---|---|
 | GET | `/health` | 🔓 | [`healthRoutes.health`](../src/features/user/routes/healthRoutes.ts) | Plain-text pid + date. Used by the ALB target group. |
 | GET | `/env` | 🔓 | `healthRoutes.env` | Prints `NODE_ENV` |
-| GET | `/instance` | 🔓 | `healthRoutes.instance` | Calls `EC2_URL` (instance metadata) |
-| GET | `/fibo/:num` | 🔓 | `healthRoutes.fiboRoutes` | CPU-heavy recursive Fibonacci for autoscaling demos. Also calls `EC2_URL`. |
 | GET | `/queues` | 🔓 | Bull Board | Queue dashboard |
 | GET | `/api-monitoring` | 🔓 | swagger-stats | Metrics UI |
 
