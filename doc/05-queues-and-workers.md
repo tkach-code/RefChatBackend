@@ -48,8 +48,6 @@ classDiagram
 
 | Queue (BullMQ name) | Job name | Enqueued by | Worker → Service |
 |---|---|---|---|
-| `auth` | `addAuthUserToDB` | [signup](../src/features/auth/controllers/signup.ts) | `authWorker.addAuthUserToDB` → `authService.createAuthUser` |
-| `user` | `addUserToDB` | signup | `userWorker.addUserToDB` → `userService.addUserData` |
 | `user` | `updateBasicInfoInDB` | [update-basic-info](../src/features/user/controllers/update-basic-info.ts) `info` | → `userService.updateUserInfo` |
 | `user` | `updateSocialLinksInDB` | update-basic-info `social` | → `userService.updateSocialLinks` |
 | `user` | `updateNotificationSettings` | [update-settings](../src/features/user/controllers/update-settings.ts) | → `userService.updateNotificationSettings` |
@@ -87,7 +85,6 @@ The field names are generic. Here is what they mean per job (types live in each 
 
 | Job | Payload |
 |---|---|
-| `addAuthUserToDB` / `addUserToDB` | `{ value: IAuthDocument \| IUserDocument }` |
 | `update*InDB`, `updateNotificationSettings` | `{ key: userId, value: body }` |
 | `addPostToDB` | `{ key: userId, value: IPostDocument }` |
 | `updatePostInDB` | `{ key: postId, value: IPostDocument }` |

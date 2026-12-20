@@ -6,7 +6,7 @@
 - Auth: 🔓 public · 🔒 requires the `session` cookie holding a valid JWT (see [02-request-lifecycle.md](02-request-lifecycle.md#22-authentication)).
 - Sample requests: [`endpoints/*.http`](../endpoints), numbered in the order to run them. They use VS Code REST Client request variables (`# @name`) to pass ids between requests, and the second test user created at the end of `02-auth.http`.
 - Ownership: endpoints that change or delete a post, notification, image or chat message answer **403** when it belongs to another user and **404** when it does not exist. A chat message can be deleted for everyone only by its author, and a message reaction needs the user to be part of the conversation.
-- **Side effects** legend: **C** = Redis cache write · **Q** = queue job · **S** = socket emit · **E** = email · **U** = Openinary upload.
+- **Side effects** legend: **M** = MongoDB write in the request · **C** = Redis cache write · **Q** = queue job · **S** = socket emit · **E** = email · **U** = Openinary upload.
 
 ## Ops and health (root, no prefix)
 
@@ -25,7 +25,7 @@ Feature guide: [features/auth.md](features/auth.md)
 
 | Method | Path | Auth | Controller | Body schema | Side effects |
 |---|---|---|---|---|---|
-| POST | `/signup` | 🔓 | [`SignUp.create`](../src/features/auth/controllers/signup.ts) | `signupSchema` {username 4–8, password 4–8, email, avatarColor, avatarImage (data URL)} | U, C `users:*` + `user`, Q `addAuthUserToDB` + `addUserToDB`, sets cookie |
+| POST | `/signup` | 🔓 | [`SignUp.create`](../src/features/auth/controllers/signup.ts) | `signupSchema` {username 4–8, password 4–8, email, avatarColor, avatarImage (data URL)} | M `Auth` + `User` (in the request; 400 on a duplicate username or email), U, C `users:*` + `user`, sets cookie |
 | POST | `/signin` | 🔓 | [`SignIn.read`](../src/features/auth/controllers/signin.ts) | `loginSchema` {username, password} | sets cookie (reads Mongo) |
 | GET | `/signout` | 🔓 | [`SignOut.update`](../src/features/auth/controllers/signout.ts) | — | clears session |
 | POST | `/forgot-password` | 🔓 | [`Password.create`](../src/features/auth/controllers/password.ts) | `emailSchema` {email} | Mongo token update, Q/E `forgotPasswordEmail` |

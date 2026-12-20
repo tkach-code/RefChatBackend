@@ -8,9 +8,9 @@
 | Controllers | [`signup.ts`](../../src/features/auth/controllers/signup.ts), [`signin.ts`](../../src/features/auth/controllers/signin.ts), [`signout.ts`](../../src/features/auth/controllers/signout.ts), [`password.ts`](../../src/features/auth/controllers/password.ts), [`current-user.ts`](../../src/features/auth/controllers/current-user.ts) |
 | Schemes | [`signup.ts`](../../src/features/auth/schemes/signup.ts), [`signin.ts`](../../src/features/auth/schemes/signin.ts), [`password.ts`](../../src/features/auth/schemes/password.ts) |
 | Model | [`auth.schema.ts`](../../src/features/auth/models/auth.schema.ts) (bcrypt pre-save hook, `comparePassword`, `hashPassword`) |
-| Interfaces | [`auth.interface.ts`](../../src/features/auth/interfaces/auth.interface.ts) (`AuthPayload`, `IAuthDocument`, `IAuthJob`, the `Express.Request.currentUser` augmentation) |
+| Interfaces | [`auth.interface.ts`](../../src/features/auth/interfaces/auth.interface.ts) (`AuthPayload`, `IAuthDocument`, the `Express.Request.currentUser` augmentation) |
 | Services | [`auth.service.ts`](../../src/shared/services/db/auth.service.ts), [`user.service.ts`](../../src/shared/services/db/user.service.ts), [`user.cache.ts`](../../src/shared/services/redis/user.cache.ts) |
-| Queues | [`auth.queue.ts`](../../src/shared/services/queues/auth.queue.ts), [`user.queue.ts`](../../src/shared/services/queues/user.queue.ts), [`email.queue.ts`](../../src/shared/services/queues/email.queue.ts) |
+| Queues | [`user.queue.ts`](../../src/shared/services/queues/user.queue.ts), [`email.queue.ts`](../../src/shared/services/queues/email.queue.ts) |
 | Tests | [`controllers/test/`](../../src/features/auth/controllers/test) |
 
 ## Identity model
@@ -28,25 +28,30 @@ sequenceDiagram
     participant SU as SignUp.create
     participant AS as authService
     participant CL as Openinary
+    participant US as userService
     participant UC as UserCache
-    participant AQ as authQueue
-    participant UQ as userQueue
     C->>SU: POST /signup {username, email, password, avatarColor, avatarImage}
     SU->>AS: getUserByUsernameOrEmail (Mongo)
     alt exists
         SU-->>C: 400 Invalid credentials
     end
     SU->>SU: authObjectId, userObjectId = new ObjectId(), uId = random 12 digits
+    SU->>AS: createAuthUser(authData) (Mongo, hashes the password)
+    alt duplicate key (11000)
+        SU-->>C: 400 Invalid credentials
+    end
     SU->>CL: uploadImage(avatarImage, 'profile') → profilePicture = url
+    SU->>US: addUserData(userData) (Mongo)
     SU->>UC: saveUserToCache(userObjectId, uId, userData)<br/>ZADD user + HSET users:{id}
-    SU->>AQ: addAuthUserToDB {value: authData}
-    SU->>UQ: addUserToDB {value: userData}
     SU->>SU: JwtHelper.sign({userId, uId, email, username, avatarColor})
     SU-->>C: 201 {user, token} + session cookie
 ```
 
-- The **password is hashed in the worker**, when `AuthModel.create` runs the pre-save hook. The `userDataForCache` object passed to `addUserToDB` also contains the plain password, but the `User` schema has no password field, so it is dropped.
-- Signin reads **Mongo**, not Redis. In the moment between signup and the `addAuthUserToDB` job finishing, signin fails with "Invalid credentials".
+- **Auth and User are written to Mongo in the request**, not through the queue, because signin reads both from Mongo (`getAuthUserByUsername`, then `getUserByAuthId`). Signin works as soon as signup returns.
+- **Duplicates:** `Auth.username` and `Auth.email` have unique indexes (both values are stored normalized). The `getUserByUsernameOrEmail` check answers the common case; when two signups for one name race past it, the second insert fails with error 11000, which is returned as 400 "Invalid credentials".
+- **Rollback:** if the avatar upload, the User insert or the cache write fails after the Auth insert, the Auth and User documents are deleted so the username and email can be used again. An avatar uploaded before a later failure is left in Openinary.
+- The password is hashed when `AuthModel.create` runs the pre-save hook. The user object that is cached and returned has no password field.
+- The unique indexes are built by Mongoose on startup (`autoIndex`). If the `Auth` collection already holds duplicate usernames or emails, the build fails and is logged (`Could not build the Auth unique indexes`); remove the duplicates and restart.
 
 ## Signin and current user
 

@@ -150,7 +150,7 @@ erDiagram
 
 | Collection | Schema file | Interface | Indexes |
 |---|---|---|---|
-| `Auth` | [`auth.schema.ts`](../src/features/auth/models/auth.schema.ts) | [`IAuthDocument`](../src/features/auth/interfaces/auth.interface.ts) | none |
+| `Auth` | [`auth.schema.ts`](../src/features/auth/models/auth.schema.ts) | [`IAuthDocument`](../src/features/auth/interfaces/auth.interface.ts) | `username` (unique), `email` (unique) |
 | `User` | [`user.schema.ts`](../src/features/user/models/user.schema.ts) | [`IUserDocument`](../src/features/user/interfaces/user.interface.ts) | `authId` |
 | `Post` | [`post.schema.ts`](../src/features/post/models/post.schema.ts) | [`IPostDocument`](../src/features/post/interfaces/post.interface.ts) | `userId` |
 | `Comment` | [`comment.schema.ts`](../src/features/comments/models/comment.schema.ts) | [`ICommentDocument`](../src/features/comments/interfaces/comment.interface.ts) | `postId` |

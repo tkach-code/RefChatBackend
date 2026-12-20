@@ -10,6 +10,10 @@ class UserService {
     await UserModel.create(data);
   }
 
+  public async deleteUser(userId: string): Promise<void> {
+    await UserModel.deleteOne({ _id: userId }).exec();
+  }
+
   public async updatePassword(username: string, hashedPassword: string): Promise<void> {
     await AuthModel.updateOne({ username }, { $set: { password: hashedPassword } }).exec();
   }

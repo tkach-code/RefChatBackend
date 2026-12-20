@@ -20,7 +20,6 @@ Links point to the line on GitHub (`#Lnn`).
 
 | Sev | Issue | Where |
 |---|---|---|
-| 🟠 | **Signin fails right after signup.** Auth/User are persisted asynchronously, and signin reads Mongo. Two signups racing for the same username can both pass the duplicate check. | [features/auth.md](features/auth.md#signup) |
 | 🟡 | `connectedUsersMap` and the online list are process-local, so presence is wrong under pm2 cluster mode or multiple instances. | [`sockets/user.ts`](../src/shared/sockets/user.ts) |
 
 ## Operations and developer experience
@@ -36,13 +35,6 @@ Links point to the line on GitHub (`#Lnn`).
 ## Open: needs a design decision
 
 Each of these needs a decision before it can be implemented, so here are the options and their trade-offs.
-
-### Signup race and signin right after signup (🟠)
-
-Auth and User documents are written by a queue job, so signin (which reads Mongo) fails until the job runs, and two signups for one username can both pass the check.
-
-- **Write Auth synchronously in the request** and keep the User write and the welcome email on the queue. Add unique indexes on `Auth.username` and `Auth.email` (lowercased), and map the duplicate-key error to 400. This fixes both problems at the cost of one Mongo write per signup.
-- Or make signin read the `users:*` cache as well. That hides the delay but not the race.
 
 ### Post privacy and block enforcement (🟠)
 

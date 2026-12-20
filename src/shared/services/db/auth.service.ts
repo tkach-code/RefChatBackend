@@ -7,6 +7,15 @@ class AuthService {
     await AuthModel.create(data);
   }
 
+  public async deleteAuthUser(authId: string): Promise<void> {
+    await AuthModel.deleteOne({ _id: authId }).exec();
+  }
+
+  /** True for MongoDB's duplicate-key error (11000), raised by the unique username and email indexes. */
+  public isDuplicateKeyError(error: unknown): boolean {
+    return (error as { code?: number })?.code === 11000;
+  }
+
   public async updatePasswordToken(authId: string, token: string, tokenExpiration: number): Promise<void> {
     await AuthModel.updateOne(
       { _id: authId },

@@ -1,14 +1,17 @@
 import { hash, compare } from 'bcryptjs';
 import { IAuthDocument } from '@auth/interfaces/auth.interface';
 import { model, Model, Schema } from 'mongoose';
+import { config } from '@root/config';
 
 const SALT_ROUND = 10;
 
 const authSchema: Schema = new Schema(
   {
-    username: { type: String },
+    // Unique indexes stop two signups for one username or email (both stored normalized: see
+    // signupData). A duplicate fails the insert with MongoDB error 11000.
+    username: { type: String, unique: true },
     uId: { type: String },
-    email: { type: String },
+    email: { type: String, unique: true },
     password: { type: String },
     avatarColor: { type: String },
     createdAt: { type: Date, default: Date.now },
@@ -40,4 +43,12 @@ authSchema.methods.hashPassword = async function (password: string): Promise<str
 };
 
 const AuthModel: Model<IAuthDocument> = model<IAuthDocument>('Auth', authSchema, 'Auth');
+
+// Mongoose builds the indexes in the background and only reports a failure (for example duplicate
+// usernames already in the collection) through this event; the app keeps running without them.
+AuthModel.on('index', (error?: Error) => {
+  if (error) {
+    config.createLogger('authModel').error(error, 'Could not build the Auth unique indexes');
+  }
+});
 export { AuthModel };

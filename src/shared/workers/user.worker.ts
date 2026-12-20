@@ -6,17 +6,6 @@ import { userService } from '@service/db/user.service';
 const log: Logger = config.createLogger('userWorker');
 
 class UserWorker {
-  async addUserToDB(job: Job): Promise<void> {
-    try {
-      const { value } = job.data;
-      await userService.addUserData(value);
-      await job.updateProgress(100);
-    } catch (error) {
-      log.error(error);
-      throw error;
-    }
-  }
-
   async updateUserInfo(job: Job): Promise<void> {
     try {
       const { key, value } = job.data;

@@ -9,8 +9,7 @@ import { IMediaUploadResult, uploadImage } from '@global/helpers/media-upload';
 import HTTP_STATUS from 'http-status-codes';
 import { IUserDocument } from '@user/interfaces/user.interface';
 import { UserCache } from '@service/redis/user.cache';
-import { authQueue } from '@service/queues/auth.queue';
-import { userQueue } from '@service/queues/user.queue';
+import { userService } from '@service/db/user.service';
 import { JwtHelper } from '@global/helpers/jwt';
 import { BadRequestError } from '@global/helpers/error-handler';
 
@@ -39,16 +38,30 @@ export class SignUp {
       password,
       avatarColor
     });
-    const result: IMediaUploadResult = await uploadImage(avatarImage, 'profile');
+    // Auth and User are written in the request, not queued: signin reads both from Mongo, so it
+    // works as soon as signup returns. The unique indexes on Auth reject the loser of two
+    // concurrent signups that both passed the check above.
+    try {
+      await authService.createAuthUser(authData);
+    } catch (error) {
+      if (authService.isDuplicateKeyError(error)) {
+        throw new BadRequestError('Invalid credentials');
+      }
+      throw error;
+    }
 
-    // Add to redis cache
-    const userDataForCache: IUserDocument = SignUp.prototype.userData(authData, userObjectId);
-    userDataForCache.profilePicture = result.url;
-    await userCache.saveUserToCache(`${userObjectId}`, uId, userDataForCache);
-
-    // Add to database
-    authQueue.addAuthUserJob('addAuthUserToDB', { value: authData });
-    userQueue.addUserJob('addUserToDB', { value: userDataForCache });
+    let userDataForCache: IUserDocument;
+    try {
+      const result: IMediaUploadResult = await uploadImage(avatarImage, 'profile');
+      userDataForCache = SignUp.prototype.userData(authData, userObjectId);
+      userDataForCache.profilePicture = result.url;
+      await userService.addUserData(userDataForCache);
+      await userCache.saveUserToCache(`${userObjectId}`, uId, userDataForCache);
+    } catch (error) {
+      // Undo the writes so the username and email are free for another try.
+      await Promise.allSettled([userService.deleteUser(`${userObjectId}`), authService.deleteAuthUser(`${authObjectId}`)]);
+      throw error;
+    }
 
     const userJwt: string = await SignUp.prototype.signToken(authData, userObjectId);
     req.session = { jwt: userJwt };
@@ -79,14 +92,14 @@ export class SignUp {
   }
 
   private userData(data: IAuthDocument, userObjectId: ObjectId): IUserDocument {
-    const { _id, username, email, uId, password, avatarColor } = data;
+    // No password: this object is cached and returned in the response.
+    const { _id, username, email, uId, avatarColor } = data;
     return {
       _id: userObjectId,
       authId: _id,
       uId,
       username: Helpers.firstLetterUppercase(username),
       email,
-      password,
       avatarColor,
       profilePicture: '',
       blocked: [],
