@@ -13,7 +13,7 @@
     "prettier:check": "prettier --check \"src/**/*.{ts,json}\"",
     "prettier:fix": "prettier --write \"src/**/*.{ts,json}\"",
     "test": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --coverage=true -w=1 --forceExit --detectOpenHandles --watchAll=false",
-    "build": "tsc --project tsconfig.json && tsc-alias -p tsconfig.json",
+    "build": "tsc --project tsconfig.json && tsc-alias -p tsconfig.json && node tools/copy-assets.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "seeds:dev": "npx ts-node src/seeds.ts",
     "seeds:prod": "npx ts-node ./build/src/seeds.js"

@@ -11,7 +11,7 @@ A real-time social network backend built with Node.js, TypeScript, Express, Mong
 ```bash
 npm install
 npm run dev            # nodemon + tsconfig-paths, piped through bunyan; port 5000
-npm run build          # tsc (TypeScript 7) + tsc-alias (rewrites path aliases) -> ./build
+npm run build          # tsc (TypeScript 7) + tsc-alias (rewrites path aliases) + copy .ejs templates -> ./build
 npm run typecheck      # tsc --noEmit (TypeScript 7); tests only transpile, so this is the type check
 npm start              # production: pm2 cluster (5 instances) from ./build/src/app.js
 npm test               # jest with coverage, single worker (-w=1)

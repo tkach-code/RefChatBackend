@@ -27,7 +27,7 @@ flowchart LR
 | Password reset confirmation (username, email, IP, date) | [`reset-password-template.ts`](../src/shared/services/emails/templates/reset-password/reset-password-template.ts) + `.ejs` | reset-password, change-password |
 | Generic notification (username, header, message) | [`notification-template.ts`](../src/shared/services/emails/templates/notifications/notification-template.ts) + [`notification.ejs`](../src/shared/services/emails/templates/notifications/notification.ejs) | comment, reaction, follow, direct message |
 
-Templates are read with `fs.readFileSync(__dirname + '/x.ejs')`. **The build (`tsc`) does not copy `.ejs` files to `build/`.** In production the app runs from `build/src/...`, so check that the templates are present there if emails fail. See [12-known-issues.md](12-known-issues.md).
+Templates are read with `fs.readFileSync(__dirname + '/x.ejs')`. `tsc` emits only `.js`, so `npm run build` ends with [`tools/copy-assets.js`](../tools/copy-assets.js), which copies every `.ejs` under `src/` to the same path under `build/src/`. A new runtime file type (not `.ts`) must be added to `ASSET_EXTENSIONS` there.
 
 ### Adding a new email
 
