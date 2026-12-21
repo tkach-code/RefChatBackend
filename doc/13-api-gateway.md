@@ -39,7 +39,7 @@ The API keeps its own security middleware (helmet, CORS, hpp, the 50 MB body par
   Kong logs its choice (`gateway: the API is at ...`). `make app-up` and `make app-down` restart Kong so that it picks again; after any other change, `make gateway-reload`. Kong re-resolves hostnames every 5 seconds (`KONG_DNS_VALID_TTL`), so a recreated container with a new IP is found again.
 - **The API routes' limit.** `GATEWAY_API_RATE_LIMIT` from `api/.env` sets the requests a minute per IP on the `api`, `uploads` and `health` routes: 300 when unset, and a value that isn't a whole number stops Kong at start. Local development sets 1200, because the web app's end-to-end suite (`ui/e2e`) runs many browsers from one IP and sends about 400 requests a minute. `make gateway-reload` applies a change.
 - **Media URLs.** With `OPENINARY_PUBLIC_URL=http://localhost:8000/media` (the default in `api/.env`), the API hands out media URLs through the gateway: `http://localhost:8000/media/t/<path>`. It still uploads to Openinary directly, at `OPENINARY_URL`.
-- **Socket.IO.** Both transports pass through. With one API process no sticky routing is needed. Several API processes behind Kong would need sticky long-polling (a Kong upstream with `hash_on`), or clients that use WebSocket only.
+- **Socket.IO.** Both transports pass through. With one API process no sticky routing is needed. Several API processes behind Kong would need sticky long-polling (a Kong upstream with `hash_on`), or clients that use WebSocket only, as the web app (`ui/`) does.
 
 ## 13.3 Limits
 

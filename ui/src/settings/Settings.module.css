@@ -1,0 +1,172 @@
+/* Settings: sections on one page, each under a persistent heading and a ruled line (design.md, Settings). */
+.sections {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.section {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--rule);
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--text-section);
+}
+
+.description,
+.muted {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.picture {
+  display: grid;
+  grid-template-columns: minmax(88px, 200px) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+  padding: var(--space-3) 0;
+}
+
+@media (max-width: 520px) {
+  .picture {
+    grid-template-columns: 1fr;
+  }
+}
+
+.current {
+  display: grid;
+  justify-items: start;
+}
+
+.cover,
+.preview {
+  max-width: 100%;
+  max-height: 140px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  object-fit: cover;
+}
+
+.pictureControls {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.fileLabel {
+  font-weight: 600;
+}
+
+.progress {
+  display: grid;
+  gap: var(--space-1);
+  font-size: 14px;
+}
+
+.progress progress {
+  width: 100%;
+}
+
+.switches,
+.blocked {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.switchRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+  padding: var(--space-3) 0;
+}
+
+.switchRow + .switchRow,
+.blockedRow + .blockedRow {
+  border-top: 1px solid var(--rule);
+}
+
+.switchRow > span {
+  display: grid;
+}
+
+.switchLabel {
+  font-weight: 600;
+}
+
+/* A native checkbox drawn as a switch: the position shows the state, and the label and role say it. */
+.switch {
+  appearance: none;
+  position: relative;
+  width: 44px;
+  height: 24px;
+  margin: 2px 0 0;
+  border: 1px solid var(--control-border);
+  border-radius: 12px;
+  background: var(--surface);
+  cursor: pointer;
+  transition: background var(--transition);
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform var(--transition);
+}
+
+.switch:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.switch:checked::after {
+  background: var(--surface);
+  transform: translateX(20px);
+}
+
+.switch:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.blockedRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+}
+
+.blockedName {
+  flex: 1;
+  font-weight: 600;
+}
+
+.error {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--danger);
+  font-size: 14px;
+}

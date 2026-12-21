@@ -84,7 +84,7 @@ The cached user hash and the Mongo user hold private fields: the email, the bloc
 
 | View | Used for | Fields |
 |---|---|---|
-| `publicUser(user)` | any user shown to someone else: profiles, `/user/all`, suggestions, search, the `userProfile` of follow-list entries, `add follower`, `update user` to others | an allowlist (`PUBLIC_USER_FIELDS`): `_id`, `uId`, `username`, `avatarColor`, `profilePicture`, the three counters, `work`, `school`, `quote`, `location`, `social`, `bgImageId`, `bgImageVersion`, `createdAt` |
+| `publicUser(user)` | any user shown to someone else: profiles, `/user/all`, suggestions, search, the `userProfile` of follow-list entries, `add follower`, `update user` to others, the users one blocked (`/user/blocked`, the only way to see them across the block, so they can be unblocked) | an allowlist (`PUBLIC_USER_FIELDS`): `_id`, `uId`, `username`, `avatarColor`, `profilePicture`, the three counters, `work`, `school`, `quote`, `location`, `social`, `bgImageId`, `bgImageVersion`, `createdAt` |
 | `ownUser(user)` | the user's own profile, `/currentuser`, sign-in, `update user` to their own sockets | everything except `blockedBy` (and a password, if one were present) |
 
 - `userViewFor(viewerId, user)` picks between them, for endpoints that take any user id.

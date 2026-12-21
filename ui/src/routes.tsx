@@ -14,11 +14,11 @@ import { PeoplePage } from '@/people/PeoplePage';
 import { FollowingRedirect, ProfileFollowers, ProfileFollowing, ProfileLayout, ProfileNotes, ProfilePhotos } from '@/people/ProfilePage';
 import { SearchPage } from '@/people/SearchPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
-import { Placeholder } from '@/pages/Placeholder';
 import { RouteError } from '@/pages/RouteError';
 import { GuestOnly, RequireAuth } from '@/session/guards';
+import { SettingsPage } from '@/settings/SettingsPage';
 
-// The screens of design.md, section 5. Placeholders are replaced section by section (ui/PLAN.md).
+// The screens of design.md, section 5.
 export const routes: RouteObject[] = [
   {
     ErrorBoundary: RouteError,
@@ -58,7 +58,7 @@ export const routes: RouteObject[] = [
             ]
           },
           { path: 'activity', element: <ActivityPage /> },
-          { path: 'settings', element: <Placeholder title="Settings" /> },
+          { path: 'settings', element: <SettingsPage /> },
           { path: '*', element: <NotFoundPage /> }
         ]
       },

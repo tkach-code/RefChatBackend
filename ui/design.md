@@ -163,7 +163,9 @@ Activity is a chronological list of notifications, newest first (the API returns
 
 ### Settings
 
-Sections on one page with persistent headings: Profile (quote, work, school, location), Social links, Avatar and cover, Password (current, new, confirm; 4–8 characters), Email notifications (switches for messages, reactions, comments and follows) and Blocked people (with Unblock).
+Sections on one page with persistent headings, each saved on its own: Profile (quote, work, school, location), Social links (web addresses only, since profiles link only `http(s)` addresses), Avatar and cover (a photo, or the user's initial drawn on their color as at sign-up; remove the cover), Password (current, new, confirm; 4–8 characters; the user stays signed in and the API emails a confirmation), Notifications and Blocked people (with Unblock).
+
+The notification switches mean different things to the API, and the copy says so: `messages` decides only the email about a message (chat itself is unaffected), while `reactions`, `comments` and `follows` decide both the Activity entry and its email (the services create neither when the switch is off). The API returns no new picture address after an upload, so the UI reads the session again. A cover just uploaded can't be removed until the API's queue job has saved its record (a 404 for a moment). Blocked people come from `GET /user/blocked` (added for this page): their profiles and search answer 404 across the block, so nothing else gives their names.
 
 ### Authentication
 
@@ -255,6 +257,7 @@ Features a notebook social network would want that the API does not offer. Leave
 | Following-only feed | Home is the only feed; it already limits `Followers` posts to followers |
 | Post search | Search finds people only |
 | Single-post endpoint | Added (`GET /post/:postId`): note links and notifications open a note directly |
+| Blocked people by name | Added (`GET /user/blocked`): Settings lists them for unblocking |
 | GIF search | GIFs are displayed but cannot be added |
 | Post titles | No title field |
 | Nested replies, comment edit/delete, reporting, muting | Flat comments without those actions |

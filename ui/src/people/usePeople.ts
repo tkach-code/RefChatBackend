@@ -131,7 +131,9 @@ export function useBlock(person: Pick<PersonSummary, '_id' | 'username'>) {
         FOLLOWING_KEY,
         PEOPLE_KEY,
         SUGGESTIONS_KEY,
-        ['search']
+        ['search'],
+        // Settings' list of blocked people (settings/settingsKeys.ts).
+        ['blocked']
       ]) {
         void queryClient.invalidateQueries({ queryKey: key });
       }

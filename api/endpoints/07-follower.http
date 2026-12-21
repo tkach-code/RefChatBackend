@@ -85,6 +85,12 @@ Content-Type: application/json
 Accept: application/json
 withCredentials: true
 
+### The people B blocked (A), in the public view: Settings lists them for unblocking
+GET {{baseUrl}}/{{urlPath}}/user/blocked
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
 ### B unblocks A
 PUT {{baseUrl}}/{{urlPath}}/user/unblock/{{userIdA}}
 Content-Type: application/json

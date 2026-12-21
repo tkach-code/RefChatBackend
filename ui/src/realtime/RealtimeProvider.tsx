@@ -21,7 +21,10 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     if (!userId) {
       return;
     }
-    const socket = io(config.gatewayUrl, { withCredentials: true });
+    // WebSocket only, no long-polling: the server sees a closed page at once (a polling session lingers
+    // until its ping timeout, showing the user online), the first connection skips polling's round
+    // trips, and several API processes behind Kong need no sticky sessions (doc/13-api-gateway.md).
+    const socket = io(config.gatewayUrl, { withCredentials: true, transports: ['websocket'] });
     const update = (status: ConnectionStatus) => setRealtime({ socket, status });
     update('connecting');
     let connectedOnce = false;
