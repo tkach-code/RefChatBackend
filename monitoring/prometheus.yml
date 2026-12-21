@@ -10,7 +10,7 @@ scrape_configs:
     static_configs:
       - targets: ['kong:8100']
 
-  # The API's own /metrics, behind the ops Basic auth (OPS_USERNAME / OPS_PASSWORD from .env). The API
+  # The API's own /metrics, behind the ops Basic auth (OPS_USERNAME / OPS_PASSWORD from api/.env). The API
   # answers both as the api container and on port 5000 of the host, so scraping both would count each
   # request twice: the container's entrypoint (docker-compose.yml) writes the one that runs into
   # /tmp/api-target.json every 15 s. The queue workers serve no metrics.

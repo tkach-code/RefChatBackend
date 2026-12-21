@@ -4,13 +4,13 @@
 
 Background persistence and email go through **BullMQ 6** queues stored in Redis (ioredis connections, keys under the `bullmq:` prefix).
 
-- Queues: [`src/shared/services/queues/`](../src/shared/services/queues)
-- Workers: [`src/shared/workers/`](../src/shared/workers)
+- Queues: [`api/src/shared/services/queues/`](../api/src/shared/services/queues)
+- Workers: [`api/src/shared/workers/`](../api/src/shared/workers)
 - Bull Board dashboard: **`GET /queues`** (HTTP Basic auth with `OPS_USERNAME` / `OPS_PASSWORD`; open in development when no password is set)
 
 ## 5.1 BaseQueue
 
-[`base.queue.ts`](../src/shared/services/queues/base.queue.ts):
+[`base.queue.ts`](../api/src/shared/services/queues/base.queue.ts):
 
 ```mermaid
 classDiagram
@@ -40,9 +40,9 @@ classDiagram
 - `addJob(name, data)` is fire-and-forget: an enqueue error is logged, not thrown.
 - `IBaseJobData` is a **union of every job payload type**. A new payload interface must be added to it.
 - Each subclass constructor calls `processJob(name, 5, worker.method)` for every job name. That only **registers** the processor. BullMQ has no per-name processors (Bull had), so each queue gets **one `Worker`** that dispatches on `job.name`; its concurrency is the sum of the registered values (5 per job name). A job whose name has no processor fails with `No processor registered for job …` and is retried like any failure.
-- **`startWorkers()`** starts the worker of every queue constructed so far (once each) and returns their names. [`app.ts`](../src/app.ts) calls it after MongoDB and Redis are connected, unless `RUN_WORKERS=false`; the worker process [`worker.ts`](../src/worker.ts) always calls it. `worker.ts` imports every queue module explicitly, and [`worker.test.ts`](../src/test/worker.test.ts) fails if a queue is missing there.
+- **`startWorkers()`** starts the worker of every queue constructed so far (once each) and returns their names. [`app.ts`](../api/src/app.ts) calls it after MongoDB and Redis are connected, unless `RUN_WORKERS=false`; the worker process [`worker.ts`](../api/src/worker.ts) always calls it. `worker.ts` imports every queue module explicitly, and [`worker.test.ts`](../api/src/test/worker.test.ts) fails if a queue is missing there.
 - Worker events are logged: `completed`, `failed` (with the error and attempt number), `stalled`, `error`.
-- `closeQueues()` closes every worker (letting running jobs finish) and queue. [`app.ts`](../src/app.ts) and [`worker.ts`](../src/worker.ts) call it on SIGINT/SIGTERM and on fatal errors through [`handleShutdown`](../src/shared/globals/helpers/shutdown.ts), with a 10 s cap.
+- `closeQueues()` closes every worker (letting running jobs finish) and queue. [`app.ts`](../api/src/app.ts) and [`worker.ts`](../api/src/worker.ts) call it on SIGINT/SIGTERM and on fatal errors through [`handleShutdown`](../api/src/shared/globals/helpers/shutdown.ts), with a 10 s cap.
 - Each subclass exposes a typed `add*Job(name, data)` wrapper and is exported as a singleton, for example `export const postQueue = new PostQueue()`.
 
 ## 5.2 Job catalogue
@@ -51,30 +51,30 @@ Blocks have no queue: the block request writes Mongo itself (`blockUserService`,
 
 | Queue (BullMQ name) | Job name | Enqueued by | Worker → Service |
 |---|---|---|---|
-| `user` | `updateBasicInfoInDB` | [update-basic-info](../src/features/user/controllers/update-basic-info.ts) `info` | → `userService.updateUserInfo` |
+| `user` | `updateBasicInfoInDB` | [update-basic-info](../api/src/features/user/controllers/update-basic-info.ts) `info` | → `userService.updateUserInfo` |
 | `user` | `updateSocialLinksInDB` | update-basic-info `social` | → `userService.updateSocialLinks` |
-| `user` | `updateNotificationSettings` | [update-settings](../src/features/user/controllers/update-settings.ts) | → `userService.updateNotificationSettings` |
-| `posts` | `addPostToDB` | [create-post](../src/features/post/controllers/create-post.ts) | `postWorker.savePostToDB` → `postService.addPostToDB` |
-| `posts` | `updatePostInDB` | [update-post](../src/features/post/controllers/update-post.ts) | → `postService.editPost` |
-| `posts` | `deletePostFromDB` | [delete-post](../src/features/post/controllers/delete-post.ts) | → `postService.deletePost` (post, its comments and reactions, Openinary file if unused) |
-| `reactions` | `addReactionToDB` | [add-reactions](../src/features/reactions/controllers/add-reactions.ts) | → `reactionService.addReactionDataToDB` (+ notification, email) |
-| `reactions` | `removeReactionFromDB` | [remove-reaction](../src/features/reactions/controllers/remove-reaction.ts) | → `reactionService.removeReactionDataFromDB` |
-| `comments` | `addCommentToDB` | [add-comment](../src/features/comments/controllers/add-comment.ts) | → `commentService.addCommentToDB` (+ notification, email) |
-| `followers` | `addFollowerToDB` | [follower-user](../src/features/followers/controllers/follower-user.ts) | → `followerService.addFollowerToDB` (+ notification, email) |
-| `followers` | `removeFollowerFromDB` | [unfollow-user](../src/features/followers/controllers/unfollow-user.ts), and twice from block | → `followerService.removeFollowerFromDB` (lowers the counts only when it deleted the follow, so it is safe to repeat) |
-| `notifications` | `updateNotification` | [update-notification](../src/features/notifications/controllers/update-notification.ts) | → `notificationService.updateNotification` (mark read) |
-| `notifications` | `deleteNotification` | [delete-notification](../src/features/notifications/controllers/delete-notification.ts) | → `notificationService.deleteNotification` |
-| `images` | `addUserProfileImageToDB` | [add-image](../src/features/images/controllers/add-image.ts) `profileImage` | → `imageService.addUserProfileImageToDB` |
+| `user` | `updateNotificationSettings` | [update-settings](../api/src/features/user/controllers/update-settings.ts) | → `userService.updateNotificationSettings` |
+| `posts` | `addPostToDB` | [create-post](../api/src/features/post/controllers/create-post.ts) | `postWorker.savePostToDB` → `postService.addPostToDB` |
+| `posts` | `updatePostInDB` | [update-post](../api/src/features/post/controllers/update-post.ts) | → `postService.editPost` |
+| `posts` | `deletePostFromDB` | [delete-post](../api/src/features/post/controllers/delete-post.ts) | → `postService.deletePost` (post, its comments and reactions, Openinary file if unused) |
+| `reactions` | `addReactionToDB` | [add-reactions](../api/src/features/reactions/controllers/add-reactions.ts) | → `reactionService.addReactionDataToDB` (+ notification, email) |
+| `reactions` | `removeReactionFromDB` | [remove-reaction](../api/src/features/reactions/controllers/remove-reaction.ts) | → `reactionService.removeReactionDataFromDB` |
+| `comments` | `addCommentToDB` | [add-comment](../api/src/features/comments/controllers/add-comment.ts) | → `commentService.addCommentToDB` (+ notification, email) |
+| `followers` | `addFollowerToDB` | [follower-user](../api/src/features/followers/controllers/follower-user.ts) | → `followerService.addFollowerToDB` (+ notification, email) |
+| `followers` | `removeFollowerFromDB` | [unfollow-user](../api/src/features/followers/controllers/unfollow-user.ts), and twice from block | → `followerService.removeFollowerFromDB` (lowers the counts only when it deleted the follow, so it is safe to repeat) |
+| `notifications` | `updateNotification` | [update-notification](../api/src/features/notifications/controllers/update-notification.ts) | → `notificationService.updateNotification` (mark read) |
+| `notifications` | `deleteNotification` | [delete-notification](../api/src/features/notifications/controllers/delete-notification.ts) | → `notificationService.deleteNotification` |
+| `images` | `addUserProfileImageToDB` | [add-image](../api/src/features/images/controllers/add-image.ts) `profileImage` | → `imageService.addUserProfileImageToDB` |
 | `images` | `updateBGImageInDB` | add-image `backgroundImage` | → `imageService.addBackgroundImageToDB` |
 | `images` | `addImageToDB` | create-post / update-post with image | → `imageService.addImage(…, '', postId)` (upsert per user, post and image) |
-| `images` | `removeImageFromDB` | [delete-image](../src/features/images/controllers/delete-image.ts) | → `imageService.removeImageFromDB` (+ Openinary file if unused) |
+| `images` | `removeImageFromDB` | [delete-image](../api/src/features/images/controllers/delete-image.ts) | → `imageService.removeImageFromDB` (+ Openinary file if unused) |
 | `images` | `removeBackgroundImageFromDB` | delete-image `backgroundImage` | → `imageService.removeBackgroundImageFromDB` (also clears `User.bgImageId`/`bgImageVersion`) |
-| `chats` | `addChatMessageToDB` | [add-chat-message](../src/features/chat/controllers/add-chat-message.ts) | → `chatService.addMessageToDB` |
-| `chats` | `markMessagesAsReadInDB` | [update-chat-message](../src/features/chat/controllers/update-chat-message.ts) | → `chatService.markMessagesAsRead` |
-| `chats` | `markMessageAsDeletedInDB` | [delete-chat-message](../src/features/chat/controllers/delete-chat-message.ts) | → `chatService.markMessageAsDeleted` |
-| `chats` | `updateMessageReaction` | [add-message-reaction](../src/features/chat/controllers/add-message-reaction.ts) | → `chatService.updateMessageReaction` |
-| `emails` | `forgotPasswordEmail` | [password](../src/features/auth/controllers/password.ts) (forgot **and** reset confirmation) | `emailWorker.addNotificationEmail` → `mailTransport.sendEmail` |
-| `emails` | `changePassword` | [change-password](../src/features/user/controllers/change-password.ts) | same |
+| `chats` | `addChatMessageToDB` | [add-chat-message](../api/src/features/chat/controllers/add-chat-message.ts) | → `chatService.addMessageToDB` |
+| `chats` | `markMessagesAsReadInDB` | [update-chat-message](../api/src/features/chat/controllers/update-chat-message.ts) | → `chatService.markMessagesAsRead` |
+| `chats` | `markMessageAsDeletedInDB` | [delete-chat-message](../api/src/features/chat/controllers/delete-chat-message.ts) | → `chatService.markMessageAsDeleted` |
+| `chats` | `updateMessageReaction` | [add-message-reaction](../api/src/features/chat/controllers/add-message-reaction.ts) | → `chatService.updateMessageReaction` |
+| `emails` | `forgotPasswordEmail` | [password](../api/src/features/auth/controllers/password.ts) (forgot **and** reset confirmation) | `emailWorker.addNotificationEmail` → `mailTransport.sendEmail` |
+| `emails` | `changePassword` | [change-password](../api/src/features/user/controllers/change-password.ts) | same |
 | `emails` | `commentsEmail` | `commentService.addCommentToDB` | same |
 | `emails` | `reactionsEmail` | `reactionService.addReactionDataToDB` | same |
 | `emails` | `followersEmail` | `followerService.addFollowerToDB` | same |
@@ -102,7 +102,7 @@ The field names are generic. Here is what they mean per job (types live in each 
 
 ## 5.4 Worker pattern
 
-Every worker method has the same shape (see [`post.worker.ts`](../src/shared/workers/post.worker.ts)):
+Every worker method has the same shape (see [`post.worker.ts`](../api/src/shared/workers/post.worker.ts)):
 
 ```ts
 async savePostToDB(job: Job): Promise<void> {
@@ -119,7 +119,7 @@ async savePostToDB(job: Job): Promise<void> {
 
 Workers hold no logic. Business side effects such as notifications and emails live in the **DB services**.
 
-**Jobs that need their post** (`addCommentToDB`, `addReactionToDB`) receive the worker's lock `token` as a second argument. Jobs in different queues are not ordered, so such a job can run before `addPostToDB` has saved the post. The service checks for the post before it writes anything and throws `PostNotSavedError`; the worker then calls [`waitForPost`](../src/shared/globals/helpers/wait-for-post.ts), which moves the job to the delayed set for 5 s (`DelayedError`, which does not use one of the 3 attempts). After 10 minutes of waiting it fails for good (`UnrecoverableError`), since the post's own job failed or the post was deleted.
+**Jobs that need their post** (`addCommentToDB`, `addReactionToDB`) receive the worker's lock `token` as a second argument. Jobs in different queues are not ordered, so such a job can run before `addPostToDB` has saved the post. The service checks for the post before it writes anything and throws `PostNotSavedError`; the worker then calls [`waitForPost`](../api/src/shared/globals/helpers/wait-for-post.ts), which moves the job to the delayed set for 5 s (`DelayedError`, which does not use one of the 3 attempts). After 10 minutes of waiting it fails for good (`UnrecoverableError`), since the post's own job failed or the post was deleted.
 
 **Retries are safe** for these two jobs, which a retry after a partial run used to get wrong:
 
@@ -155,7 +155,7 @@ sequenceDiagram
 
 The recipient's settings are read from **Redis** (`users:{userTo}.notifications`).
 
-`socketIONotificationObject` ([`sockets/notification.ts`](../src/shared/sockets/notification.ts)) is the Socket.IO server in an API process. A worker process has no server, so [`worker.ts`](../src/worker.ts) calls `useRedisEmitter(redisClient)`: the emit is published with `@socket.io/redis-emitter` on the shared Redis client and delivered by the Redis adapter of whichever API process holds the user's socket.
+`socketIONotificationObject` ([`sockets/notification.ts`](../api/src/shared/sockets/notification.ts)) is the Socket.IO server in an API process. A worker process has no server, so [`worker.ts`](../api/src/worker.ts) calls `useRedisEmitter(redisClient)`: the emit is published with `@socket.io/redis-emitter` on the shared Redis client and delivered by the Redis adapter of whichever API process holds the user's socket.
 
 ## 5.6 Operating queues
 

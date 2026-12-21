@@ -1,16 +1,16 @@
 # Feature: Chat
 
-[Index](../README.md) · [API reference](../07-api-reference.md#chat) · Source: [`src/features/chat`](../../src/features/chat)
+[Index](../README.md) · [API reference](../07-api-reference.md#chat) · Source: [`api/src/features/chat`](../../api/src/features/chat)
 
 | Part | Files |
 |---|---|
-| Routes | [`chatRoutes.ts`](../../src/features/chat/routes/chatRoutes.ts) |
-| Controllers | [`add-chat-message.ts`](../../src/features/chat/controllers/add-chat-message.ts), [`get-chat-message.ts`](../../src/features/chat/controllers/get-chat-message.ts), [`update-chat-message.ts`](../../src/features/chat/controllers/update-chat-message.ts), [`delete-chat-message.ts`](../../src/features/chat/controllers/delete-chat-message.ts), [`add-message-reaction.ts`](../../src/features/chat/controllers/add-message-reaction.ts) |
-| Schemes | [`chat.ts`](../../src/features/chat/schemes/chat.ts) (`addChatSchema`, `markChatSchema`) |
-| Models | [`chat.schema.ts`](../../src/features/chat/models/chat.schema.ts) (`Message`), [`conversation.schema.ts`](../../src/features/chat/models/conversation.schema.ts) |
-| Interfaces | [`chat.interface.ts`](../../src/features/chat/interfaces/chat.interface.ts) (`IMessageData`, `IChatList`, `IChatUsers`, `IChatJobData`, `IMessageNotification`, `ISenderReceiver`, `IReaction`, `IGetMessageFromCache`), [`conversation.interface.ts`](../../src/features/chat/interfaces/conversation.interface.ts) |
-| Services | [`chat.service.ts`](../../src/shared/services/db/chat.service.ts), [`message.cache.ts`](../../src/shared/services/redis/message.cache.ts), [`chat.queue.ts`](../../src/shared/services/queues/chat.queue.ts), [`chat.worker.ts`](../../src/shared/workers/chat.worker.ts) |
-| Socket | [`sockets/chat.ts`](../../src/shared/sockets/chat.ts) |
+| Routes | [`chatRoutes.ts`](../../api/src/features/chat/routes/chatRoutes.ts) |
+| Controllers | [`add-chat-message.ts`](../../api/src/features/chat/controllers/add-chat-message.ts), [`get-chat-message.ts`](../../api/src/features/chat/controllers/get-chat-message.ts), [`update-chat-message.ts`](../../api/src/features/chat/controllers/update-chat-message.ts), [`delete-chat-message.ts`](../../api/src/features/chat/controllers/delete-chat-message.ts), [`add-message-reaction.ts`](../../api/src/features/chat/controllers/add-message-reaction.ts) |
+| Schemes | [`chat.ts`](../../api/src/features/chat/schemes/chat.ts) (`addChatSchema`, `markChatSchema`) |
+| Models | [`chat.schema.ts`](../../api/src/features/chat/models/chat.schema.ts) (`Message`), [`conversation.schema.ts`](../../api/src/features/chat/models/conversation.schema.ts) |
+| Interfaces | [`chat.interface.ts`](../../api/src/features/chat/interfaces/chat.interface.ts) (`IMessageData`, `IChatList`, `IChatUsers`, `IChatJobData`, `IMessageNotification`, `ISenderReceiver`, `IReaction`, `IGetMessageFromCache`), [`conversation.interface.ts`](../../api/src/features/chat/interfaces/conversation.interface.ts) |
+| Services | [`chat.service.ts`](../../api/src/shared/services/db/chat.service.ts), [`message.cache.ts`](../../api/src/shared/services/redis/message.cache.ts), [`chat.queue.ts`](../../api/src/shared/services/queues/chat.queue.ts), [`chat.worker.ts`](../../api/src/shared/workers/chat.worker.ts) |
+| Socket | [`sockets/chat.ts`](../../api/src/shared/sockets/chat.ts) |
 
 ## Data layout
 
@@ -79,5 +79,5 @@ sequenceDiagram
 
 - Across a block ([12-privacy-and-blocking.md](../12-privacy-and-blocking.md)), sending a message, reading the messages and reacting to one answer 403, and the conversation is left out of the conversation list.
 
-- Message events (`message received`, `chat list`, `message read`, `message deleted`, `message reaction`) go only to the `user:<id>` rooms of the sender and the receiver (`chatRooms` in [`sockets/chat.ts`](../../src/shared/sockets/chat.ts)).
+- Message events (`message received`, `chat list`, `message read`, `message deleted`, `message reaction`) go only to the `user:<id>` rooms of the sender and the receiver (`chatRooms` in [`sockets/chat.ts`](../../api/src/shared/sockets/chat.ts)).
 - `add chat users` and `remove chat users` go only to the two users of the pair, each with the pairs that include them. The pair must include the current user (400). Opening a chat window across a block answers 403, and closing one does not tell the other user.

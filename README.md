@@ -2,6 +2,13 @@
 
 RefChatBackend App backend server is an interesting real-time social network application. It is developed using [node.js](https://nodejs.org/en/), [typescript](https://www.typescriptlang.org/), [redis](https://redis.io/download/) and [mongodb](https://www.mongodb.com/docs/manual/administration/install-community/).
 
+## Repository layout
+
+- `api/`: the backend (Node.js/TypeScript npm project, its `Dockerfile`, `.env` and `endpoints/` request samples)
+- `ui/`: the future UI app (empty for now)
+- `docker-compose.yml`, `Makefile`, `gateway/`, `monitoring/`, `tools/`: local services and developer commands, run from the repository root
+- `doc/`: developer documentation
+
 ## Features
 
 1. Signup and signin authentication
@@ -33,38 +40,38 @@ RefChatBackend App backend server is an interesting real-time social network app
 
 ## Requirements
 
-- Node 26 or higher (see `.nvmrc`)
+- Node 26 or higher (see `api/.nvmrc`)
 - Redis ([https://redis.io/download/](https://redis.io/download/))
 - MongoDB ([https://www.mongodb.com/docs/manual/administration/install-community/](https://www.mongodb.com/docs/manual/administration/install-community/))
 - Typescript
-- Openinary for images and video [https://github.com/openinary/openinary](https://github.com/openinary/openinary) (started by `docker compose up -d`, with its web dashboard at http://localhost:4000, login `admin@refchat.local` / `YH2xFchzgufv`; `make openinary-key` puts its API key in `.env`)
+- Openinary for images and video [https://github.com/openinary/openinary](https://github.com/openinary/openinary) (started by `docker compose up -d`, with its web dashboard at http://localhost:4000, login `admin@refchat.local` / `YH2xFchzgufv`; `make openinary-key` puts its API key in `api/.env`)
 - Mailpit for email [https://mailpit.axllent.org/](https://mailpit.axllent.org/) (started by `docker compose up -d`)
 
-You'll need to copy the contents of `.env.development.example`, add to `.env` file and update with the necessary information.
+You'll need to copy the contents of `api/.env.development.example`, add to `api/.env` file and update with the necessary information (`make env` does the copy).
 
 ## Local Installation
 
 - There are three different branches develop, staging and main. The develop branch is the default branch.
 
 ```bash
-cd RefChatBackend
+cd RefChatBackend/api
 npm install
 ```
-- To start the server after installation, run
+- To start the server after installation, run (in `api/`)
 ```bash
 npm run dev
 ```
-- With `NODE_ENV=development` (as in `.env.development.example`) the session cookie works over plain HTTP; nothing in `setupServer.ts` needs editing.
+- With `NODE_ENV=development` (as in `api/.env.development.example`) the session cookie works over plain HTTP; nothing in `api/src/setupServer.ts` needs editing.
 
-Make sure MongoDB and Redis are running: `docker compose up -d` starts them (MongoDB 9, Redis 8) together with Mailpit and Openinary. Every local service uses the test login `admin` / `YH2xFchzgufv`; see the header of `docker-compose.yml`.
+Make sure MongoDB and Redis are running: `docker compose up -d` (from the repository root) starts them (MongoDB 9, Redis 8) together with Mailpit and Openinary. Every local service uses the test login `admin` / `YH2xFchzgufv`; see the header of `docker-compose.yml`.
 
 ## Unit tests
 
-- You can run the command `npm run test` to execute the unit tests added to the features controllers.
+- You can run the command `npm run test` (in `api/`, or `make test` from the root) to execute the unit tests added to the features controllers.
 
 ## API Endpoints
 
-- The actual endpoints for the application can be found inside the folder named `endpoints`.
+- The actual endpoints for the application can be found inside the folder `api/endpoints`.
 - The endpoint files all have a `.http` extension.
 - Update the endpoints http files before using.
 - The files inside the endpoints folder contains APIs for

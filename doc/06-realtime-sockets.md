@@ -4,16 +4,16 @@
 
 ## 6.1 Setup
 
-In [`setupServer.ts`](../src/setupServer.ts):
+In [`setupServer.ts`](../api/src/setupServer.ts):
 
 - `new Server(httpServer, { cors: { origin: CLIENT_URL, credentials: true } })`.
 - `@socket.io/redis-adapter` with a pub client and a sub client, so `io.emit` reaches clients connected to **any** process or instance.
 - Clients connect through the Kong gateway (`http://localhost:8000/socket.io/`, both transports, its own rate limit of 600 requests a minute per IP: [13-api-gateway.md](13-api-gateway.md#132-routes)).
-- `socketIOConnections(io)` creates the six handlers in [`src/shared/sockets/`](../src/shared/sockets) and calls `listen()` on each.
+- `socketIOConnections(io)` creates the six handlers in [`api/src/shared/sockets/`](../api/src/shared/sockets) and calls `listen()` on each.
 
 ### Authentication
 
-Every connection is authenticated during the handshake by [`socketAuth`](../src/shared/sockets/auth.ts) (`io.use`). The JWT is read from:
+Every connection is authenticated during the handshake by [`socketAuth`](../api/src/shared/sockets/auth.ts) (`io.use`). The JWT is read from:
 
 1. `auth.token` in the client options: `io(URL, { auth: { token } })` (the token is in the signin, signup and `/currentuser` responses), or
 2. the `session` cookie, the same one the HTTP API uses. The cookie-session middleware also runs on the handshake request (`io.engine.use`), so a client connecting with `withCredentials: true` needs nothing else.
@@ -26,12 +26,12 @@ Each handler module **exports a module-level reference to the `Server`**. Contro
 
 | Export | Module | Used by |
 |---|---|---|
-| `socketIOPostObject` | [`sockets/post.ts`](../src/shared/sockets/post.ts) | post controllers |
-| `socketIOFollowerObject` | [`sockets/follower.ts`](../src/shared/sockets/follower.ts) | follower-user controller |
-| `socketIOUserObject`, `stopPresence` | [`sockets/user.ts`](../src/shared/sockets/user.ts) | online presence; `stopPresence` on shutdown |
-| `socketIOChatObject`, `chatRooms` | [`sockets/chat.ts`](../src/shared/sockets/chat.ts) | chat controllers |
-| `socketIOImageObject` | [`sockets/image.ts`](../src/shared/sockets/image.ts) | image controllers |
-| `socketIONotificationObject` | [`sockets/notification.ts`](../src/shared/sockets/notification.ts) | notification controllers; comment, reaction and follower **services** |
+| `socketIOPostObject` | [`sockets/post.ts`](../api/src/shared/sockets/post.ts) | post controllers |
+| `socketIOFollowerObject` | [`sockets/follower.ts`](../api/src/shared/sockets/follower.ts) | follower-user controller |
+| `socketIOUserObject`, `stopPresence` | [`sockets/user.ts`](../api/src/shared/sockets/user.ts) | online presence; `stopPresence` on shutdown |
+| `socketIOChatObject`, `chatRooms` | [`sockets/chat.ts`](../api/src/shared/sockets/chat.ts) | chat controllers |
+| `socketIOImageObject` | [`sockets/image.ts`](../api/src/shared/sockets/image.ts) | image controllers |
+| `socketIONotificationObject` | [`sockets/notification.ts`](../api/src/shared/sockets/notification.ts) | notification controllers; comment, reaction and follower **services** |
 
 These are all the same `io` instance under different names. The references are assigned when the server starts; before that they are `undefined`. This is why tests set them the same way, with an unconnected server: `new SocketIOPostHandler(new Server())`, or `new SocketIOImageHandler().listen(new Server())` for image and notification (see [09-testing.md](09-testing.md)).
 
@@ -41,25 +41,25 @@ Private events go only to the rooms of the users involved: `io.to(userRoom(id))`
 
 | Event | Payload | Delivered to | Emitted from |
 |---|---|---|---|
-| `add post` | `IPostDocument` | who may see the post (author; followers for `Followers`; everyone but users in a block with the author for `Public`) | [create-post](../src/features/post/controllers/create-post.ts) |
-| `update post` | `IPostDocument`, `'posts'` | who may see the post. Online viewers who are or were in a block get their own copy, with `commentsCount` and `reactions` leaving out the users they hide ([12.2](12-privacy-and-blocking.md#122-how-it-works)). Everyone else gets `delete post` with its id, so a post that became less visible disappears | [update-post](../src/features/post/controllers/update-post.ts) |
-| `delete post` | `postId` | everyone | [delete-post](../src/features/post/controllers/delete-post.ts) |
+| `add post` | `IPostDocument` | who may see the post (author; followers for `Followers`; everyone but users in a block with the author for `Public`) | [create-post](../api/src/features/post/controllers/create-post.ts) |
+| `update post` | `IPostDocument`, `'posts'` | who may see the post. Online viewers who are or were in a block get their own copy, with `commentsCount` and `reactions` leaving out the users they hide ([12.2](12-privacy-and-blocking.md#122-how-it-works)). Everyone else gets `delete post` with its id, so a post that became less visible disappears | [update-post](../api/src/features/post/controllers/update-post.ts) |
+| `delete post` | `postId` | everyone | [delete-post](../api/src/features/post/controllers/delete-post.ts) |
 | `update like` | `IReactionDocument` | who may see the post, minus users in a block with the sender | relay of client `reaction` (dropped if the sender may not see the post) |
 | `update comment` | `ICommentDocument` | as `update like` | relay of client `comment` |
-| `add follower` | `IFollowerData` (the followee; `userProfile` is the public view) | everyone except users in a block with the followee | [follower-user](../src/features/followers/controllers/follower-user.ts) |
+| `add follower` | `IFollowerData` (the followee; `userProfile` is the public view) | everyone except users in a block with the followee | [follower-user](../api/src/features/followers/controllers/follower-user.ts) |
 | `remove follower` | `{ userId }` (only the id is passed on) | everyone except users in a block with the sender or with `userId` | relay of client `unfollow user` |
 | `user online` | `string[]` of user ids online in **any** process | everyone; a user who is or was in a block gets their own list without the users hidden from them | on `setup` / `disconnect`, when a dead process's sockets are swept, and to the two users right after a block or unblock |
 | `blocked user id` / `unblocked user id` | `ISocketData { blockedUser, blockedBy }` | `blockedBy` only (the blocker's other tabs); the blocked user is not told | relays of `block user` / `unblock user` |
-| `update user` | the user, or `{ bgImageId, bgImageVersion, userId: user }` | the user's own sockets get `ownUser`; everyone else except users in a block with the user gets `publicUser` ([12.4](12-privacy-and-blocking.md#124-what-users-see-of-each-other)) | [add-image](../src/features/images/controllers/add-image.ts) |
-| `delete image` | image id | everyone except users in a block with the owner | [delete-image](../src/features/images/controllers/delete-image.ts) |
+| `update user` | the user, or `{ bgImageId, bgImageVersion, userId: user }` | the user's own sockets get `ownUser`; everyone else except users in a block with the user gets `publicUser` ([12.4](12-privacy-and-blocking.md#124-what-users-see-of-each-other)) | [add-image](../api/src/features/images/controllers/add-image.ts) |
+| `delete image` | image id | everyone except users in a block with the owner | [delete-image](../api/src/features/images/controllers/delete-image.ts) |
 | `insert notification` | `INotificationDocument[]`, `{ userTo }` | `userTo` | comment, reaction and follower services; also both users after a block or unblock. The list is the whole list without senders in a block with `userTo`, so clients replace theirs |
-| `update notification` | `notificationId` | the recipient | [update-notification](../src/features/notifications/controllers/update-notification.ts) |
-| `delete notification` | `notificationId` | the recipient | [delete-notification](../src/features/notifications/controllers/delete-notification.ts) |
-| `message received` | `IMessageData` | sender and receiver | [add-chat-message](../src/features/chat/controllers/add-chat-message.ts) |
+| `update notification` | `notificationId` | the recipient | [update-notification](../api/src/features/notifications/controllers/update-notification.ts) |
+| `delete notification` | `notificationId` | the recipient | [delete-notification](../api/src/features/notifications/controllers/delete-notification.ts) |
+| `message received` | `IMessageData` | sender and receiver | [add-chat-message](../api/src/features/chat/controllers/add-chat-message.ts) |
 | `chat list` | `IMessageData` | sender and receiver | add, mark-as-read and delete message controllers |
-| `message read` | `IMessageData` | sender and receiver | [update-chat-message](../src/features/chat/controllers/update-chat-message.ts) (mark-as-read) |
-| `message deleted` | `IMessageData` | sender and receiver | [delete-chat-message](../src/features/chat/controllers/delete-chat-message.ts) |
-| `message reaction` | `IMessageData` | sender and receiver | [add-message-reaction](../src/features/chat/controllers/add-message-reaction.ts) |
+| `message read` | `IMessageData` | sender and receiver | [update-chat-message](../api/src/features/chat/controllers/update-chat-message.ts) (mark-as-read) |
+| `message deleted` | `IMessageData` | sender and receiver | [delete-chat-message](../api/src/features/chat/controllers/delete-chat-message.ts) |
+| `message reaction` | `IMessageData` | sender and receiver | [add-message-reaction](../api/src/features/chat/controllers/add-message-reaction.ts) |
 | `add chat users` | `IChatUsers[]` (usernames): the pairs that include the receiver | the two users of the pair | add chat users |
 | `remove chat users` | as `add chat users` | the two users of the pair; not the other user across a block | remove chat users |
 
@@ -92,7 +92,7 @@ sequenceDiagram
     P2-->>B: user online [A, B]
 ```
 
-Presence is kept in Redis by [`PresenceCache`](../src/shared/services/redis/presence.cache.ts), so every process broadcasts the same list (keys in [04-redis-cache.md](04-redis-cache.md#42-key-schema)):
+Presence is kept in Redis by [`PresenceCache`](../api/src/shared/services/redis/presence.cache.ts), so every process broadcasts the same list (keys in [04-redis-cache.md](04-redis-cache.md#42-key-schema)):
 
 - A user is online while at least one of their sockets has sent `setup`, in any process. Closing one of two tabs keeps them online.
 - Each change is one Lua script, so a socket's count, its removal and a sweep of its process are atomic and a count never drops below zero.

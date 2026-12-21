@@ -6,8 +6,6 @@ const config: Config.InitialOptions = {
   coverageDirectory: 'coverage',
   collectCoverage: true,
   testPathIgnorePatterns: ['/node_modules/'],
-  // Docker Compose service data: keep Jest from crawling database files
-  modulePathIgnorePatterns: ['<rootDir>/.data/'],
   // SWC only strips types: `npm run typecheck` checks them.
   // Legacy decorators match tsconfig's experimentalDecorators (@joiValidation).
   transform: {

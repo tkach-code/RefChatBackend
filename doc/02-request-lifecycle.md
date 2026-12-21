@@ -4,7 +4,7 @@
 
 ## 2.1 Middleware pipeline
 
-Set up in [`ChatServer.start()`](../src/setupServer.ts), in this order:
+Set up in [`ChatServer.start()`](../api/src/setupServer.ts), in this order:
 
 ```mermaid
 flowchart TB
@@ -27,13 +27,13 @@ flowchart TB
     auth -. throw .-> eh
 ```
 
-**HTTP parameter pollution.** A parameter sent more than once (`?page=1&page=2`) keeps its last value, so handlers and Joi schemas see strings, not arrays. For the query string this is the app's `query parser` ([`query-parser.ts`](../src/shared/globals/helpers/query-parser.ts)): Express 5 parses `req.query` again on every read, so a middleware such as hpp can't rewrite it. For urlencoded bodies it is hpp, which must run after the body parsers. JSON bodies are left alone: arrays there are deliberate. [`parameter-pollution.test.ts`](../src/test/parameter-pollution.test.ts) checks all three.
+**HTTP parameter pollution.** A parameter sent more than once (`?page=1&page=2`) keeps its last value, so handlers and Joi schemas see strings, not arrays. For the query string this is the app's `query parser` ([`query-parser.ts`](../api/src/shared/globals/helpers/query-parser.ts)): Express 5 parses `req.query` again on every read, so a middleware such as hpp can't rewrite it. For urlencoded bodies it is hpp, which must run after the body parsers. JSON bodies are left alone: arrays there are deliberate. [`parameter-pollution.test.ts`](../api/src/test/parameter-pollution.test.ts) checks all three.
 
 Key files:
 
-- [`src/setupServer.ts`](../src/setupServer.ts): middleware, error handler, socket bootstrap.
-- [`src/routes.ts`](../src/routes.ts): route mounting; `BASE_PATH = '/api/v1'`.
-- [`src/shared/globals/helpers/auth-middleware.ts`](../src/shared/globals/helpers/auth-middleware.ts)
+- [`api/src/setupServer.ts`](../api/src/setupServer.ts): middleware, error handler, socket bootstrap.
+- [`api/src/routes.ts`](../api/src/routes.ts): route mounting; `BASE_PATH = '/api/v1'`.
+- [`api/src/shared/globals/helpers/auth-middleware.ts`](../api/src/shared/globals/helpers/auth-middleware.ts)
 
 > **Local development:** with `NODE_ENV=development` the session cookie is `SameSite=Lax` and not `Secure`, so it works over plain HTTP on localhost. Everywhere else it is `SameSite=None; Secure`, which a client on another domain needs.
 
@@ -57,13 +57,13 @@ sequenceDiagram
 
 - The JWT is stored **in the cookie session**, not in an `Authorization` header. The token is also returned in the response body, but the server only reads it from the cookie.
 - The JWT expires after **7 days** (`exp`, the same as the cookie `maxAge`). `verifyUser` rejects expired tokens and tokens without `exp` with 401.
-- `req.currentUser` is typed by a global augmentation in [`auth.interface.ts`](../src/features/auth/interfaces/auth.interface.ts) (`AuthPayload`).
+- `req.currentUser` is typed by a global augmentation in [`auth.interface.ts`](../api/src/features/auth/interfaces/auth.interface.ts) (`AuthPayload`).
 - Signout sets `req.session = null`.
 - `checkAuthentication` on each protected route is a second check; `verifyUser` has already thrown if there is no valid token.
 
 ## 2.3 Validation
 
-[`@joiValidation(schema)`](../src/shared/globals/decorators/joi-validation.decorators.ts) is a method decorator. It wraps the handler and validates **`req.body` only**. Params and query are not validated. On failure it throws `JoiRequestValidationError(details[0].message)` → 400.
+[`@joiValidation(schema)`](../api/src/shared/globals/decorators/joi-validation.decorators.ts) is a method decorator. It wraps the handler and validates **`req.body` only**. Params and query are not validated. On failure it throws `JoiRequestValidationError(details[0].message)` → 400.
 
 ```ts
 export class Create {
@@ -76,7 +76,7 @@ export class Create {
 
 ## 2.4 Error handling
 
-Error classes live in [`error-handler.ts`](../src/shared/globals/helpers/error-handler.ts):
+Error classes live in [`error-handler.ts`](../api/src/shared/globals/helpers/error-handler.ts):
 
 | Class | HTTP status |
 |---|---|

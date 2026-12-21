@@ -1,8 +1,8 @@
-# Local development dependencies for RefChatBackend.
+# Local development dependencies for RefChatBackend (the backend in ./api, a future UI app in ./ui).
 #
 #   docker compose up -d                    # MongoDB + Redis + Mailpit + Openinary + Kong gateway
 #   docker compose --profile tools up -d    # + Mongo Express and Redis Commander UIs
-#   docker compose --profile app up -d --build   # + the backend itself, built from ./Dockerfile (make app-up)
+#   docker compose --profile app up -d --build   # + the backend itself, built from ./api/Dockerfile (make app-up)
 #   make up  (= make app-up-split)          # + the backend, with its queue workers in a container of their own
 #   make monitoring-up                      # + Prometheus (:9090) and Grafana (:3001): the gateway and API dashboard
 #   docker compose down                     # stop; data stays in ./.data
@@ -25,7 +25,11 @@
 # when it runs (make app-up), otherwise port 5000 of the host (npm run dev). Admin API on
 # http://localhost:8001 and metrics on http://localhost:8100/metrics, both local only.
 #
-# Matching .env values when the app runs on the host (npm run dev):
+# The backend's settings are in api/.env. Compose fills ${...} values (GATEWAY_API_URL, CLIENT_URL,
+# OPS_PASSWORD, ...) from it only when given `--env-file api/.env`, as the make targets do; plain
+# `docker compose` falls back to the defaults below.
+#
+# Matching api/.env values when the app runs on the host (npm run dev in api/):
 #   DATABASE_URL=mongodb://admin:YH2xFchzgufv@localhost:27017/chat-backend?authSource=admin
 #   REDIS_HOST=redis://admin:YH2xFchzgufv@localhost:6379
 #   SMTP_HOST=localhost  SMTP_PORT=1025   (inbox UI: http://localhost:8025)
@@ -34,7 +38,7 @@
 
 name: refchat
 
-# Settings shared by the backend containers (api, worker): .env, with the service addresses
+# Settings shared by the backend containers (api, worker): api/.env, with the service addresses
 # switched to the containers.
 x-backend-environment: &backend-environment
   DATABASE_URL: mongodb://admin:YH2xFchzgufv@mongodb:27017/chat-backend?authSource=admin
@@ -129,7 +133,7 @@ services:
   # Image and video storage (replaces Cloudinary). Dashboard: http://localhost:4000 (media browser,
   # API keys, queue). Uploads: POST http://localhost:4000/api/upload; files are served at
   # http://localhost:4000/t/<path>. On its very first start it prints an API key once:
-  # `make openinary-key` copies it into .env as OPENINARY_API_KEY, `make openinary-key-renew` replaces it.
+  # `make openinary-key` copies it into api/.env as OPENINARY_API_KEY, `make openinary-key-renew` replaces it.
   openinary:
     # The full image: web dashboard at the root, the API under /api, public media under /t.
     image: openinary/openinary:v0.12.3
@@ -196,7 +200,7 @@ services:
       KONG_ADMIN_ERROR_LOG: /dev/stderr
       # Re-resolve hostnames every 5 s, so a recreated api container (new IP) is found again.
       KONG_DNS_VALID_TTL: 5
-      # Filled into gateway/kong.yml at start. GATEWAY_API_URL in .env fixes the API's address;
+      # Filled into gateway/kong.yml at start. GATEWAY_API_URL in api/.env fixes the API's address;
       # empty, the entrypoint picks the api container when it runs, else port 5000 of the host.
       REFCHAT_API_URL: ${GATEWAY_API_URL:-}
       REFCHAT_CLIENT_URL: ${CLIENT_URL:-http://localhost:3000}
@@ -227,12 +231,12 @@ services:
       timeout: 5s
       retries: 5
 
-  # The backend (API, Socket.IO and the queue workers) built from ./Dockerfile: start it with
-  # `make app-up`. It takes .env, with the service addresses switched to the containers. Kong reaches
+  # The backend (API, Socket.IO and the queue workers) built from ./api/Dockerfile: start it with
+  # `make app-up`. It takes api/.env, with the service addresses switched to the containers. Kong reaches
   # it over the compose network; port 5000 is published on localhost only, for the ops pages
   # (/queues, /metrics) and the seeder, so `npm run dev` can't run at the same time.
   api:
-    build: .
+    build: ./api
     image: refchat-api:local
     container_name: refchat-api
     profiles: ['app']
@@ -240,10 +244,10 @@ services:
     restart: unless-stopped
     ports:
       - '127.0.0.1:5000:5000'
-    env_file: .env
+    env_file: api/.env
     environment:
       <<: *backend-environment
-      # Run the queue workers in this process: RUN_WORKERS from .env (default true). `make app-up-split`
+      # Run the queue workers in this process: RUN_WORKERS from api/.env (default true). `make app-up-split`
       # sets API_RUN_WORKERS=false, so that the worker container runs them alone.
       RUN_WORKERS: ${API_RUN_WORKERS:-${RUN_WORKERS:-true}}
     depends_on: *backend-depends-on
@@ -254,18 +258,18 @@ services:
       retries: 5
       start_period: 60s
 
-  # The queue workers alone (src/worker.ts), from the api image: `make app-up-split` starts it with an
+  # The queue workers alone (api/src/worker.ts), from the api image: `make app-up-split` starts it with an
   # api container that only enqueues jobs. No HTTP or Socket.IO server: jobs notify users through Redis.
   # Several can run (docker compose --profile workers up -d --scale worker=3); BullMQ gives each job to one.
   worker:
-    build: .
+    build: ./api
     image: refchat-api:local
     container_name: refchat-worker
     profiles: ['workers']
     init: true
     restart: unless-stopped
     command: ['node', 'build/src/worker.js']
-    env_file: .env
+    env_file: api/.env
     environment: *backend-environment
     depends_on: *backend-depends-on
 

@@ -4,7 +4,7 @@
 
 Redis has three roles in this project:
 
-1. **Application cache and primary hot store.** This page covers it. The code is in [`src/shared/services/redis/`](../src/shared/services/redis).
+1. **Application cache and primary hot store.** This page covers it. The code is in [`api/src/shared/services/redis/`](../api/src/shared/services/redis).
 2. **BullMQ queue backend** (`bullmq:*` keys). See [05-queues-and-workers.md](05-queues-and-workers.md).
 3. **Socket.IO adapter pub/sub.** See [06-realtime-sockets.md](06-realtime-sockets.md).
 
@@ -87,7 +87,7 @@ classDiagram
     BaseCache <|-- MessageCache
 ```
 
-**Connection model.** Every cache class uses **one shared client** per process, `redisClient` in [`base.cache.ts`](../src/shared/services/redis/base.cache.ts), however many instances are created (for example 13× `new UserCache()`). It is connected once at startup by [`redisConnection.connect()`](../src/shared/services/redis/redis.connection.ts) before the server listens, and closed on shutdown after the queues. While it reconnects, node-redis queues commands in memory. Cache methods never connect the client themselves. Other Redis connections: BullMQ's ioredis connections (about 30 per process) and the Socket.IO adapter's pub/sub pair. Every method wraps errors as `ServerError` (HTTP 503).
+**Connection model.** Every cache class uses **one shared client** per process, `redisClient` in [`base.cache.ts`](../api/src/shared/services/redis/base.cache.ts), however many instances are created (for example 13× `new UserCache()`). It is connected once at startup by [`redisConnection.connect()`](../api/src/shared/services/redis/redis.connection.ts) before the server listens, and closed on shutdown after the queues. While it reconnects, node-redis queues commands in memory. Cache methods never connect the client themselves. Other Redis connections: BullMQ's ioredis connections (about 30 per process) and the Socket.IO adapter's pub/sub pair. Every method wraps errors as `ServerError` (HTTP 503).
 
 ## 4.2 Key schema
 
@@ -139,7 +139,7 @@ flowchart LR
 | `messages:{conversationId}` | LIST | `addChatMessageToCache` (RPUSH, chronological) | messages; updates use LSET by index | JSON `IMessageData` |
 | `chatUsers` | LIST | add/remove chat users | — | JSON `IChatUsers` ("who has whose chat window open"); each change is sent only to the pair's two users |
 | `users:inBlocks` | SET | block (`updateBlockedUserPropInCache`, in its Lua script) | `user online` broadcasts and `update post` events (`usersInBlocks`, `SMISMEMBER`) | ids of users who are or were in a block; never pruned |
-| `cache:complete` | STRING | the cache rebuild ([`cache-rebuild.ts`](../src/shared/services/redis/cache-rebuild.ts)) | API startup, and every 15 s | Marker: the cache holds everything in Mongo (time of the last rebuild). Missing → rebuild ([§4.5](#45-consistency-model)) |
+| `cache:complete` | STRING | the cache rebuild ([`cache-rebuild.ts`](../api/src/shared/services/redis/cache-rebuild.ts)) | API startup, and every 15 s | Marker: the cache holds everything in Mongo (time of the last rebuild). Missing → rebuild ([§4.5](#45-consistency-model)) |
 | `cache:rebuild:lock` | STRING, TTL 30 min | the cache rebuild | other API processes at startup | The process rebuilding the cache (`SET NX`); the others wait |
 | `{presence}:online` | ZSET | `PresenceCache` (socket `setup` / `disconnect`, sweeps) | `user online` broadcasts | member `userId`, score = connected sockets across all processes; removed at 0 |
 | `{presence}:instances` | SET | `PresenceCache.heartbeat` | sweeps | ids (`host:pid:uuid`) of the API processes tracking sockets |
@@ -149,7 +149,7 @@ flowchart LR
 ## 4.3 Serialization rules
 
 - Hash values are strings. Writers do `` `${value}` `` for scalars and `JSON.stringify` for objects and arrays.
-- Readers run each field through [`Helpers.parseJson`](../src/shared/globals/helpers/helpers.ts). It returns the parsed value if the string is valid JSON and the raw string otherwise, so `"12"` becomes `12` and `"true"` becomes `true`. A user whose `work` is `"123"` gets back the number `123`.
+- Readers run each field through [`Helpers.parseJson`](../api/src/shared/globals/helpers/helpers.ts). It returns the parsed value if the string is valid JSON and the raw string otherwise, so `"12"` becomes `12` and `"true"` becomes `true`. A user whose `work` is `"123"` gets back the number `123`.
 - `updateSingleUserItemInCache` **always** `JSON.stringify`s the value. A string `"Acme"` is stored as `"\"Acme\""`, which `parseJson` turns back into `Acme`. Keep this in mind if you write to hashes directly.
 - `createdAt` is stored as `Date#toString()` and turned back into a `Date` on read.
 
@@ -181,11 +181,11 @@ Both paths return at most `PAGE_SIZE` items per page (10 posts, 12 users), and p
 ## 4.5 Consistency model
 
 - Redis is written **synchronously** during the request; Mongo is written **asynchronously** by workers.
-- Reads trust a non-empty cache list, so a cache that lost data would serve only what was written after the loss. The marker key `cache:complete` says the cache is whole. [`cache-rebuild.ts`](../src/shared/services/redis/cache-rebuild.ts) handles a lost cache:
+- Reads trust a non-empty cache list, so a cache that lost data would serve only what was written after the loss. The marker key `cache:complete` says the cache is whole. [`cache-rebuild.ts`](../api/src/shared/services/redis/cache-rebuild.ts) handles a lost cache:
   - **At startup** an API process runs `ensureCacheComplete` after starting its workers and before it serves. With no marker (a new or flushed Redis), one process takes `cache:rebuild:lock` and the others wait for it. It waits up to 2 minutes for queued jobs to reach Mongo, deletes the cache keys (never `bullmq:*`, `{presence}:*` or the markers), and rebuilds them from Mongo in the formats of the cache classes (`userCacheFields`, `postCacheFields`). The rebuild covers users, the feed and posts, comments, reactions (not removal markers), follows, chat lists and messages, and `users:inBlocks`. It then sets the marker. Not rebuilt: `chatUsers` (open chat windows, only in Redis) and `reactionVersions:*` (a new change gets a newer version anyway). Counters come from the Mongo documents.
   - **While running**, each API process checks the marker every 15 s. If it is gone, the process shuts down outside development, and its restart rebuilds the cache; in development it logs an error. Writes made in those seconds can be missing from the rebuilt lists or appear twice there until the next rebuild.
   - To rebuild on purpose, delete `cache:complete` and restart the API.
-- The rebuild cannot bring back queued jobs that Redis lost, and an evicting Redis drops keys without notice. So Redis must persist its data (AOF or RDB snapshots) and use `maxmemory-policy noeviction`. At startup `checkRedisPersistence` ([`redis-persistence.ts`](../src/shared/services/redis/redis-persistence.ts)) reads `INFO` and `CONFIG GET save`, and refuses to start when neither is on or keys are evicted. When `CONFIG` is not allowed (many managed services), AOF must show in `INFO`, or `REDIS_PERSISTENCE_CHECK=warn` turns the refusal into a warning ([10-configuration-and-deployment.md §10.1](10-configuration-and-deployment.md#101-environment-variables)). In development it only warns.
+- The rebuild cannot bring back queued jobs that Redis lost, and an evicting Redis drops keys without notice. So Redis must persist its data (AOF or RDB snapshots) and use `maxmemory-policy noeviction`. At startup `checkRedisPersistence` ([`redis-persistence.ts`](../api/src/shared/services/redis/redis-persistence.ts)) reads `INFO` and `CONFIG GET save`, and refuses to start when neither is on or keys are evicted. When `CONFIG` is not allowed (many managed services), AOF must show in `INFO`, or `REDIS_PERSISTENCE_CHECK=warn` turns the refusal into a warning ([10-configuration-and-deployment.md §10.1](10-configuration-and-deployment.md#101-environment-variables)). In development it only warns.
 - Counters (`postsCount`, `followersCount`, `commentsCount`, `reactions`) are maintained separately in Redis and Mongo and can drift.
 - Reaction counters are computed on the server in both stores: Redis adjusts the stored counts by the user's old and new reaction, Mongo uses `$inc` with the type found in the `Reaction` collection.
 

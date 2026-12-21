@@ -1,16 +1,16 @@
 # Feature: Images
 
-[Index](../README.md) · [API reference](../07-api-reference.md#images) · Source: [`src/features/images`](../../src/features/images)
+[Index](../README.md) · [API reference](../07-api-reference.md#images) · Source: [`api/src/features/images`](../../api/src/features/images)
 
 | Part | Files |
 |---|---|
-| Routes | [`imageRoutes.ts`](../../src/features/images/routes/imageRoutes.ts) |
-| Controllers | [`add-image.ts`](../../src/features/images/controllers/add-image.ts), [`delete-image.ts`](../../src/features/images/controllers/delete-image.ts), [`get-images.ts`](../../src/features/images/controllers/get-images.ts) |
-| Schemes | [`images.ts`](../../src/features/images/schemes/images.ts) |
-| Model | [`image.schema.ts`](../../src/features/images/models/image.schema.ts) |
-| Interfaces | [`image.interface.ts`](../../src/features/images/interfaces/image.interface.ts) (`IFileImageDocument`, `IFileImageJobData`, `IBgUploadResponse`) |
-| Services | [`image.service.ts`](../../src/shared/services/db/image.service.ts), [`image.queue.ts`](../../src/shared/services/queues/image.queue.ts), [`image.worker.ts`](../../src/shared/workers/image.worker.ts), [`media-upload.ts`](../../src/shared/globals/helpers/media-upload.ts), [`media-url.ts`](../../src/shared/globals/helpers/media-url.ts) |
-| Socket | [`sockets/image.ts`](../../src/shared/sockets/image.ts) |
+| Routes | [`imageRoutes.ts`](../../api/src/features/images/routes/imageRoutes.ts) |
+| Controllers | [`add-image.ts`](../../api/src/features/images/controllers/add-image.ts), [`delete-image.ts`](../../api/src/features/images/controllers/delete-image.ts), [`get-images.ts`](../../api/src/features/images/controllers/get-images.ts) |
+| Schemes | [`images.ts`](../../api/src/features/images/schemes/images.ts) |
+| Model | [`image.schema.ts`](../../api/src/features/images/models/image.schema.ts) |
+| Interfaces | [`image.interface.ts`](../../api/src/features/images/interfaces/image.interface.ts) (`IFileImageDocument`, `IFileImageJobData`, `IBgUploadResponse`) |
+| Services | [`image.service.ts`](../../api/src/shared/services/db/image.service.ts), [`image.queue.ts`](../../api/src/shared/services/queues/image.queue.ts), [`image.worker.ts`](../../api/src/shared/workers/image.worker.ts), [`media-upload.ts`](../../api/src/shared/globals/helpers/media-upload.ts), [`media-url.ts`](../../api/src/shared/globals/helpers/media-url.ts) |
+| Socket | [`sockets/image.ts`](../../api/src/shared/sockets/image.ts) |
 
 The `Image` collection is a per-user **gallery**. It records every profile picture, background image and post image a user uploads. A post image carries the `postId` of its post (one record per post and image, an upsert, so a retried job adds none), and others see it only while they may see that post ([privacy](../12-privacy-and-blocking.md)). Images have no Redis cache; `GET /images/:userId` reads Mongo, and the posts' privacy from the post cache first.
 

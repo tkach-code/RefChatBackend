@@ -1,0 +1,9 @@
+# Build context: api/. Only package*.json, tsconfig.json, tools/ and src/ go into the image (see Dockerfile).
+.env
+.env.*
+node_modules
+build
+coverage
+logs
+*.log
+endpoints

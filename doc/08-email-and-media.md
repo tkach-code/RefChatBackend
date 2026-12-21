@@ -13,7 +13,7 @@ flowchart LR
     mt --> mp["nodemailer → Mailpit<br/>SMTP_HOST:SMTP_PORT"]
 ```
 
-- Transport: [`src/shared/services/emails/mail.transport.ts`](../src/shared/services/emails/mail.transport.ts). The sender name is `RefChatBackend App <SENDER_EMAIL>`.
+- Transport: [`api/src/shared/services/emails/mail.transport.ts`](../api/src/shared/services/emails/mail.transport.ts). The sender name is `RefChatBackend App <SENDER_EMAIL>`.
 - The template is rendered **before** enqueueing. The job carries the final HTML.
 - Every environment sends email to [Mailpit](https://mailpit.axllent.org/) over plain SMTP (no auth, no TLS) at `SMTP_HOST`/`SMTP_PORT` (default `localhost:1025`). No email reaches a real inbox.
 - Locally, `docker compose up -d` starts Mailpit; open http://localhost:8025 (login `admin` / `YH2xFchzgufv`) to see the emails. On a deployed server, point `SMTP_HOST` at a Mailpit instance it can reach.
@@ -23,16 +23,16 @@ flowchart LR
 
 | Template | Files | Used by |
 |---|---|---|
-| Forgot password (reset link `CLIENT_URL/reset-password?token=…`) | [`forgot-password-template.ts`](../src/shared/services/emails/templates/forgot-password/forgot-password-template.ts) + `.ejs` | `POST /forgot-password` |
-| Password reset confirmation (username, email, IP, date) | [`reset-password-template.ts`](../src/shared/services/emails/templates/reset-password/reset-password-template.ts) + `.ejs` | reset-password, change-password |
-| Generic notification (username, header, message) | [`notification-template.ts`](../src/shared/services/emails/templates/notifications/notification-template.ts) + [`notification.ejs`](../src/shared/services/emails/templates/notifications/notification.ejs) | comment, reaction, follow, direct message |
+| Forgot password (reset link `CLIENT_URL/reset-password?token=…`) | [`forgot-password-template.ts`](../api/src/shared/services/emails/templates/forgot-password/forgot-password-template.ts) + `.ejs` | `POST /forgot-password` |
+| Password reset confirmation (username, email, IP, date) | [`reset-password-template.ts`](../api/src/shared/services/emails/templates/reset-password/reset-password-template.ts) + `.ejs` | reset-password, change-password |
+| Generic notification (username, header, message) | [`notification-template.ts`](../api/src/shared/services/emails/templates/notifications/notification-template.ts) + [`notification.ejs`](../api/src/shared/services/emails/templates/notifications/notification.ejs) | comment, reaction, follow, direct message |
 
-Templates are read with `fs.readFileSync(__dirname + '/x.ejs')`. `tsc` emits only `.js`, so `npm run build` ends with [`tools/copy-assets.js`](../tools/copy-assets.js), which copies every `.ejs` under `src/` to the same path under `build/src/`. A new runtime file type (not `.ts`) must be added to `ASSET_EXTENSIONS` there.
+Templates are read with `fs.readFileSync(__dirname + '/x.ejs')`. `tsc` emits only `.js`, so `npm run build` ends with [`api/tools/copy-assets.js`](../api/tools/copy-assets.js), which copies every `.ejs` under `api/src/` to the same path under `api/build/src/`. A new runtime file type (not `.ts`) must be added to `ASSET_EXTENSIONS` there.
 
 ### Adding a new email
 
 1. Add an `.ejs` file and a small renderer class next to the existing ones (or reuse `notificationTemplate`).
-2. Register a job name in [`email.queue.ts`](../src/shared/services/queues/email.queue.ts): `this.processJob('myEmail', 5, emailWorker.addNotificationEmail)`.
+2. Register a job name in [`email.queue.ts`](../api/src/shared/services/queues/email.queue.ts): `this.processJob('myEmail', 5, emailWorker.addNotificationEmail)`.
 3. Enqueue it: `emailQueue.addEmailJob('myEmail', { receiverEmail, template, subject })`.
 
 ## 8.2 Media (Openinary)
@@ -41,8 +41,8 @@ Images and videos are stored in a self-hosted [Openinary](https://github.com/ope
 
 Helpers:
 
-- [`media-upload.ts`](../src/shared/globals/helpers/media-upload.ts): `uploadImage(file, folder)` and `uploadVideo(file, folder)` post the file to `POST {OPENINARY_URL}/upload` (multipart, `Authorization: Bearer {OPENINARY_API_KEY}`) and resolve with `IMediaUploadResult { publicId, version, url }`.
-- [`media-url.ts`](../src/shared/globals/helpers/media-url.ts): `mediaUrl(publicId)` builds `{OPENINARY_PUBLIC_URL}/t/{publicId}`; `publicIdFromUrl(url)` does the reverse for our own URLs (dropping a transformation segment and query string) and returns `undefined` for any other host; `mediaVersion()` is the current time in seconds.
+- [`media-upload.ts`](../api/src/shared/globals/helpers/media-upload.ts): `uploadImage(file, folder)` and `uploadVideo(file, folder)` post the file to `POST {OPENINARY_URL}/upload` (multipart, `Authorization: Bearer {OPENINARY_API_KEY}`) and resolve with `IMediaUploadResult { publicId, version, url }`.
+- [`media-url.ts`](../api/src/shared/globals/helpers/media-url.ts): `mediaUrl(publicId)` builds `{OPENINARY_PUBLIC_URL}/t/{publicId}`; `publicIdFromUrl(url)` does the reverse for our own URLs (dropping a transformation segment and query string) and returns `undefined` for any other host; `mediaVersion()` is the current time in seconds.
 
 Rules:
 
@@ -66,7 +66,7 @@ Clients build a media URL from an id as `{OPENINARY_PUBLIC_URL}/t/{imgId}` (the 
 
 ### Deleting files
 
-The delete workers remove a file from Openinary (`DELETE /storage/{path}`, [`deleteMedia`](../src/shared/globals/helpers/media-upload.ts)) after the Mongo records are gone, through [`mediaService.deleteIfUnused`](../src/shared/services/db/media.service.ts):
+The delete workers remove a file from Openinary (`DELETE /storage/{path}`, [`deleteMedia`](../api/src/shared/globals/helpers/media-upload.ts)) after the Mongo records are gone, through [`mediaService.deleteIfUnused`](../api/src/shared/services/db/media.service.ts):
 
 - Only when no Post (`imgId`/`videoId`), Image (`imgId`/`bgImageId`) or User (`bgImageId`, `profilePicture` URL) still points to the path. A post image is also a gallery `Image`, so it stays until both are deleted.
 - Only paths this app created (`<folder>/<uuid>.<ext>`). Openinary deletes folders recursively, so anything else is refused.
@@ -74,7 +74,7 @@ The delete workers remove a file from Openinary (`DELETE /storage/{path}`, [`del
 
 ### Getting an API key
 
-On its very first start (empty `.data/openinary/data`), Openinary creates the admin account and an API key from the `OPENINARY_ADMIN_*` and `OPENINARY_GENERATE_API_KEY` settings in `docker-compose.yml`, and prints the key once in its log. [`tools/openinary-key.js`](../tools/openinary-key.js) keeps a working key in `.env`:
+On its very first start (empty `.data/openinary/data`), Openinary creates the admin account and an API key from the `OPENINARY_ADMIN_*` and `OPENINARY_GENERATE_API_KEY` settings in `docker-compose.yml`, and prints the key once in its log. [`tools/openinary-key.js`](../tools/openinary-key.js) keeps a working key in `api/.env`:
 
 | Command | Does |
 |---|---|
@@ -82,7 +82,7 @@ On its very first start (empty `.data/openinary/data`), Openinary creates the ad
 | `make openinary-key-renew` | Creates a new key with the current one (`POST /api/api-keys/create`) and saves it. Keys expire after a year. The old key stays valid until it expires; restart the backend (`make up`, or `make dev` again) so it reads the new one |
 
 - **Dashboard:** http://localhost:4000, sign in with `admin@refchat.local` / `YH2xFchzgufv`: browse the media, manage API keys (create, revoke), see the video queue.
-- **No working key** (expired, or the log no longer has it): create one in the dashboard under API keys and put it into `.env`, or remove `.data/openinary/data` and run `make up` so Openinary starts fresh and prints a new one (the command prints these steps).
+- **No working key** (expired, or the log no longer has it): create one in the dashboard under API keys and put it into `api/.env`, or remove `.data/openinary/data` and run `make up` so Openinary starts fresh and prints a new one (the command prints these steps).
 - The admin settings apply only on the first start: changing them later changes nothing. Change the password in the dashboard instead.
 - The app logs a warning at startup when `OPENINARY_API_KEY` is empty.
 

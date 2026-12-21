@@ -3733,7 +3733,7 @@
       "id": 51,
       "type": "stat",
       "title": "Scrape",
-      "description": "Is Prometheus reaching the API's /metrics? DOWN when the API isn't running, or when OPS_PASSWORD in .env doesn't match the one the API uses.",
+      "description": "Is Prometheus reaching the API's /metrics? DOWN when the API isn't running, or when OPS_PASSWORD in api/.env doesn't match the one the API uses.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"

@@ -1,16 +1,16 @@
 # Feature: Notifications
 
-[Index](../README.md) · [API reference](../07-api-reference.md#notifications) · Source: [`src/features/notifications`](../../src/features/notifications)
+[Index](../README.md) · [API reference](../07-api-reference.md#notifications) · Source: [`api/src/features/notifications`](../../api/src/features/notifications)
 
 | Part | Files |
 |---|---|
-| Routes | [`notificationRoutes.ts`](../../src/features/notifications/routes/notificationRoutes.ts) |
-| Controllers | [`get-notifications.ts`](../../src/features/notifications/controllers/get-notifications.ts), [`update-notification.ts`](../../src/features/notifications/controllers/update-notification.ts), [`delete-notification.ts`](../../src/features/notifications/controllers/delete-notification.ts) |
-| Model | [`notification.schema.ts`](../../src/features/notifications/models/notification.schema.ts) (`insertNotification` instance method); [`notification.service.ts`](../../src/shared/services/db/notification.service.ts) `insertNotificationOnce` (used by the comment and reaction jobs, safe to retry) |
-| Interfaces | [`notification.interface.ts`](../../src/features/notifications/interfaces/notification.interface.ts) (`INotificationDocument`, `INotification`, `INotificationJobData`, `INotificationTemplate`) |
-| Services | [`notification.service.ts`](../../src/shared/services/db/notification.service.ts), [`notification.queue.ts`](../../src/shared/services/queues/notification.queue.ts), [`notification.worker.ts`](../../src/shared/workers/notification.worker.ts) |
-| Socket | [`sockets/notification.ts`](../../src/shared/sockets/notification.ts) |
-| Email template | [`notification-template.ts`](../../src/shared/services/emails/templates/notifications/notification-template.ts) |
+| Routes | [`notificationRoutes.ts`](../../api/src/features/notifications/routes/notificationRoutes.ts) |
+| Controllers | [`get-notifications.ts`](../../api/src/features/notifications/controllers/get-notifications.ts), [`update-notification.ts`](../../api/src/features/notifications/controllers/update-notification.ts), [`delete-notification.ts`](../../api/src/features/notifications/controllers/delete-notification.ts) |
+| Model | [`notification.schema.ts`](../../api/src/features/notifications/models/notification.schema.ts) (`insertNotification` instance method); [`notification.service.ts`](../../api/src/shared/services/db/notification.service.ts) `insertNotificationOnce` (used by the comment and reaction jobs, safe to retry) |
+| Interfaces | [`notification.interface.ts`](../../api/src/features/notifications/interfaces/notification.interface.ts) (`INotificationDocument`, `INotification`, `INotificationJobData`, `INotificationTemplate`) |
+| Services | [`notification.service.ts`](../../api/src/shared/services/db/notification.service.ts), [`notification.queue.ts`](../../api/src/shared/services/queues/notification.queue.ts), [`notification.worker.ts`](../../api/src/shared/workers/notification.worker.ts) |
+| Socket | [`sockets/notification.ts`](../../api/src/shared/sockets/notification.ts) |
+| Email template | [`notification-template.ts`](../../api/src/shared/services/emails/templates/notifications/notification-template.ts) |
 
 ## Where notifications come from
 
@@ -18,10 +18,10 @@ This feature only reads, marks and deletes notifications. They are **created ins
 
 | Trigger | Service | `notificationType` | `entityId` | `createdItemId` | Setting checked | Email job |
 |---|---|---|---|---|---|---|
-| Comment on a post | [`commentService.addCommentToDB`](../../src/shared/services/db/comment.service.ts) | `comment` | postId | commentId | `notifications.comments` | `commentsEmail` |
-| Reaction on a post | [`reactionService.addReactionDataToDB`](../../src/shared/services/db/reaction.service.ts) | `reactions` | postId | reactionId | `notifications.reactions` | `reactionsEmail` |
-| New follower | [`followerService.addFollowerToDB`](../../src/shared/services/db/follower.service.ts) | `follows` | follower's userId | Follower doc id | `notifications.follows` | `followersEmail` |
-| Direct message | [`add-chat-message.ts`](../../src/features/chat/controllers/add-chat-message.ts) | — (no document) | — | — | `notifications.messages` | `directMessageEmail` |
+| Comment on a post | [`commentService.addCommentToDB`](../../api/src/shared/services/db/comment.service.ts) | `comment` | postId | commentId | `notifications.comments` | `commentsEmail` |
+| Reaction on a post | [`reactionService.addReactionDataToDB`](../../api/src/shared/services/db/reaction.service.ts) | `reactions` | postId | reactionId | `notifications.reactions` | `reactionsEmail` |
+| New follower | [`followerService.addFollowerToDB`](../../api/src/shared/services/db/follower.service.ts) | `follows` | follower's userId | Follower doc id | `notifications.follows` | `followersEmail` |
+| Direct message | [`add-chat-message.ts`](../../api/src/features/chat/controllers/add-chat-message.ts) | — (no document) | — | — | `notifications.messages` | `directMessageEmail` |
 
 The common flow is shown in [queues §5.5](../05-queues-and-workers.md#55-notification-fan-out-from-workers).
 

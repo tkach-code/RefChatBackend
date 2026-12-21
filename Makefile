@@ -1,4 +1,5 @@
 # RefChatBackend developer commands. Run `make` or `make help` to list them.
+# The backend (npm project) lives in api/, a future UI app in ui/; the Docker services stay at the root.
 
 # Works from bash/sh on Linux and macOS, and from PowerShell, cmd or Git Bash on Windows
 # (make then runs recipes with sh.exe if it is on PATH, otherwise cmd.exe). So recipes are
@@ -6,12 +7,16 @@
 # make functions or in `node`, which every developer of this project has.
 .DEFAULT_GOAL := help
 
-COMPOSE ?= docker compose
-NPM     ?= npm
+# The backend's settings: api/.env (also read by compose for ${...} values such as GATEWAY_API_URL)
+API_DIR := api
+API_ENV := $(API_DIR)/.env
+COMPOSE ?= docker compose $(if $(wildcard $(API_ENV)),--env-file $(API_ENV),)
+# npm scripts run in api/ (npm --prefix runs them there)
+NPM     ?= npm --prefix $(API_DIR)
 # Every compose profile, so that down/ps/logs cover the optional services too
 ALL_PROFILES := --profile tools --profile app --profile workers --profile monitoring
 
-# Single-test helpers: make test-file FILE=src/features/auth/controllers/test/signin.test.ts T="should throw"
+# Single-test helpers: make test-file FILE=api/src/features/auth/controllers/test/signin.test.ts T="should throw"
 FILE ?=
 T    ?=
 
@@ -22,22 +27,22 @@ help: ## Show this help
 ##@ Setup
 
 .PHONY: install
-install: ## Install npm dependencies
+install: ## Install the backend's npm dependencies (in api/)
 	$(NPM) install
 
 .PHONY: env
-env: ## Create .env from .env.development.example (keeps an existing .env)
-	@node -e "const fs = require('fs'); if (fs.existsSync('.env')) { console.log('.env already exists, leaving it as is'); } else { fs.copyFileSync('.env.development.example', '.env'); console.log('Created .env'); }"
+env: ## Create api/.env from api/.env.development.example (keeps an existing api/.env)
+	@node -e "const fs = require('fs'); if (fs.existsSync('$(API_ENV)')) { console.log('$(API_ENV) already exists, leaving it as is'); } else { fs.copyFileSync('$(API_DIR)/.env.development.example', '$(API_ENV)'); console.log('Created $(API_ENV)'); }"
 
 .PHONY: setup
-setup: install env up-deps openinary-key ## Install deps, create .env, start MongoDB/Redis/Mailpit/Openinary/Kong
+setup: install env up-deps openinary-key ## Install deps, create api/.env, start MongoDB/Redis/Mailpit/Openinary/Kong
 
 .PHONY: openinary-key
-openinary-key: ## Keep a working Openinary API key in .env (from Openinary's log on fresh data)
+openinary-key: ## Keep a working Openinary API key in api/.env (from Openinary's log on fresh data)
 	@node tools/openinary-key.js
 
 .PHONY: openinary-key-renew
-openinary-key-renew: ## Create a new Openinary API key (they expire after a year) and save it in .env
+openinary-key-renew: ## Create a new Openinary API key (they expire after a year) and save it in api/.env
 	@node tools/openinary-key.js --renew
 
 ##@ Run
@@ -51,7 +56,7 @@ dev-worker: ## Start the queue workers alone with tsx watch (run the API with RU
 	$(NPM) run dev:worker
 
 .PHONY: build
-build: ## Compile TypeScript to ./build
+build: ## Compile TypeScript to api/build
 	$(NPM) run build
 
 .PHONY: start
@@ -81,9 +86,9 @@ test: ## Run all tests with coverage
 	$(NPM) test
 
 .PHONY: test-file
-test-file: ## Run one test file: make test-file FILE=path [T="test name"]
-	$(if $(FILE),,$(error Usage: make test-file FILE=path/to/file.test.ts [T="test name"]))
-	npx cross-env NODE_OPTIONS=--experimental-vm-modules jest $(FILE) $(if $(T),-t "$(T)",) --forceExit
+test-file: ## Run one test file: make test-file FILE=path [T="test name"] (path from the root or from api/)
+	$(if $(FILE),,$(error Usage: make test-file FILE=api/src/path/to/file.test.ts [T="test name"]))
+	$(NPM) test -- $(FILE) $(if $(T),-t "$(T)",)
 
 .PHONY: typecheck
 typecheck: ## Type-check with TypeScript 7 (tests only transpile)
@@ -170,7 +175,7 @@ app-up: ## Build the backend image and start it with all services; Kong (:8000) 
 
 .PHONY: app-up-split
 app-up-split: ## Like app-up, but the queue workers run in a worker container of their own
-	npx cross-env API_RUN_WORKERS=false $(COMPOSE) --profile app --profile workers up -d --build
+	$(NPM) exec -- cross-env API_RUN_WORKERS=false $(COMPOSE) --profile app --profile workers up -d --build
 	$(COMPOSE) restart kong
 
 .PHONY: app-build
@@ -178,7 +183,7 @@ app-build: ## Build the backend image only
 	$(COMPOSE) --profile app build api
 
 .PHONY: app-restart
-app-restart: ## Recreate the backend container without rebuilding (rereads .env; in split mode, rerun app-up-split instead)
+app-restart: ## Recreate the backend container without rebuilding (rereads api/.env; in split mode, rerun app-up-split instead)
 	$(COMPOSE) --profile app up -d --force-recreate --no-deps api
 
 .PHONY: app-logs
@@ -193,5 +198,5 @@ app-down: ## Remove the backend containers; Kong goes back to the API on the hos
 ##@ Cleanup
 
 .PHONY: clean
-clean: ## Remove build output and coverage
-	@node -e "for (const dir of ['build', 'coverage']) require('fs').rmSync(dir, { recursive: true, force: true })"
+clean: ## Remove build output and coverage (api/build, api/coverage)
+	@node -e "for (const dir of ['build', 'coverage']) require('fs').rmSync('$(API_DIR)/' + dir, { recursive: true, force: true })"

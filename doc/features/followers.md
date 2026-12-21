@@ -1,16 +1,16 @@
 # Feature: Followers and blocking
 
-[Index](../README.md) · [API reference](../07-api-reference.md#followers-and-blocking) · Source: [`src/features/followers`](../../src/features/followers)
+[Index](../README.md) · [API reference](../07-api-reference.md#followers-and-blocking) · Source: [`api/src/features/followers`](../../api/src/features/followers)
 
 | Part | Files |
 |---|---|
-| Routes | [`followerRoutes.ts`](../../src/features/followers/routes/followerRoutes.ts) |
-| Controllers | [`follower-user.ts`](../../src/features/followers/controllers/follower-user.ts), [`unfollow-user.ts`](../../src/features/followers/controllers/unfollow-user.ts), [`get-followers.ts`](../../src/features/followers/controllers/get-followers.ts), [`block-user.ts`](../../src/features/followers/controllers/block-user.ts) |
-| Model | [`follower.schema.ts`](../../src/features/followers/models/follower.schema.ts) |
-| Interfaces | [`follower.interface.ts`](../../src/features/followers/interfaces/follower.interface.ts) (`IFollowerData`, `IFollowerJobData`, `IBlockedUserJobData`, `IFollowers`) |
-| Services | [`follower.service.ts`](../../src/shared/services/db/follower.service.ts), [`block-user.service.ts`](../../src/shared/services/db/block-user.service.ts), [`follower.cache.ts`](../../src/shared/services/redis/follower.cache.ts) |
-| Queues/workers | [`follower.queue.ts`](../../src/shared/services/queues/follower.queue.ts), [`follower.worker.ts`](../../src/shared/workers/follower.worker.ts) |
-| Socket | [`sockets/follower.ts`](../../src/shared/sockets/follower.ts) |
+| Routes | [`followerRoutes.ts`](../../api/src/features/followers/routes/followerRoutes.ts) |
+| Controllers | [`follower-user.ts`](../../api/src/features/followers/controllers/follower-user.ts), [`unfollow-user.ts`](../../api/src/features/followers/controllers/unfollow-user.ts), [`get-followers.ts`](../../api/src/features/followers/controllers/get-followers.ts), [`block-user.ts`](../../api/src/features/followers/controllers/block-user.ts) |
+| Model | [`follower.schema.ts`](../../api/src/features/followers/models/follower.schema.ts) |
+| Interfaces | [`follower.interface.ts`](../../api/src/features/followers/interfaces/follower.interface.ts) (`IFollowerData`, `IFollowerJobData`, `IBlockedUserJobData`, `IFollowers`) |
+| Services | [`follower.service.ts`](../../api/src/shared/services/db/follower.service.ts), [`block-user.service.ts`](../../api/src/shared/services/db/block-user.service.ts), [`follower.cache.ts`](../../api/src/shared/services/redis/follower.cache.ts) |
+| Queues/workers | [`follower.queue.ts`](../../api/src/shared/services/queues/follower.queue.ts), [`follower.worker.ts`](../../api/src/shared/workers/follower.worker.ts) |
+| Socket | [`sockets/follower.ts`](../../api/src/shared/sockets/follower.ts) |
 
 ## Terminology (read carefully)
 
@@ -53,7 +53,7 @@ Following a user you already follow, yourself, or a user across a block is refus
 
 ## Unfollow
 
-The follower is always the current user (the `:followerId` segment is ignored). `removeFollow(follower, followee)` in [`unfollow-user.ts`](../../src/features/followers/controllers/unfollow-user.ts) runs `followerCache.removeFollowInCache`, a Lua script that does `LREM` on both lists and lowers both counters only if the follow was there. It then queues `removeFollowerFromDB`, which lowers the Mongo counts only when it deleted the document. Both are safe to repeat, and block uses the same function. Clients emit the socket event `unfollow user`, which is rebroadcast as `remove follower`.
+The follower is always the current user (the `:followerId` segment is ignored). `removeFollow(follower, followee)` in [`unfollow-user.ts`](../../api/src/features/followers/controllers/unfollow-user.ts) runs `followerCache.removeFollowInCache`, a Lua script that does `LREM` on both lists and lowers both counters only if the follow was there. It then queues `removeFollowerFromDB`, which lowers the Mongo counts only when it deleted the document. Both are safe to repeat, and block uses the same function. Clients emit the socket event `unfollow user`, which is rebroadcast as `remove follower`.
 
 ## Lists
 

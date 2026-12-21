@@ -54,14 +54,14 @@ All feature code follows the same vertical layering. Controllers never use Mongo
 
 ```mermaid
 flowchart TB
-    subgraph features["src/features/(feature)"]
+    subgraph features["api/src/features/(feature)"]
         routes["routes/*Routes.ts<br/>Express Router"]
         controllers["controllers/*.ts<br/>class methods = handlers"]
         schemes["schemes/*.ts<br/>Joi schemas"]
         models["models/*.schema.ts<br/>Mongoose models"]
         interfaces["interfaces/*.ts<br/>TS types"]
     end
-    subgraph shared["src/shared"]
+    subgraph shared["api/src/shared"]
         globals["globals/<br/>authMiddleware · CustomError · @joiValidation · Helpers · uploads()"]
         caches["services/redis/<br/>*Cache extends BaseCache"]
         queues["services/queues/<br/>*Queue extends BaseQueue"]
@@ -87,26 +87,26 @@ flowchart TB
 
 | Layer | Location | Responsibility |
 |---|---|---|
-| Routes | [`src/routes.ts`](../src/routes.ts), `features/*/routes/` | Maps URL + method to a controller method. One router class per feature exposes `routes()`. |
+| Routes | [`api/src/routes.ts`](../api/src/routes.ts), `features/*/routes/` | Maps URL + method to a controller method. One router class per feature exposes `routes()`. |
 | Controllers | `features/*/controllers/` | Validate (decorator), build the domain object, write to the cache, emit socket events, enqueue a persistence job, respond. Reads use cache → DB fallback. |
 | Schemes | `features/*/schemes/` | Joi `ObjectSchema`s used by `@joiValidation`. |
-| Cache | [`src/shared/services/redis/`](../src/shared/services/redis) | All Redis access, with Redis-specific serialization. See [04-redis-cache.md](04-redis-cache.md). |
-| Queues | [`src/shared/services/queues/`](../src/shared/services/queues) | BullMQ queues; each registers its job names and processors (one worker per queue). See [05-queues-and-workers.md](05-queues-and-workers.md). |
-| Workers | [`src/shared/workers/`](../src/shared/workers) | Thin wrappers: take job data and call a DB service. |
-| DB services | [`src/shared/services/db/`](../src/shared/services/db) | All Mongoose queries and aggregations. They also create notifications and enqueue notification emails. |
+| Cache | [`api/src/shared/services/redis/`](../api/src/shared/services/redis) | All Redis access, with Redis-specific serialization. See [04-redis-cache.md](04-redis-cache.md). |
+| Queues | [`api/src/shared/services/queues/`](../api/src/shared/services/queues) | BullMQ queues; each registers its job names and processors (one worker per queue). See [05-queues-and-workers.md](05-queues-and-workers.md). |
+| Workers | [`api/src/shared/workers/`](../api/src/shared/workers) | Thin wrappers: take job data and call a DB service. |
+| DB services | [`api/src/shared/services/db/`](../api/src/shared/services/db) | All Mongoose queries and aggregations. They also create notifications and enqueue notification emails. |
 | Models | `features/*/models/` | Mongoose schemas. See [03-data-model.md](03-data-model.md). |
-| Sockets | [`src/shared/sockets/`](../src/shared/sockets) | Socket.IO listeners, plus module-level exported `Server` references that any module can `emit` on. See [06-realtime-sockets.md](06-realtime-sockets.md). |
+| Sockets | [`api/src/shared/sockets/`](../api/src/shared/sockets) | Socket.IO listeners, plus module-level exported `Server` references that any module can `emit` on. See [06-realtime-sockets.md](06-realtime-sockets.md). |
 
 ### Conventions you will see everywhere
 
 - **Singletons.** Services, workers, queues and routers are classes exported as one instance (`export const postService = new PostService()`). Cache classes are the exception: each module that needs one creates its own `new PostCache()` at the top of the file.
-- **Handlers are prototype methods.** Routes pass `SignUp.prototype.create` and similar, so `this` is **not** bound inside handlers. Controllers call their private helpers as `ClassName.prototype.helper(...)`, never `this.helper(...)`. Follow this pattern; see the comment in [`signup.ts`](../src/features/auth/controllers/signup.ts).
+- **Handlers are prototype methods.** Routes pass `SignUp.prototype.create` and similar, so `this` is **not** bound inside handlers. Controllers call their private helpers as `ClassName.prototype.helper(...)`, never `this.helper(...)`. Follow this pattern; see the comment in [`signup.ts`](../api/src/features/auth/controllers/signup.ts).
 - **IDs are made by the API, not by Mongo.** Controllers create `new ObjectId()` up front, so the cache, the socket event and the later DB insert share one `_id`.
-- **Errors are thrown, not passed to `next`.** Express 5 forwards errors thrown (or rejected) in async handlers to the global error handler in [`setupServer.ts`](../src/setupServer.ts).
+- **Errors are thrown, not passed to `next`.** Express 5 forwards errors thrown (or rejected) in async handlers to the global error handler in [`setupServer.ts`](../api/src/setupServer.ts).
 
 ## 1.4 Bootstrap sequence
 
-Entry point: [`src/app.ts`](../src/app.ts).
+Entry point: [`api/src/app.ts`](../api/src/app.ts).
 
 ```mermaid
 sequenceDiagram
@@ -144,18 +144,18 @@ sequenceDiagram
     Srv->>Srv: register socket handlers (post, follower, user, chat, notification, image)
 ```
 
-The server starts listening only after MongoDB and Redis are connected: the cache classes share one Redis client and do not connect it on demand. While Redis is unreachable at startup, the process waits and logs a `redisClient` error for each retry. It also waits until the cache is complete, rebuilding it from MongoDB when Redis lost it ([04-redis-cache.md §4.5](04-redis-cache.md#45-consistency-model)). The worker process ([`src/worker.ts`](../src/worker.ts)) runs the persistence check but not the rebuild: the rebuild waits for its jobs.
+The server starts listening only after MongoDB and Redis are connected: the cache classes share one Redis client and do not connect it on demand. While Redis is unreachable at startup, the process waits and logs a `redisClient` error for each retry. It also waits until the cache is complete, rebuilding it from MongoDB when Redis lost it ([04-redis-cache.md §4.5](04-redis-cache.md#45-consistency-model)). The worker process ([`api/src/worker.ts`](../api/src/worker.ts)) runs the persistence check but not the rebuild: the rebuild waits for its jobs.
 
 Notes:
 
-- **Importing a controller constructs its queue**, which registers the queue's job processors but starts nothing. `startWorkers()` then starts one BullMQ worker per queue, after MongoDB and Redis are connected. By default every API process is also a job worker; with `RUN_WORKERS=false` it only enqueues, and [`src/worker.ts`](../src/worker.ts) runs the workers in a process of its own (§1.5).
-- The HTTP port is hard-coded: `SERVER_PORT = 5000` in [`setupServer.ts`](../src/setupServer.ts).
+- **Importing a controller constructs its queue**, which registers the queue's job processors but starts nothing. `startWorkers()` then starts one BullMQ worker per queue, after MongoDB and Redis are connected. By default every API process is also a job worker; with `RUN_WORKERS=false` it only enqueues, and [`api/src/worker.ts`](../api/src/worker.ts) runs the workers in a process of its own (§1.5).
+- The HTTP port is hard-coded: `SERVER_PORT = 5000` in [`setupServer.ts`](../api/src/setupServer.ts).
 
 ## 1.5 Process model
 
 In production, `npm start` runs `pm2 start ./build/src/app.js -i 5`: a **cluster of 5 processes** per host. Several hosts can run behind a load balancer. No deployment is defined yet (see [10-configuration-and-deployment.md](10-configuration-and-deployment.md#103-deployment)).
 
-The queue workers run either **inside every API process** (the default) or in **separate worker processes**: start the API with `RUN_WORKERS=false` and run [`src/worker.ts`](../src/worker.ts) (`npm run start:worker`, or locally `make dev-worker`, or the `worker` container of `make app-up-split`) as many times as needed. A worker process connects MongoDB and Redis, imports every queue and starts its workers, but has no HTTP or Socket.IO server; notifications that jobs emit go through the Socket.IO Redis emitter to the API processes ([05-queues-and-workers.md §5.5](05-queues-and-workers.md#55-notification-fan-out-from-workers)). Heavy jobs (image uploads, emails) then don't compete with request handling.
+The queue workers run either **inside every API process** (the default) or in **separate worker processes**: start the API with `RUN_WORKERS=false` and run [`api/src/worker.ts`](../api/src/worker.ts) (`npm run start:worker`, or locally `make dev-worker`, or the `worker` container of `make app-up-split`) as many times as needed. A worker process connects MongoDB and Redis, imports every queue and starts its workers, but has no HTTP or Socket.IO server; notifications that jobs emit go through the Socket.IO Redis emitter to the API processes ([05-queues-and-workers.md §5.5](05-queues-and-workers.md#55-notification-fan-out-from-workers)). Heavy jobs (image uploads, emails) then don't compete with request handling.
 
 ```mermaid
 flowchart LR
@@ -184,40 +184,40 @@ What this means for development:
 
 Imports use aliases, not relative paths. They are defined **twice**, and both must stay in sync:
 
-- [`tsconfig.json`](../tsconfig.json) `compilerOptions.paths`, used by `tsc`, `tsx` (dev, reads them itself) and `tsc-alias` (build output),
-- [`jest.config.ts`](../jest.config.ts) `moduleNameMapper`, used by tests.
+- [`tsconfig.json`](../api/tsconfig.json) `compilerOptions.paths`, used by `tsc`, `tsx` (dev, reads them itself) and `tsc-alias` (build output),
+- [`jest.config.ts`](../api/jest.config.ts) `moduleNameMapper`, used by tests.
 
 | Alias | Path |
 |---|---|
-| `@auth/*` | `src/features/auth/*` |
-| `@user/*` | `src/features/user/*` |
-| `@post/*` | `src/features/post/*` |
-| `@reaction/*` | `src/features/reactions/*` |
-| `@comment/*` | `src/features/comments/*` |
-| `@follower/*` | `src/features/followers/*` |
-| `@notification/*` | `src/features/notifications/*` |
-| `@image/*` | `src/features/images/*` |
-| `@chat/*` | `src/features/chat/*` |
-| `@global/*` | `src/shared/globals/*` |
-| `@service/*` | `src/shared/services/*` |
-| `@socket/*` | `src/shared/sockets/*` |
-| `@worker/*` | `src/shared/workers/*` |
-| `@root/*` | `src/*` |
+| `@auth/*` | `api/src/features/auth/*` |
+| `@user/*` | `api/src/features/user/*` |
+| `@post/*` | `api/src/features/post/*` |
+| `@reaction/*` | `api/src/features/reactions/*` |
+| `@comment/*` | `api/src/features/comments/*` |
+| `@follower/*` | `api/src/features/followers/*` |
+| `@notification/*` | `api/src/features/notifications/*` |
+| `@image/*` | `api/src/features/images/*` |
+| `@chat/*` | `api/src/features/chat/*` |
+| `@global/*` | `api/src/shared/globals/*` |
+| `@service/*` | `api/src/shared/services/*` |
+| `@socket/*` | `api/src/shared/sockets/*` |
+| `@worker/*` | `api/src/shared/workers/*` |
+| `@root/*` | `api/src/*` |
 
 ## 1.7 Technology stack
 
 | Concern | Library | Where |
 |---|---|---|
-| HTTP | express 5, cors, helmet, hpp, compression, cookie-session | [`setupServer.ts`](../src/setupServer.ts) |
-| Auth | jose (HS256 JWT), bcryptjs | [`jwt.ts`](../src/shared/globals/helpers/jwt.ts), [`auth-middleware.ts`](../src/shared/globals/helpers/auth-middleware.ts), [`auth.schema.ts`](../src/features/auth/models/auth.schema.ts) |
-| Validation | joi | [`joi-validation.decorators.ts`](../src/shared/globals/decorators/joi-validation.decorators.ts) |
+| HTTP | express 5, cors, helmet, hpp, compression, cookie-session | [`setupServer.ts`](../api/src/setupServer.ts) |
+| Auth | jose (HS256 JWT), bcryptjs | [`jwt.ts`](../api/src/shared/globals/helpers/jwt.ts), [`auth-middleware.ts`](../api/src/shared/globals/helpers/auth-middleware.ts), [`auth.schema.ts`](../api/src/features/auth/models/auth.schema.ts) |
+| Validation | joi | [`joi-validation.decorators.ts`](../api/src/shared/globals/decorators/joi-validation.decorators.ts) |
 | DB | mongoose 9 | `features/*/models`, `shared/services/db` |
 | Cache | redis 6 (node-redis, RESP3) | `shared/services/redis` |
 | Queues | bullmq 6 (ioredis), @bull-board/api + @bull-board/express 9 | `shared/services/queues` |
-| Real-time | socket.io 4, @socket.io/redis-adapter | `shared/sockets`, [`setupServer.ts`](../src/setupServer.ts) |
-| Media | Openinary over `fetch` (no SDK) | [`media-upload.ts`](../src/shared/globals/helpers/media-upload.ts), [`media-url.ts`](../src/shared/globals/helpers/media-url.ts) |
+| Real-time | socket.io 4, @socket.io/redis-adapter | `shared/sockets`, [`setupServer.ts`](../api/src/setupServer.ts) |
+| Media | Openinary over `fetch` (no SDK) | [`media-upload.ts`](../api/src/shared/globals/helpers/media-upload.ts), [`media-url.ts`](../api/src/shared/globals/helpers/media-url.ts) |
 | Email | nodemailer, ejs | `shared/services/emails` |
 | Logging | bunyan (`config.createLogger(name)`) | everywhere |
-| Monitoring | @prometheus-io/client (Prometheus metrics) | `/metrics`, [`metrics.ts`](../src/shared/globals/helpers/metrics.ts) |
-| Tests | jest, @swc/jest | `features/*/controllers/test`, `src/mocks` |
-| Runtime | pm2 (cluster), tsx watch (dev) | `package.json` scripts |
+| Monitoring | @prometheus-io/client (Prometheus metrics) | `/metrics`, [`metrics.ts`](../api/src/shared/globals/helpers/metrics.ts) |
+| Tests | jest, @swc/jest | `features/*/controllers/test`, `api/src/mocks` |
+| Runtime | pm2 (cluster), tsx watch (dev) | `api/package.json` scripts |

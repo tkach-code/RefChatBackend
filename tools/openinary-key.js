@@ -1,18 +1,22 @@
-// Keeps a working Openinary API key in .env (OPENINARY_API_KEY).
+// Keeps a working Openinary API key in the backend's api/.env (OPENINARY_API_KEY).
 //
 //   node tools/openinary-key.js           (make openinary-key, also run by make up)
-//     Keeps the key in .env while Openinary accepts it. Otherwise saves the key that Openinary
+//     Keeps the key in api/.env while Openinary accepts it. Otherwise saves the key that Openinary
 //     prints once in its log on its very first start (docker-compose.yml has it create the admin
 //     account and that key), waiting for it on fresh data.
 //   node tools/openinary-key.js --renew   (make openinary-key-renew)
 //     Creates a new key with the current one (keys expire after a year) and saves it. The old key
-//     stays valid until it expires, so a running backend keeps working until it rereads .env.
+//     stays valid until it expires, so a running backend keeps working until it rereads api/.env.
 //
 // Written in Node so the make targets work the same from bash, PowerShell and cmd.
 const fs = require('fs');
+const path = require('path');
 const { execSync } = require('child_process');
 
-const ENV_FILE = '.env';
+// Relative to the repository root, where make runs this script and `docker compose` finds its file.
+const ROOT = path.join(__dirname, '..');
+const ENV_FILE = 'api/.env';
+const ENV_PATH = path.join(ROOT, ENV_FILE);
 const SERVICE = 'openinary';
 const WAIT_MS = 30000;
 const DASHBOARD = 'http://localhost:4000';
@@ -29,13 +33,13 @@ function saveKey(env, key) {
   const next = /^OPENINARY_API_KEY=.*$/m.test(env)
     ? env.replace(/^OPENINARY_API_KEY=.*$/m, `OPENINARY_API_KEY=${key}`)
     : `${env.replace(/\s*$/, '')}${eol}OPENINARY_API_KEY=${key}${eol}`;
-  fs.writeFileSync(ENV_FILE, next);
+  fs.writeFileSync(ENV_PATH, next);
 }
 
 function keyFromLogs() {
   let logs = '';
   try {
-    logs = execSync(`docker compose logs --no-color ${SERVICE}`, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    logs = execSync(`docker compose logs --no-color ${SERVICE}`, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   } catch {
     return undefined;
   }
@@ -161,11 +165,11 @@ async function renew(env, apiUrl) {
 }
 
 async function main() {
-  if (!fs.existsSync(ENV_FILE)) {
+  if (!fs.existsSync(ENV_PATH)) {
     console.error(`${ENV_FILE} not found: run \`make env\` first.`);
     return 1;
   }
-  const env = fs.readFileSync(ENV_FILE, 'utf8');
+  const env = fs.readFileSync(ENV_PATH, 'utf8');
   const apiUrl = (envValue(env, 'OPENINARY_URL') || 'http://localhost:4000/api').replace(/\/+$/, '');
   return process.argv.includes('--renew') ? renew(env, apiUrl) : keep(env, apiUrl);
 }

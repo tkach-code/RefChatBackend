@@ -32,12 +32,12 @@ The API keeps its own security middleware (helmet, CORS, hpp, the 50 MB body par
 
 - **Which route matches.** The `auth` and `uploads` routes are regular expressions, case-insensitive, with an optional trailing slash, because Express matches paths that way. Kong evaluates regex routes before prefix routes. Once the auth limit is used up, variants such as `/api/v1/SignIn/`, `/API/v1/signin`, `/api/v1//signin`, `/api/v1/sign%69n` and `/api/v1/x/../signin` get a 429 or a 404, never the API. The live test checks this.
 - **The API's address.** Kong picks it when it starts:
-  - `GATEWAY_API_URL` from `.env`, when set;
+  - `GATEWAY_API_URL` from `api/.env`, when set (compose reads it with `--env-file api/.env`, as the `make` targets do);
   - otherwise `http://api:5000`, the `api` container over the compose network, when it runs (`make app-up`);
   - otherwise `http://host.docker.internal:5000`, the API on the host (`npm run dev`). On Linux, compose maps `host.docker.internal` with `extra_hosts`.
 
   Kong logs its choice (`gateway: the API is at ...`). `make app-up` and `make app-down` restart Kong so that it picks again; after any other change, `make gateway-reload`. Kong re-resolves hostnames every 5 seconds (`KONG_DNS_VALID_TTL`), so a recreated container with a new IP is found again.
-- **Media URLs.** With `OPENINARY_PUBLIC_URL=http://localhost:8000/media` (the default in `.env`), the API hands out media URLs through the gateway: `http://localhost:8000/media/t/<path>`. It still uploads to Openinary directly, at `OPENINARY_URL`.
+- **Media URLs.** With `OPENINARY_PUBLIC_URL=http://localhost:8000/media` (the default in `api/.env`), the API hands out media URLs through the gateway: `http://localhost:8000/media/t/<path>`. It still uploads to Openinary directly, at `OPENINARY_URL`.
 - **Socket.IO.** Both transports pass through. With one API process no sticky routing is needed. Several API processes behind Kong would need sticky long-polling (a Kong upstream with `hash_on`), or clients that use WebSocket only.
 
 ## 13.3 Limits
@@ -56,7 +56,7 @@ The API keeps its own security middleware (helmet, CORS, hpp, the 50 MB body par
 
 ## 13.4 Request ids, logs and metrics
 
-- **Request ids.** [`request-id.ts`](../src/shared/globals/helpers/request-id.ts) keeps the `X-Request-ID` that Kong set, or makes a UUID when the API is called directly. It echoes the id and stores it in `res.locals.requestId`. The global error handler logs with it, as `"requestId"`.
+- **Request ids.** [`request-id.ts`](../api/src/shared/globals/helpers/request-id.ts) keeps the `X-Request-ID` that Kong set, or makes a UUID when the API is called directly. It echoes the id and stores it in `res.locals.requestId`. The global error handler logs with it, as `"requestId"`.
 - **Access log.** Kong's access log (`docker compose logs kong`) has one line per request, ending in `upstream=<status> request_id=<id>`. The format is set by `KONG_NGINX_HTTP_LOG_FORMAT` in compose.
 - **Prometheus metrics.** They are at `http://localhost:8100/metrics`, Kong's status listener, bound to localhost and not proxied. They include `kong_http_requests_total{service,route,code,source}` (`source="kong"` for Kong's own 429/413 and upstream errors; a request that matches no route gets Kong's 404 and is not counted), `kong_request_latency_ms`, `kong_upstream_latency_ms` and `kong_bandwidth_bytes`. The API's own metrics stay at its `/metrics`. `make monitoring-up` starts Prometheus and Grafana with a dashboard of both: http://localhost:3001 ([10-configuration-and-deployment.md §10.4](10-configuration-and-deployment.md#104-monitoring)).
 - **Admin API.** It is at `http://localhost:8001`, also local only. In DB-less mode it is read-only, but `POST /config` replaces the whole configuration until the next restart.
@@ -64,7 +64,7 @@ The API keeps its own security middleware (helmet, CORS, hpp, the 50 MB body par
 
 ## 13.5 Changing the configuration
 
-1. Edit [`gateway/kong.yml`](../gateway/kong.yml). `{{API_URL}}` (see §13.2) and `{{CLIENT_URL}}` (`CLIENT_URL` in `.env`) are filled in when the container starts.
+1. Edit [`gateway/kong.yml`](../gateway/kong.yml). `{{API_URL}}` (see §13.2) and `{{CLIENT_URL}}` (`CLIENT_URL` in `api/.env`) are filled in when the container starts.
 2. `make gateway-check` validates the file with Kong's own parser (`kong config parse`).
 3. `make gateway-reload` restarts Kong to load it. A file Kong can't parse stops it from starting, and `docker compose logs kong` says why.
 

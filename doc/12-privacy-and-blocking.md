@@ -1,6 +1,6 @@
 # 12. Post privacy and blocking
 
-The rules live in one module, [`visibility.ts`](../src/shared/globals/helpers/visibility.ts). Every read path, write path and socket event that shows one user's content to another goes through it. The privacy values are in [`post-privacy.ts`](../src/shared/globals/helpers/post-privacy.ts), which has no imports, so the post model and schemas can use it.
+The rules live in one module, [`visibility.ts`](../api/src/shared/globals/helpers/visibility.ts). Every read path, write path and socket event that shows one user's content to another goes through it. The privacy values are in [`post-privacy.ts`](../api/src/shared/globals/helpers/post-privacy.ts), which has no imports, so the post model and schemas can use it.
 
 ## 12.1 Rules
 
@@ -76,11 +76,11 @@ Anything that shows one user's content or profile to another must apply the rule
 5. For a socket event about a post: `emitToAudience(io, await postAudience(post), event, ...)`. Never use `io.emit`.
 6. For a user in a response or event: `publicUser(user)` when someone else sees it, `ownUser(user)` when the user does (§12.4). Never send a user document as it comes from the cache or Mongo.
 
-In controller tests, replace the module with [`src/mocks/visibility.mock.ts`](../src/mocks/visibility.mock.ts) (see its header). Its lookups default to "no blocks, a Public post", and the rule functions are the real ones. [`privacy-and-blocking.test.ts`](../src/test/privacy-and-blocking.test.ts) covers each enforcement point, [`user-privacy.test.ts`](../src/test/user-privacy.test.ts) covers the user views, and [`visibility.test.ts`](../src/shared/globals/helpers/test/visibility.test.ts) covers the module.
+In controller tests, replace the module with [`api/src/mocks/visibility.mock.ts`](../api/src/mocks/visibility.mock.ts) (see its header). Its lookups default to "no blocks, a Public post", and the rule functions are the real ones. [`privacy-and-blocking.test.ts`](../api/src/test/privacy-and-blocking.test.ts) covers each enforcement point, [`user-privacy.test.ts`](../api/src/test/user-privacy.test.ts) covers the user views, and [`visibility.test.ts`](../api/src/shared/globals/helpers/test/visibility.test.ts) covers the module.
 
 ## 12.4 What users see of each other
 
-The cached user hash and the Mongo user hold private fields: the email, the block lists and the notification settings. [`user-view.ts`](../src/shared/globals/helpers/user-view.ts) has the two views that leave the server:
+The cached user hash and the Mongo user hold private fields: the email, the block lists and the notification settings. [`user-view.ts`](../api/src/shared/globals/helpers/user-view.ts) has the two views that leave the server:
 
 | View | Used for | Fields |
 |---|---|---|

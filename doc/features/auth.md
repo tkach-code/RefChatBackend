@@ -1,17 +1,17 @@
 # Feature: Auth
 
-[Index](../README.md) · [API reference](../07-api-reference.md#auth) · Source: [`src/features/auth`](../../src/features/auth)
+[Index](../README.md) · [API reference](../07-api-reference.md#auth) · Source: [`api/src/features/auth`](../../api/src/features/auth)
 
 | Part | Files |
 |---|---|
-| Routes | [`authRoutes.ts`](../../src/features/auth/routes/authRoutes.ts) (public), [`currentRoutes.ts`](../../src/features/auth/routes/currentRoutes.ts) (protected) |
-| Controllers | [`signup.ts`](../../src/features/auth/controllers/signup.ts), [`signin.ts`](../../src/features/auth/controllers/signin.ts), [`signout.ts`](../../src/features/auth/controllers/signout.ts), [`password.ts`](../../src/features/auth/controllers/password.ts), [`current-user.ts`](../../src/features/auth/controllers/current-user.ts) |
-| Schemes | [`signup.ts`](../../src/features/auth/schemes/signup.ts), [`signin.ts`](../../src/features/auth/schemes/signin.ts), [`password.ts`](../../src/features/auth/schemes/password.ts) |
-| Model | [`auth.schema.ts`](../../src/features/auth/models/auth.schema.ts) (bcrypt pre-save hook, `comparePassword`, `hashPassword`) |
-| Interfaces | [`auth.interface.ts`](../../src/features/auth/interfaces/auth.interface.ts) (`AuthPayload`, `IAuthDocument`, the `Express.Request.currentUser` augmentation) |
-| Services | [`auth.service.ts`](../../src/shared/services/db/auth.service.ts), [`user.service.ts`](../../src/shared/services/db/user.service.ts), [`user.cache.ts`](../../src/shared/services/redis/user.cache.ts) |
-| Queues | [`user.queue.ts`](../../src/shared/services/queues/user.queue.ts), [`email.queue.ts`](../../src/shared/services/queues/email.queue.ts) |
-| Tests | [`controllers/test/`](../../src/features/auth/controllers/test) |
+| Routes | [`authRoutes.ts`](../../api/src/features/auth/routes/authRoutes.ts) (public), [`currentRoutes.ts`](../../api/src/features/auth/routes/currentRoutes.ts) (protected) |
+| Controllers | [`signup.ts`](../../api/src/features/auth/controllers/signup.ts), [`signin.ts`](../../api/src/features/auth/controllers/signin.ts), [`signout.ts`](../../api/src/features/auth/controllers/signout.ts), [`password.ts`](../../api/src/features/auth/controllers/password.ts), [`current-user.ts`](../../api/src/features/auth/controllers/current-user.ts) |
+| Schemes | [`signup.ts`](../../api/src/features/auth/schemes/signup.ts), [`signin.ts`](../../api/src/features/auth/schemes/signin.ts), [`password.ts`](../../api/src/features/auth/schemes/password.ts) |
+| Model | [`auth.schema.ts`](../../api/src/features/auth/models/auth.schema.ts) (bcrypt pre-save hook, `comparePassword`, `hashPassword`) |
+| Interfaces | [`auth.interface.ts`](../../api/src/features/auth/interfaces/auth.interface.ts) (`AuthPayload`, `IAuthDocument`, the `Express.Request.currentUser` augmentation) |
+| Services | [`auth.service.ts`](../../api/src/shared/services/db/auth.service.ts), [`user.service.ts`](../../api/src/shared/services/db/user.service.ts), [`user.cache.ts`](../../api/src/shared/services/redis/user.cache.ts) |
+| Queues | [`user.queue.ts`](../../api/src/shared/services/queues/user.queue.ts), [`email.queue.ts`](../../api/src/shared/services/queues/email.queue.ts) |
+| Tests | [`controllers/test/`](../../api/src/features/auth/controllers/test) |
 
 ## Identity model
 
@@ -78,7 +78,7 @@ sequenceDiagram
     P->>EQ: forgotPasswordEmail (confirmation template, IP + date)
 ```
 
-The token expires one hour after it is issued (`PASSWORD_RESET_TTL_MS` in [`password.ts`](../../src/features/auth/controllers/password.ts)); `getAuthUserByPasswordToken` accepts it only while `passwordResetExpires` is in the future, and a successful reset clears it.
+The token expires one hour after it is issued (`PASSWORD_RESET_TTL_MS` in [`password.ts`](../../api/src/features/auth/controllers/password.ts)); `getAuthUserByPasswordToken` accepts it only while `passwordResetExpires` is in the future, and a successful reset clears it.
 
 ## Validation limits
 

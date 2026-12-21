@@ -2,7 +2,7 @@
 
 [← Request lifecycle](02-request-lifecycle.md) · [Index](README.md) · Next: [Redis cache →](04-redis-cache.md)
 
-All models are Mongoose 9 schemas in `src/features/*/models/`. The third argument to `model()` sets the **collection name**, which is singular and capitalized (`'Auth'`, `'User'`, `'Post'`, …). Aggregation `$lookup`s use these names directly, so do not rename them.
+All models are Mongoose 9 schemas in `api/src/features/*/models/`. The third argument to `model()` sets the **collection name**, which is singular and capitalized (`'Auth'`, `'User'`, `'Post'`, …). Aggregation `$lookup`s use these names directly, so do not rename them.
 
 ## 3.1 Entity relationship diagram
 
@@ -152,16 +152,16 @@ erDiagram
 
 | Collection | Schema file | Interface | Indexes |
 |---|---|---|---|
-| `Auth` | [`auth.schema.ts`](../src/features/auth/models/auth.schema.ts) | [`IAuthDocument`](../src/features/auth/interfaces/auth.interface.ts) | `username` (unique), `email` (unique) |
-| `User` | [`user.schema.ts`](../src/features/user/models/user.schema.ts) | [`IUserDocument`](../src/features/user/interfaces/user.interface.ts) | `authId` |
-| `Post` | [`post.schema.ts`](../src/features/post/models/post.schema.ts) | [`IPostDocument`](../src/features/post/interfaces/post.interface.ts) | `userId` |
-| `Comment` | [`comment.schema.ts`](../src/features/comments/models/comment.schema.ts) | [`ICommentDocument`](../src/features/comments/interfaces/comment.interface.ts) | `postId` |
-| `Reaction` | [`reaction.schema.ts`](../src/features/reactions/models/reaction.schema.ts) | [`IReactionDocument`](../src/features/reactions/interfaces/reaction.interface.ts) | `postId`; `(postId, username)` unique. A removed reaction stays as a marker with `type: ''` ([§5.4](05-queues-and-workers.md#54-worker-pattern)). |
-| `Follower` | [`follower.schema.ts`](../src/features/followers/models/follower.schema.ts) | [`IFollowerDocument`](../src/features/followers/interfaces/follower.interface.ts) | `followerId`, `followeeId` |
-| `Notification` | [`notification.schema.ts`](../src/features/notifications/models/notification.schema.ts) | [`INotificationDocument`](../src/features/notifications/interfaces/notification.interface.ts) | `userTo` |
-| `Image` | [`image.schema.ts`](../src/features/images/models/image.schema.ts) | [`IFileImageDocument`](../src/features/images/interfaces/image.interface.ts) | `userId`, `createdAt` |
-| `Conversation` | [`conversation.schema.ts`](../src/features/chat/models/conversation.schema.ts) | [`IConversationDocument`](../src/features/chat/interfaces/conversation.interface.ts) | none |
-| `Message` | [`chat.schema.ts`](../src/features/chat/models/chat.schema.ts) | [`IMessageDocument`](../src/features/chat/interfaces/chat.interface.ts) | none |
+| `Auth` | [`auth.schema.ts`](../api/src/features/auth/models/auth.schema.ts) | [`IAuthDocument`](../api/src/features/auth/interfaces/auth.interface.ts) | `username` (unique), `email` (unique) |
+| `User` | [`user.schema.ts`](../api/src/features/user/models/user.schema.ts) | [`IUserDocument`](../api/src/features/user/interfaces/user.interface.ts) | `authId` |
+| `Post` | [`post.schema.ts`](../api/src/features/post/models/post.schema.ts) | [`IPostDocument`](../api/src/features/post/interfaces/post.interface.ts) | `userId` |
+| `Comment` | [`comment.schema.ts`](../api/src/features/comments/models/comment.schema.ts) | [`ICommentDocument`](../api/src/features/comments/interfaces/comment.interface.ts) | `postId` |
+| `Reaction` | [`reaction.schema.ts`](../api/src/features/reactions/models/reaction.schema.ts) | [`IReactionDocument`](../api/src/features/reactions/interfaces/reaction.interface.ts) | `postId`; `(postId, username)` unique. A removed reaction stays as a marker with `type: ''` ([§5.4](05-queues-and-workers.md#54-worker-pattern)). |
+| `Follower` | [`follower.schema.ts`](../api/src/features/followers/models/follower.schema.ts) | [`IFollowerDocument`](../api/src/features/followers/interfaces/follower.interface.ts) | `followerId`, `followeeId` |
+| `Notification` | [`notification.schema.ts`](../api/src/features/notifications/models/notification.schema.ts) | [`INotificationDocument`](../api/src/features/notifications/interfaces/notification.interface.ts) | `userTo` |
+| `Image` | [`image.schema.ts`](../api/src/features/images/models/image.schema.ts) | [`IFileImageDocument`](../api/src/features/images/interfaces/image.interface.ts) | `userId`, `createdAt` |
+| `Conversation` | [`conversation.schema.ts`](../api/src/features/chat/models/conversation.schema.ts) | [`IConversationDocument`](../api/src/features/chat/interfaces/conversation.interface.ts) | none |
+| `Message` | [`chat.schema.ts`](../api/src/features/chat/models/chat.schema.ts) | [`IMessageDocument`](../api/src/features/chat/interfaces/chat.interface.ts) | none |
 
 ## 3.3 Design notes
 
@@ -169,15 +169,15 @@ erDiagram
 
 - `Auth` holds credentials and identity: `username`, `email`, `password`, `uId`, `avatarColor`, `createdAt`.
 - `User` holds the profile, counters and settings. It has **no `username`, `email` or `createdAt`**.
-- So every "full user" read in [`user.service.ts`](../src/shared/services/db/user.service.ts) does `$lookup` from `Auth` on `authId` and projects the identity fields (`aggregateProject()`). Notifications and follower lists do the same.
+- So every "full user" read in [`user.service.ts`](../api/src/shared/services/db/user.service.ts) does `$lookup` from `Auth` on `authId` and projects the identity fields (`aggregateProject()`). Notifications and follower lists do the same.
 - In Redis the two are **merged** into one `users:{userId}` hash (see [04-redis-cache.md](04-redis-cache.md)).
 
 ### Password handling
 
-- In [`auth.schema.ts`](../src/features/auth/models/auth.schema.ts) a `pre('save')` hook bcrypt-hashes `password` (10 salt rounds) on **every** save.
+- In [`auth.schema.ts`](../api/src/features/auth/models/auth.schema.ts) a `pre('save')` hook bcrypt-hashes `password` (10 salt rounds) on **every** save.
 - `comparePassword()` and `hashPassword()` are instance methods.
 - `toJSON` removes `password`.
-- Change-password bypasses the hook. It hashes with `hashPassword()` and writes using `AuthModel.updateOne` ([`userService.updatePassword`](../src/shared/services/db/user.service.ts)).
+- Change-password bypasses the hook. It hashes with `hashPassword()` and writes using `AuthModel.updateOne` ([`userService.updatePassword`](../api/src/shared/services/db/user.service.ts)).
 
 ### Denormalization
 
@@ -195,7 +195,7 @@ erDiagram
 
 ### Notifications
 
-[`notification.schema.ts`](../src/features/notifications/models/notification.schema.ts) defines an instance method, `insertNotification(body)`. It creates the document and then returns **all** notifications for `userTo` (through `notificationService.getNotifications`). Callers create a throwaway instance (`new NotificationModel()`) just to call it. The list it returns is what gets emitted on the `insert notification` socket event. The comment and reaction jobs use `notificationService.insertNotificationOnce(body)` instead, which upserts on `userTo`, `userFrom`, `notificationType`, `createdItemId` and `reaction` so that a retried job doesn't save the notification twice, and also returns whether it was new.
+[`notification.schema.ts`](../api/src/features/notifications/models/notification.schema.ts) defines an instance method, `insertNotification(body)`. It creates the document and then returns **all** notifications for `userTo` (through `notificationService.getNotifications`). Callers create a throwaway instance (`new NotificationModel()`) just to call it. The list it returns is what gets emitted on the `insert notification` socket event. The comment and reaction jobs use `notificationService.insertNotificationOnce(body)` instead, which upserts on `userTo`, `userFrom`, `notificationType`, `createdItemId` and `reaction` so that a retried job doesn't save the notification twice, and also returns whether it was new.
 
 `notificationType` values in use: `'comment'`, `'reactions'`, `'follows'`. Direct messages produce an **email only**, with no notification document.
 

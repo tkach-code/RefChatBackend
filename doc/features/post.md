@@ -1,17 +1,17 @@
 # Feature: Posts
 
-[Index](../README.md) · [API reference](../07-api-reference.md#posts) · Source: [`src/features/post`](../../src/features/post)
+[Index](../README.md) · [API reference](../07-api-reference.md#posts) · Source: [`api/src/features/post`](../../api/src/features/post)
 
 | Part | Files |
 |---|---|
-| Routes | [`postRoutes.ts`](../../src/features/post/routes/postRoutes.ts) |
-| Controllers | [`create-post.ts`](../../src/features/post/controllers/create-post.ts), [`get-posts.ts`](../../src/features/post/controllers/get-posts.ts), [`update-post.ts`](../../src/features/post/controllers/update-post.ts), [`delete-post.ts`](../../src/features/post/controllers/delete-post.ts) |
-| Schemes | [`post.schemes.ts`](../../src/features/post/schemes/post.schemes.ts) (`postSchema`, `postWithImageSchema`, `postWithVideoSchema`) |
-| Model | [`post.schema.ts`](../../src/features/post/models/post.schema.ts) |
-| Interfaces | [`post.interface.ts`](../../src/features/post/interfaces/post.interface.ts) (`IPostDocument`, `IGetPostsQuery`, `ISavePostToCache`, `IPostJobData`) |
-| Services | [`post.service.ts`](../../src/shared/services/db/post.service.ts), [`post.cache.ts`](../../src/shared/services/redis/post.cache.ts), [`post.queue.ts`](../../src/shared/services/queues/post.queue.ts), [`post.worker.ts`](../../src/shared/workers/post.worker.ts) |
-| Socket | [`sockets/post.ts`](../../src/shared/sockets/post.ts) |
-| Tests | [`controllers/test/`](../../src/features/post/controllers/test) |
+| Routes | [`postRoutes.ts`](../../api/src/features/post/routes/postRoutes.ts) |
+| Controllers | [`create-post.ts`](../../api/src/features/post/controllers/create-post.ts), [`get-posts.ts`](../../api/src/features/post/controllers/get-posts.ts), [`update-post.ts`](../../api/src/features/post/controllers/update-post.ts), [`delete-post.ts`](../../api/src/features/post/controllers/delete-post.ts) |
+| Schemes | [`post.schemes.ts`](../../api/src/features/post/schemes/post.schemes.ts) (`postSchema`, `postWithImageSchema`, `postWithVideoSchema`) |
+| Model | [`post.schema.ts`](../../api/src/features/post/models/post.schema.ts) |
+| Interfaces | [`post.interface.ts`](../../api/src/features/post/interfaces/post.interface.ts) (`IPostDocument`, `IGetPostsQuery`, `ISavePostToCache`, `IPostJobData`) |
+| Services | [`post.service.ts`](../../api/src/shared/services/db/post.service.ts), [`post.cache.ts`](../../api/src/shared/services/redis/post.cache.ts), [`post.queue.ts`](../../api/src/shared/services/queues/post.queue.ts), [`post.worker.ts`](../../api/src/shared/workers/post.worker.ts) |
+| Socket | [`sockets/post.ts`](../../api/src/shared/sockets/post.ts) |
+| Tests | [`controllers/test/`](../../api/src/features/post/controllers/test) |
 
 ## Post shape
 

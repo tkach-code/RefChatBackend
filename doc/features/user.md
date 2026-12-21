@@ -1,16 +1,16 @@
 # Feature: User
 
-[Index](../README.md) · [API reference](../07-api-reference.md#user) · Source: [`src/features/user`](../../src/features/user)
+[Index](../README.md) · [API reference](../07-api-reference.md#user) · Source: [`api/src/features/user`](../../api/src/features/user)
 
 | Part | Files |
 |---|---|
-| Routes | [`userRoutes.ts`](../../src/features/user/routes/userRoutes.ts), [`healthRoutes.ts`](../../src/features/user/routes/healthRoutes.ts) (mounted at root, no auth) |
-| Controllers | [`get-profile.ts`](../../src/features/user/controllers/get-profile.ts), [`search-user.ts`](../../src/features/user/controllers/search-user.ts), [`change-password.ts`](../../src/features/user/controllers/change-password.ts), [`update-basic-info.ts`](../../src/features/user/controllers/update-basic-info.ts), [`update-settings.ts`](../../src/features/user/controllers/update-settings.ts) |
-| Schemes | [`info.ts`](../../src/features/user/schemes/info.ts) (`basicInfoSchema`, `socialLinksSchema`, `changePasswordSchema`, `notificationSettingsSchema`) |
-| Model | [`user.schema.ts`](../../src/features/user/models/user.schema.ts) |
-| Interfaces | [`user.interface.ts`](../../src/features/user/interfaces/user.interface.ts) (`IUserDocument`, `IBasicInfo`, `ISocialLinks`, `INotificationSettings`, `IEmailJob`, `IUserJob`, `ISearchUser`, `ISocketData`) |
-| Services | [`user.service.ts`](../../src/shared/services/db/user.service.ts), [`user.cache.ts`](../../src/shared/services/redis/user.cache.ts), [`user.queue.ts`](../../src/shared/services/queues/user.queue.ts), [`user.worker.ts`](../../src/shared/workers/user.worker.ts) |
-| Socket | [`sockets/user.ts`](../../src/shared/sockets/user.ts) (presence, block relays) |
+| Routes | [`userRoutes.ts`](../../api/src/features/user/routes/userRoutes.ts), [`healthRoutes.ts`](../../api/src/features/user/routes/healthRoutes.ts) (mounted at root, no auth) |
+| Controllers | [`get-profile.ts`](../../api/src/features/user/controllers/get-profile.ts), [`search-user.ts`](../../api/src/features/user/controllers/search-user.ts), [`change-password.ts`](../../api/src/features/user/controllers/change-password.ts), [`update-basic-info.ts`](../../api/src/features/user/controllers/update-basic-info.ts), [`update-settings.ts`](../../api/src/features/user/controllers/update-settings.ts) |
+| Schemes | [`info.ts`](../../api/src/features/user/schemes/info.ts) (`basicInfoSchema`, `socialLinksSchema`, `changePasswordSchema`, `notificationSettingsSchema`) |
+| Model | [`user.schema.ts`](../../api/src/features/user/models/user.schema.ts) |
+| Interfaces | [`user.interface.ts`](../../api/src/features/user/interfaces/user.interface.ts) (`IUserDocument`, `IBasicInfo`, `ISocialLinks`, `INotificationSettings`, `IEmailJob`, `IUserJob`, `ISearchUser`, `ISocketData`) |
+| Services | [`user.service.ts`](../../api/src/shared/services/db/user.service.ts), [`user.cache.ts`](../../api/src/shared/services/redis/user.cache.ts), [`user.queue.ts`](../../api/src/shared/services/queues/user.queue.ts), [`user.worker.ts`](../../api/src/shared/workers/user.worker.ts) |
+| Socket | [`sockets/user.ts`](../../api/src/shared/sockets/user.ts) (presence, block relays) |
 
 ## Reads
 
@@ -53,7 +53,7 @@ sequenceDiagram
 
 ## Health routes
 
-`healthRoutes` lives in this feature but is mounted at the root, without auth, in [`routes.ts`](../../src/routes.ts). The routes are `/health` and `/env`. Both methods add routes to **one shared router**, which `routes.ts` then mounts twice.
+`healthRoutes` lives in this feature but is mounted at the root, without auth, in [`routes.ts`](../../api/src/routes.ts). The routes are `/health` and `/env`. Both methods add routes to **one shared router**, which `routes.ts` then mounts twice.
 
 ## Presence (socket)
 

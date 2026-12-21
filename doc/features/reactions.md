@@ -1,21 +1,21 @@
 # Feature: Reactions
 
-[Index](../README.md) · [API reference](../07-api-reference.md#reactions) · Source: [`src/features/reactions`](../../src/features/reactions)
+[Index](../README.md) · [API reference](../07-api-reference.md#reactions) · Source: [`api/src/features/reactions`](../../api/src/features/reactions)
 
 | Part | Files |
 |---|---|
-| Routes | [`reactionRoutes.ts`](../../src/features/reactions/routes/reactionRoutes.ts) |
-| Controllers | [`add-reactions.ts`](../../src/features/reactions/controllers/add-reactions.ts), [`get-reactions.ts`](../../src/features/reactions/controllers/get-reactions.ts), [`remove-reaction.ts`](../../src/features/reactions/controllers/remove-reaction.ts) |
-| Schemes | [`reactions.ts`](../../src/features/reactions/schemes/reactions.ts) (`addReactionSchema`) |
-| Model | [`reaction.schema.ts`](../../src/features/reactions/models/reaction.schema.ts) |
-| Interfaces | [`reaction.interface.ts`](../../src/features/reactions/interfaces/reaction.interface.ts) (`IReactionDocument`, `IReactions`, `IReactionJob`, `IQueryReaction`) |
-| Services | [`reaction.service.ts`](../../src/shared/services/db/reaction.service.ts), [`reaction.cache.ts`](../../src/shared/services/redis/reaction.cache.ts), [`reaction.queue.ts`](../../src/shared/services/queues/reaction.queue.ts), [`reaction.worker.ts`](../../src/shared/workers/reaction.worker.ts) |
+| Routes | [`reactionRoutes.ts`](../../api/src/features/reactions/routes/reactionRoutes.ts) |
+| Controllers | [`add-reactions.ts`](../../api/src/features/reactions/controllers/add-reactions.ts), [`get-reactions.ts`](../../api/src/features/reactions/controllers/get-reactions.ts), [`remove-reaction.ts`](../../api/src/features/reactions/controllers/remove-reaction.ts) |
+| Schemes | [`reactions.ts`](../../api/src/features/reactions/schemes/reactions.ts) (`addReactionSchema`) |
+| Model | [`reaction.schema.ts`](../../api/src/features/reactions/models/reaction.schema.ts) |
+| Interfaces | [`reaction.interface.ts`](../../api/src/features/reactions/interfaces/reaction.interface.ts) (`IReactionDocument`, `IReactions`, `IReactionJob`, `IQueryReaction`) |
+| Services | [`reaction.service.ts`](../../api/src/shared/services/db/reaction.service.ts), [`reaction.cache.ts`](../../api/src/shared/services/redis/reaction.cache.ts), [`reaction.queue.ts`](../../api/src/shared/services/queues/reaction.queue.ts), [`reaction.worker.ts`](../../api/src/shared/workers/reaction.worker.ts) |
 
 ## Model
 
 Each user has at most one reaction per post. Reaction types: `like`, `love`, `happy`, `wow`, `sad`, `angry`. Counters are kept in `Post.reactions` (Mongo) and `posts:{id}.reactions` (Redis), and the individual reactions are kept in the `Reaction` collection and the `reactions:{postId}` list.
 
-**The server computes the counters.** It finds the user's current reaction itself (in `reactions:{postId}` for Redis, in the `Reaction` collection for Mongo), so `previousReaction` and `postReactions` sent by older clients are accepted but ignored. `type` must be one of the six types ([`reaction-counts.ts`](../../src/shared/globals/helpers/reaction-counts.ts)).
+**The server computes the counters.** It finds the user's current reaction itself (in `reactions:{postId}` for Redis, in the `Reaction` collection for Mongo), so `previousReaction` and `postReactions` sent by older clients are accepted but ignored. `type` must be one of the six types ([`reaction-counts.ts`](../../api/src/shared/globals/helpers/reaction-counts.ts)).
 
 ## Add or change a reaction
 

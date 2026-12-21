@@ -2,6 +2,8 @@
 
 This folder documents the architecture and code of the RefChatBackend server. It is written for developers who need to extend the project. Every page links to the source files it describes, and pages link to each other.
 
+The backend is the npm project in [`api/`](../api) (a UI app will go in `ui/`): its `npm` commands run there, while Docker Compose, the `Makefile`, `gateway/` and `monitoring/` stay at the repository root. See the [repository map](#repository-map).
+
 > All diagrams are [Mermaid](https://mermaid.js.org/). They render on GitHub, in VS Code (with a Mermaid extension) and in JetBrains IDEs.
 
 ## Reading order
@@ -33,39 +35,45 @@ Each feature page describes its flows (with sequence diagrams), endpoints, cache
 
 | Feature | Page | Source |
 |---|---|---|
-| Auth: signup, signin, signout, forgot/reset password, current user | [features/auth.md](features/auth.md) | [src/features/auth](../src/features/auth) |
-| User: profiles, user lists, suggestions, search, settings, change password, health routes | [features/user.md](features/user.md) | [src/features/user](../src/features/user) |
-| Posts: text, image and video posts; the feed | [features/post.md](features/post.md) | [src/features/post](../src/features/post) |
-| Reactions on posts | [features/reactions.md](features/reactions.md) | [src/features/reactions](../src/features/reactions) |
-| Comments on posts | [features/comments.md](features/comments.md) | [src/features/comments](../src/features/comments) |
-| Followers, following, block/unblock | [features/followers.md](features/followers.md) | [src/features/followers](../src/features/followers) |
-| Images: profile picture, background, gallery | [features/images.md](features/images.md) | [src/features/images](../src/features/images) |
-| Notifications | [features/notifications.md](features/notifications.md) | [src/features/notifications](../src/features/notifications) |
-| Private chat | [features/chat.md](features/chat.md) | [src/features/chat](../src/features/chat) |
+| Auth: signup, signin, signout, forgot/reset password, current user | [features/auth.md](features/auth.md) | [src/features/auth](../api/src/features/auth) |
+| User: profiles, user lists, suggestions, search, settings, change password, health routes | [features/user.md](features/user.md) | [src/features/user](../api/src/features/user) |
+| Posts: text, image and video posts; the feed | [features/post.md](features/post.md) | [src/features/post](../api/src/features/post) |
+| Reactions on posts | [features/reactions.md](features/reactions.md) | [src/features/reactions](../api/src/features/reactions) |
+| Comments on posts | [features/comments.md](features/comments.md) | [src/features/comments](../api/src/features/comments) |
+| Followers, following, block/unblock | [features/followers.md](features/followers.md) | [src/features/followers](../api/src/features/followers) |
+| Images: profile picture, background, gallery | [features/images.md](features/images.md) | [src/features/images](../api/src/features/images) |
+| Notifications | [features/notifications.md](features/notifications.md) | [src/features/notifications](../api/src/features/notifications) |
+| Private chat | [features/chat.md](features/chat.md) | [src/features/chat](../api/src/features/chat) |
 
 ## Repository map
 
 ```
 RefChatBackend/
-├── src/
-│   ├── app.ts                  # entry point: config, DB connect, start ChatServer, process signal handlers
-│   ├── setupServer.ts          # Express middleware, routes, error handler, HTTP + Socket.IO server
-│   ├── setupDatabase.ts        # Mongoose and shared Redis client connect (+ Mongo reconnect)
-│   ├── routes.ts               # mounts every feature router under /api/v1
-│   ├── config.ts               # env → Config singleton, logger factory, Openinary settings
-│   ├── seeds.ts                # seeds fake users through the public /signup endpoint
-│   ├── features/<feature>/     # controllers/, routes/, schemes/, models/, interfaces/
-│   ├── shared/
-│   │   ├── globals/            # auth middleware, error classes, Joi decorator, helpers, Openinary upload
-│   │   ├── services/db/        # Mongoose data-access services (one per domain)
-│   │   ├── services/redis/     # cache classes (BaseCache + one per domain)
-│   │   ├── services/queues/    # BullMQ queues (BaseQueue + one per domain)
-│   │   ├── services/emails/    # mail transport + EJS templates
-│   │   ├── workers/            # BullMQ job processors → DB services
-│   │   └── sockets/            # Socket.IO handlers and exported emitter objects
-│   └── mocks/                  # Jest request/response/data mocks shared by controller tests
-├── endpoints/*.http            # REST Client request samples for every API area
-└── doc/                        # ← you are here
+├── api/                            # the backend: npm project (package.json, tsconfig, jest), Dockerfile, .env
+│   ├── src/
+│   │   ├── app.ts                  # entry point: config, DB connect, start ChatServer, process signal handlers
+│   │   ├── setupServer.ts          # Express middleware, routes, error handler, HTTP + Socket.IO server
+│   │   ├── setupDatabase.ts        # Mongoose and shared Redis client connect (+ Mongo reconnect)
+│   │   ├── routes.ts               # mounts every feature router under /api/v1
+│   │   ├── config.ts               # env → Config singleton, logger factory, Openinary settings
+│   │   ├── seeds.ts                # seeds fake users through the public /signup endpoint
+│   │   ├── features/<feature>/     # controllers/, routes/, schemes/, models/, interfaces/
+│   │   ├── shared/
+│   │   │   ├── globals/            # auth middleware, error classes, Joi decorator, helpers, Openinary upload
+│   │   │   ├── services/db/        # Mongoose data-access services (one per domain)
+│   │   │   ├── services/redis/     # cache classes (BaseCache + one per domain)
+│   │   │   ├── services/queues/    # BullMQ queues (BaseQueue + one per domain)
+│   │   │   ├── services/emails/    # mail transport + EJS templates
+│   │   │   ├── workers/            # BullMQ job processors → DB services
+│   │   │   └── sockets/            # Socket.IO handlers and exported emitter objects
+│   │   └── mocks/                  # Jest request/response/data mocks shared by controller tests
+│   ├── tools/copy-assets.js        # build step: copies the .ejs templates to build/
+│   └── endpoints/*.http            # REST Client request samples for every API area
+├── ui/                             # the future UI app (empty for now)
+├── docker-compose.yml, Makefile    # local services and developer commands, run from the root
+├── gateway/, monitoring/           # Kong config; Prometheus and Grafana config
+├── tools/                          # scripts for make (help listing, Openinary API key)
+└── doc/                            # ← you are here
 ```
 
 ## Glossary

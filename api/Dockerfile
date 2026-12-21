@@ -1,5 +1,5 @@
 # RefChatBackend image: the compiled API, Socket.IO server and queue workers (node build/src/app.js).
-# Built and run by the `api` service in docker-compose.yml: `make app-up`.
+# Built (context: api/) and run by the `api` service in the root docker-compose.yml: `make app-up`.
 
 # --- Build: compile TypeScript (TypeScript 7 tsc + tsc-alias) and copy the email templates to ./build.
 FROM node:26-bookworm-slim AS build
