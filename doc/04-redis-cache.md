@@ -8,7 +8,16 @@ Redis has three roles in this project:
 2. **BullMQ queue backend** (`bullmq:*` keys). See [05-queues-and-workers.md](05-queues-and-workers.md).
 3. **Socket.IO adapter pub/sub.** See [06-realtime-sockets.md](06-realtime-sockets.md).
 
-All three use the same `REDIS_HOST` URL.
+All three use the Redis server in `REDIS_HOST`, each in its own place:
+
+| Database | Holds | Set by |
+|---|---|---|
+| 0 | Only the `README` hash, which says what each database holds (`HGETALL README`). Every API and worker process rewrites it at startup from its config ([`redis-readme.ts`](../api/src/shared/services/redis/redis-readme.ts)); a failed write is logged as a warning and startup goes on | fixed |
+| 1 | The application cache: every key on this page, presence (`{presence}:*`) and the markers (`cache:complete`, `cache:rebuild:lock`) | `REDIS_CACHE_DB` |
+| 2 | BullMQ queues (`bullmq:<queue>:*`) | `REDIS_QUEUE_DB` |
+| none | Socket.IO adapter and emitter: pub/sub channels (`socket.io#*`) are server-wide, not part of a database | — |
+
+[`config.redisUrl(db)`](../api/src/config.ts) adds the database to the `REDIS_HOST` URL (`redis://…:6379/1`), which therefore must not name one itself. On a host with only database 0 (Redis Cluster, some managed services) set both variables to 0: the `bullmq:` prefix keeps the queues apart from the cache, and the cache rebuild deletes only cache keys ([10-configuration-and-deployment.md §10.3](10-configuration-and-deployment.md#103-deployment)).
 
 ## 4.1 Cache classes
 
@@ -87,7 +96,7 @@ classDiagram
     BaseCache <|-- MessageCache
 ```
 
-**Connection model.** Every cache class uses **one shared client** per process, `redisClient` in [`base.cache.ts`](../api/src/shared/services/redis/base.cache.ts), however many instances are created (for example 13× `new UserCache()`). It is connected once at startup by [`redisConnection.connect()`](../api/src/shared/services/redis/redis.connection.ts) before the server listens, and closed on shutdown after the queues. While it reconnects, node-redis queues commands in memory. Cache methods never connect the client themselves. Other Redis connections: BullMQ's ioredis connections (about 30 per process) and the Socket.IO adapter's pub/sub pair. Every method wraps errors as `ServerError` (HTTP 503).
+**Connection model.** Every cache class uses **one shared client** per process, `redisClient` in [`base.cache.ts`](../api/src/shared/services/redis/base.cache.ts) (database `REDIS_CACHE_DB`), however many instances are created (for example 13× `new UserCache()`). It is connected once at startup by [`redisConnection.connect()`](../api/src/shared/services/redis/redis.connection.ts) before the server listens, and closed on shutdown after the queues. While it reconnects, node-redis queues commands in memory. Cache methods never connect the client themselves. Other Redis connections: BullMQ's ioredis connections (about 30 per process) and the Socket.IO adapter's pub/sub pair. Every method wraps errors as `ServerError` (HTTP 503).
 
 ## 4.2 Key schema
 
@@ -191,10 +200,11 @@ Both paths return at most `PAGE_SIZE` items per page (10 posts, 12 users), and p
 
 ## 4.6 Inspecting the cache locally
 
-Use [redis-commander](https://www.npmjs.com/package/redis-commander) (suggested in the project README) or `redis-cli`:
+Use Redis Commander (`make up-tools`, http://localhost:8082), which lists the databases as three connections, `info` (0), `cache` (1) and `queues` (2), or `redis-cli` with `-n` for the database:
 
 ```bash
-redis-cli ZRANGE post 0 -1 WITHSCORES
-redis-cli HGETALL users:<userId>
-redis-cli LRANGE messages:<conversationId> 0 -1
+redis-cli -n 0 HGETALL README
+redis-cli -n 1 ZRANGE post 0 -1 WITHSCORES
+redis-cli -n 1 HGETALL users:<userId>
+redis-cli -n 1 LRANGE messages:<conversationId> 0 -1
 ```

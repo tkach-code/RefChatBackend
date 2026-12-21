@@ -13,7 +13,8 @@ Loaded by `dotenv` in [`api/src/config.ts`](../api/src/config.ts) into the `conf
 | `NODE_ENV` | `development`/`test` → non-secure cookies | `''` |
 | `SECRET_KEY_ONE`, `SECRET_KEY_TWO` | cookie-session signing keys | **required** |
 | `CLIENT_URL` | CORS origin (HTTP + Socket.IO), reset-password link | **required** |
-| `REDIS_HOST` | Redis URL (`redis://[user:password@]host:6379`) for cache, BullMQ and the Socket.IO adapter. Locally `redis://admin:YH2xFchzgufv@localhost:6379` | **required** |
+| `REDIS_HOST` | Redis server URL (`redis://[user:password@]host:6379` or `rediss://…`) for cache, BullMQ and the Socket.IO adapter, without a database: startup fails when it names one. Locally `redis://admin:YH2xFchzgufv@localhost:6379` | **required** |
+| `REDIS_CACHE_DB`, `REDIS_QUEUE_DB` | Redis databases (0–15) for the cache and for the BullMQ queues. Database 0 holds a `README` hash saying which is which ([04-redis-cache.md](04-redis-cache.md)). They may be equal | `1`, `2` |
 | `OPENINARY_URL` | Openinary API the server uploads to (the full image serves it under `/api`) | `http://localhost:3012/api` |
 | `OPENINARY_PUBLIC_URL` | Base URL clients load media from (`{base}/t/{path}`), when it differs from Openinary's own address. Locally `http://localhost:3014/media`: through the Kong gateway | `OPENINARY_URL` without `/api` |
 | `OPENINARY_API_KEY` | Openinary API key (`make openinary-key` fills it in locally, `make openinary-key-renew` replaces it; [08-email-and-media.md](08-email-and-media.md#getting-an-api-key)); empty → startup warning, uploads fail with 503 | `''` |
@@ -115,7 +116,7 @@ No production deployment is defined in this repository. The AWS setup (Terraform
 Whatever the target, the server needs:
 
 - `npm run build`, then `npm start` (pm2, 5 processes; see [01-architecture.md §1.5](01-architecture.md#15-process-model)). Or the [`api/Dockerfile`](../api/Dockerfile) image, which runs one process (`node build/src/app.js`) and is restarted by its container runtime; for a worker process, run it with the command `node build/src/worker.js`. To keep jobs off the API processes, set `RUN_WORKERS=false` for them and run `npm run start:worker` (one or more worker processes, on the same or another host).
-- MongoDB, Redis with persistence (AOF or RDB snapshots) and `maxmemory-policy noeviction`, an SMTP server and Openinary. Queued jobs hold writes that are not in Mongo yet, so the API refuses to start without them ([04-redis-cache.md §4.5](04-redis-cache.md#45-consistency-model)). A lost cache is rebuilt from Mongo when the API starts.
+- MongoDB, Redis with persistence (AOF or RDB snapshots) and `maxmemory-policy noeviction` (on Redis Cluster or a managed Redis with only database 0, set `REDIS_CACHE_DB=0` and `REDIS_QUEUE_DB=0`), an SMTP server and Openinary. Queued jobs hold writes that are not in Mongo yet, so the API refuses to start without them ([04-redis-cache.md §4.5](04-redis-cache.md#45-consistency-model)). A lost cache is rebuilt from Mongo when the API starts.
 - A process manager that restarts the API when it exits: pm2 does. An API process shuts down when Redis loses the cache, so that its restart rebuilds it.
 - The required variables from §10.1, plus `NODE_ENV=production`, `OPS_PASSWORD` and the `OPENINARY_*` values.
 - HTTPS in front: in production the session cookie is `SameSite=None; Secure`, and `trust proxy` is set for one proxy hop.

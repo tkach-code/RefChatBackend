@@ -2,7 +2,7 @@
 
 [← Redis cache](04-redis-cache.md) · [Index](README.md) · Next: [Real-time sockets →](06-realtime-sockets.md)
 
-Background persistence and email go through **BullMQ 6** queues stored in Redis (ioredis connections, keys under the `bullmq:` prefix).
+Background persistence and email go through **BullMQ 6** queues stored in Redis database `REDIS_QUEUE_DB`, 2 by default (ioredis connections, keys under the `bullmq:` prefix; [04-redis-cache.md](04-redis-cache.md) lists what each database holds).
 
 - Queues: [`api/src/shared/services/queues/`](../api/src/shared/services/queues)
 - Workers: [`api/src/shared/workers/`](../api/src/shared/workers)
@@ -35,7 +35,7 @@ classDiagram
     BaseQueue <|-- EmailQueue
 ```
 
-- `new Queue(queueName, { connection: { url: REDIS_HOST }, prefix: 'bullmq' })`. Each queue is also registered with Bull Board (`BullMQAdapter`).
+- `new Queue(queueName, { connection: { url: config.redisUrl(REDIS_QUEUE_DB) }, prefix: 'bullmq' })`. Each queue is also registered with Bull Board (`BullMQAdapter`).
 - Default job options: `{ attempts: 3, backoff: { type: 'fixed', delay: 5000 }, removeOnComplete: true }`. Completed jobs are removed straight away; failed jobs stay in Redis.
 - `addJob(name, data)` is fire-and-forget: an enqueue error is logged, not thrown.
 - `IBaseJobData` is a **union of every job payload type**. A new payload interface must be added to it.
@@ -160,6 +160,6 @@ The recipient's settings are read from **Redis** (`users:{userTo}.notifications`
 ## 5.6 Operating queues
 
 - Dashboard: `http://localhost:3013/queues`. It lists every queue with failed, active and completed jobs, and lets you retry.
-- Raw keys: `redis-cli --scan --pattern 'bullmq:*'`. Keys under `bull:*` are leftovers from the old Bull queues; BullMQ never reads them and they can be deleted.
+- Raw keys: `redis-cli -n 2 --scan --pattern 'bullmq:*'`, or the `queues` connection in Redis Commander. Keys under `bull:*` are leftovers from the old Bull queues; BullMQ never reads them and they can be deleted.
 - Failed jobs are not alerted on. Check Bull Board after changing a service.
 - Separate workers: `RUN_WORKERS=false npm run dev` for the API and `make dev-worker` (`npm run dev:worker`) for the jobs. In Docker, `make app-up-split` does the same with an api and a worker container ([10-configuration-and-deployment.md](10-configuration-and-deployment.md#running-the-backend-in-docker)). With the API alone, jobs wait in `bullmq:<queue>:wait` until a worker starts.

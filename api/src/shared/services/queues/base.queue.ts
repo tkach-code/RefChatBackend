@@ -32,8 +32,9 @@ export type JobProcessor = (job: Job, token?: string) => Promise<void>;
 // (bullmq:<queue>:*) instead of Bull's default `bull`.
 const QUEUE_PREFIX = 'bullmq';
 
-// BullMQ passes `url` to ioredis, which reads the username and password from it.
-const connection = { url: config.REDIS_HOST };
+// BullMQ passes `url` to ioredis, which reads the username, password and database from it. The queues
+// live in database REDIS_QUEUE_DB (2 by default).
+const connection = { url: config.redisUrl(config.REDIS_QUEUE_DB) };
 
 const bullAdapters: BullMQAdapter[] = [];
 const workers: Worker[] = [];

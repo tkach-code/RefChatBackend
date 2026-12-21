@@ -9,8 +9,8 @@ const log: Logger = config.createLogger('redisClient');
 // One Redis connection per process, shared by every cache class. It is connected once at startup
 // (redisConnection.connect in setupDatabase.ts) before the server accepts requests; while it
 // reconnects, node-redis queues commands in memory. BullMQ (ioredis) and the Socket.IO adapter's
-// pub/sub pair keep their own connections.
-export const redisClient: RedisClient = createClient({ url: config.REDIS_HOST });
+// pub/sub pair keep their own connections. The cache lives in database REDIS_CACHE_DB (1 by default).
+export const redisClient: RedisClient = createClient({ url: config.redisUrl(config.REDIS_CACHE_DB) });
 redisClient.on('error', (error: unknown) => log.error(error));
 
 export abstract class BaseCache {

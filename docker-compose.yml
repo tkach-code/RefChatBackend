@@ -319,8 +319,8 @@ services:
     ports:
       - '8082:8081'
     environment:
-      # label:host:port:db:password
-      REDIS_HOSTS: local:redis:6379:0:YH2xFchzgufv
+      # label:host:port:db:password, one per Redis database (README in 0, cache in 1, queues in 2)
+      REDIS_HOSTS: info:redis:6379:0:YH2xFchzgufv,cache:redis:6379:1:YH2xFchzgufv,queues:redis:6379:2:YH2xFchzgufv
       HTTP_USER: admin
       HTTP_PASSWORD: YH2xFchzgufv
     depends_on:

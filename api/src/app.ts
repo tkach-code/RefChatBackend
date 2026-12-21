@@ -24,7 +24,7 @@ class Application {
       await closeQueues();
       await redisConnection.close();
     });
-    await databaseConnection();
+    await databaseConnection('api');
     this.startWorkers();
     // Workers run first, so queued writes can reach Mongo before a rebuild reads it.
     await ensureCacheComplete({ pendingJobs: pendingJobCount });

@@ -30,7 +30,7 @@ async function start(): Promise<void> {
     await closeQueues();
     await redisConnection.close();
   });
-  await databaseConnection();
+  await databaseConnection('worker');
   // Jobs that notify users emit through Redis to the API processes, which hold the sockets.
   useRedisEmitter(redisClient);
   log.info(`Worker process ${process.pid} running queues: ${startWorkers().join(', ')}`);
