@@ -1,14 +1,25 @@
-# The Notebook — Social Network Design Guide
+# RefChat — UI Design Guide
 
-Version 1.0 · Implementation reference for human and AI developers
+Version 1.0 · Implementation reference for human and AI developers building the RefChat web app in `ui/`
 
 ## 1. Product vision
 
-The Notebook is a small, intimate social network inspired by Japanese stationery, personal journals and independent printed publications. It should feel like opening a well-loved notebook shared with friends, not consuming an algorithmic content feed.
+RefChat is a small, intimate real-time social network. Its interface borrows from Japanese stationery, personal journals and independent printed publications: it should feel like opening a well-loved notebook shared with friends, and exchanging letters with them, not like consuming an algorithmic content feed.
 
-Design priorities: calm reading, personal expression, meaningful conversation, fast loading and accessible interaction. The notebook metaphor is visual, not a requirement to simulate physical paper literally.
+Design priorities: calm reading, personal expression, meaningful conversation, fast loading and accessible interaction. The notebook metaphor is visual, not a requirement to simulate physical paper literally. In user-facing copy a post may be called a *note*, matching the metaphor; in code, API calls and data it stays a `post`.
 
-Assumptions: the initial product supports text and image posts, profiles, comments, appreciation, following and bookmarks. Authentication and backend contracts are not specified; adapt to the existing API. These features are proposed scope, not claims about existing functionality.
+Scope: the UI covers what the backend in `api/` supports today (see `doc/07-api-reference.md`):
+
+- Sign up, sign in, sign out, forgot and reset password, change password.
+- Posts with text, a background color, a feeling, a GIF, one image or one video, and a privacy level (`Public`, `Followers`, `Private`); edit and delete own posts.
+- Six reactions on posts (`like`, `love`, `happy`, `wow`, `sad`, `angry`) and flat comments.
+- Follow, unfollow, block and unblock; user list, suggestions and search by username.
+- Profiles with avatar, cover image, quote, work, school, location and social links; a user's photos.
+- Private one-to-one chat with text, GIFs and images, read state, message reactions and deletion.
+- In-app notifications for comments, reactions and follows, with email notification settings.
+- Real-time updates over Socket.IO (new posts, reactions, comments, notifications, messages, who is online).
+
+Not supported by the backend, so not part of the UI until the API adds them: bookmarks, a following-only feed, post search, post titles, nested replies, comment editing or deletion, reporting, muting and stored image alt text. Section 13 lists these gaps.
 
 ## 2. Visual direction
 
@@ -17,6 +28,7 @@ Assumptions: the initial product supports text and image posts, profiles, commen
 - Avoid generic dashboard cards, gradients, glassmorphism, oversized rounded containers, heavy shadows, neon colors and decorative animation.
 - Avoid excessive paper textures, fake handwriting for body text, overlapping interactive elements and simulated page turns.
 - Use familiar interaction labels even when visual treatments are unconventional.
+- Chat follows the same language: correspondence on a sheet of paper, not colored chat bubbles.
 
 ## 3. Design tokens
 
@@ -55,120 +67,195 @@ Use semantic CSS variables; components must not hard-code colors or spacing.
 
 Typography: body 16px/1.65; post text 16–18px/1.65; metadata 13px/1.5; section headings 24px/1.3; page titles 32–40px/1.15. Use serif headings and sans-serif body. Monospace is reserved for dates, page numbers and small labels. Optional handwritten font may appear only in decorative labels, never essential content. Self-host fonts where licensing permits; provide fallbacks. Validate contrast rather than assuming every token combination passes.
 
+User-chosen colors (a user's `avatarColor`, a post's `bgColor`) are data, not tokens. Section 6 says where they may appear.
+
 ## 4. Application shell
 
-Desktop (>= 1100px): centered three-column composition: 200px navigation, flexible reading column up to 680px, 220px contextual rail, 24–32px gaps. Header contains wordmark, search and account menu. Left navigation resembles a notebook index. Right rail contains optional people, prompts or saved notes; omit if empty.
+Desktop (>= 1100px): centered three-column composition: 200px navigation, flexible reading column up to 680px, 220px contextual rail, 24–32px gaps. Header contains wordmark, user search and account menu (profile, settings, sign out). Left navigation resembles a notebook index, with unread counts for Chat and Activity. Right rail contains suggested people (`/user/profile/user/suggestions`) and followed people who are online (the `user online` socket event); omit a section when it is empty.
 
-Tablet (768–1099px): navigation and reading column; hide contextual rail or move it below content. Mobile (< 768px): one column, 16px gutters, compact header and bottom navigation with Home, Search, Write, Activity and Profile. Account and secondary links remain accessible. Respect safe areas. No horizontal scrolling at 320px.
+Tablet (768–1099px): navigation and reading column; hide contextual rail or move it below content. Mobile (< 768px): one column, 16px gutters, compact header and bottom navigation with Home, Search, Write, Chat and Activity; Profile and Settings stay reachable from the account menu in the header. Respect safe areas. No horizontal scrolling at 320px.
 
 ```text
- THE NOTEBOOK                         Search    Account
+ REFCHAT                              Search    Account
  ------------------------------------------------------
  INDEX          TODAY / 20 DEC           IN THE MARGINS
- Home           [ Write a note... ]      People
- Following      --------------------     Saved notes
- Bookmarks      avatar  Name · date      Community prompt
- Activity       A small observation...
- Profile        [ photograph ]
-                Appreciate  Reply  Save
-                --------------------
+ Home           [ Write a note... ]      People to follow
+ Photos         --------------------     Online now
+ Videos         avatar  Name · date
+ People         A small observation...
+ Chat  (2)      [ photograph ]
+ Activity (3)   React  Comment
+ Profile        --------------------
                 Next note...
 ```
 
 ## 5. Navigation and screens
 
-| Route (suggested) | Purpose |
-|---|---|
-| / | Chronological notebook feed |
-| /following | Notes from followed people |
-| /notes/new | Full composer, optional inline composer on home |
-| /notes/:id | Note detail and discussion |
-| /people/:handle | Personal notebook / profile |
-| /search | Find notes and people |
-| /bookmarks | Private saved notes |
-| /activity | Replies, follows and appreciation |
-| /settings | Account, privacy and preferences |
-| /login | Authentication |
+| Route (suggested) | Purpose | API |
+|---|---|---|
+| / | Chronological feed of every post the user may see | `GET /post/all/:page` |
+| /photos | Posts with an image or GIF | `GET /post/images/:page` |
+| /videos | Posts with a video | `GET /post/videos/:page` |
+| /notes/new | Full composer (an inline composer also sits on Home) | `POST /post`, `/post/image/post`, `/post/video/post` |
+| /notes/:id | Note detail with its reactions and comments | reactions and comments endpoints (there is no single-post endpoint: open it from a loaded list) |
+| /people | All users, suggestions | `GET /user/all/:page`, suggestions |
+| /people/:username | Personal notebook / profile | `GET /user/profile/posts/:username/:userId/:uId` |
+| /people/:username/followers | Followers of a user | `GET /user/followers/:userId` |
+| /following | People the current user follows | `GET /user/following` |
+| /search | Find people by username | `GET /user/profile/search/:query` |
+| /chat | Conversation list | `GET /chat/message/conversation-list` |
+| /chat/:username | One conversation | `GET /chat/message/user/:receiverId` |
+| /activity | Notifications: comments, reactions, follows | `GET /notifications` |
+| /settings | Profile info, social links, password, notification emails, blocked people | `PUT /user/profile/*` |
+| /login, /signup | Authentication | `POST /signin`, `POST /signup` |
+| /forgot-password, /reset-password/:token | Password recovery (the reset link comes by email) | `POST /forgot-password`, `POST /reset-password/:token` |
 
-Use real links, browser history and deep links. Indicate the active destination with ink weight and a small accent mark, not color alone. Route names are illustrative; integrate existing routing conventions.
+API paths are under `/api/v1`. Use real links, browser history and deep links. Indicate the active destination with ink weight and a small accent mark, not color alone. Route names are illustrative; integrate the routing conventions of the stack that `ui/` adopts.
 
 ## 6. Core components
 
 ### Note / feed item
 
-A note is an editorial entry, not a floating card. Use a horizontal rule between entries, with optional subtle margin numbering. Header: 36–40px avatar, display name, handle if needed, timestamp and overflow menu. Body: plain text with preserved paragraph breaks, optional title and attachments. Footer: Appreciate, Reply, Save; use accessible labels and optional counts. A filled stamp-like icon can indicate appreciation, but retain the familiar action name. Overflow menu includes only authorized actions.
+A note is an editorial entry, not a floating card. Use a horizontal rule between entries, with optional subtle margin numbering. Header: 36–40px avatar, username, timestamp, privacy indicator (an icon with an accessible label for `Followers` and `Private`; `Public` needs none) and overflow menu. Body: plain text with preserved paragraph breaks, the feeling if set ("feeling happy", in body type, not as decoration), and the attachment. Footer: React and Comment, with counts from the post's `reactions` and `commentsCount` and a short "Commented by…" line from `GET /post/commentsnames/:postId`. Overflow menu includes only authorized actions: Edit and Delete for the author's own posts.
 
-Images: preserve aspect ratio, constrain width, reserve dimensions to prevent layout shift, lazy-load below the fold. Use a simple photograph border sparingly. Provide alt text support. Multi-image posts use a responsive grid; tapping opens an accessible viewer. Never crop meaningful content without an option to view the original.
+Reactions: one React control that applies `like` on a single press and opens a picker with the six types (Like, Love, Happy, Wow, Sad, Angry) on long press, hover or a separate "More reactions" button. Each type has a line icon plus its name; a filled stamp-like mark shows the current user's reaction. A user has at most one reaction per post: choosing another replaces it, choosing the same one removes it (`DELETE /post/reaction/...`). The count opens a list of who reacted, filterable by type.
+
+Background color: a text-only post may carry a `bgColor`. Show it as a narrow color tab in the margin or a light tint behind the text, never as a full saturated block, and keep text in `--ink` only when the contrast passes 4.5:1; otherwise show the tab alone. The composer offers a short set of paper tints rather than a free color picker.
+
+Images: preserve aspect ratio, constrain width, reserve dimensions to prevent layout shift, lazy-load below the fold. Use a simple photograph border sparingly. A post has at most one image or one video, plus an optional GIF. Tapping an image opens an accessible viewer. Never crop meaningful content without an option to view the original. Media URLs come from Openinary through the gateway (`/media/t/...`); use them as given.
+
+Video: native `<video>` controls, no autoplay, a poster frame where one is available. GIFs: respect `prefers-reduced-motion` by showing a still with a Play control where the stack makes that possible.
 
 ### Composer
 
-A blank sheet with a subtle ruled baseline and prompt: “What’s on your mind?” Include multiline input, optional title if supported, attachment picker, alt text editor, visibility selector if supported, and Publish button. Show upload progress, validation and recoverable errors. Preserve draft on failed submission. Disable duplicate submissions; do not silently discard unsaved text. Character limits must come from actual product/API constraints.
+A blank sheet with a subtle ruled baseline and prompt: “What’s on your mind?” Include multiline input, attachment picker (one image or one video), GIF picker if one is added, feeling selector, background tint, a privacy selector (Public, Followers, Private; default Public) and a Publish button. Image and video are sent as data URLs; show upload progress, validation and recoverable errors. The gateway rejects a body over 50 MB on upload endpoints and over 1 MB elsewhere (413): check file size before sending and explain the limit. Preserve the draft on failed submission. Disable duplicate submissions; do not silently discard unsaved text. The API sets no text length limit; do not invent one.
+
+Editing reuses the composer. Privacy cannot change on edit (the API keeps it), so show it read-only there. An edit with an image or video either keeps the existing one or replaces it.
 
 ### Comments
 
-Render as margin notes beneath the original entry, using a fine vertical rule and modest indentation. Keep text readable on mobile; cap visual nesting at two levels and link deeper threads if supported. Reply targets must be clear. Provide timestamps, edit/delete where authorized and reporting where available.
+Render as margin notes beneath the original entry, using a fine vertical rule and modest indentation. Comments are a single flat list in time order: no nesting, no edit, no delete and no reporting, so show none of those controls. Keep text readable on mobile. Each comment shows avatar, username, timestamp and text. New comments arrive in real time (`update comment`); append them without moving the reader's position.
 
 ### Profile
 
-A notebook cover: avatar, display name, handle, short bio, optional cover illustration, follow button and relevant counts. Below, show tabs for Notes and other public content supported by the API. Personal expression can come from an optional accent or cover, not arbitrary CSS or HTML. Private bookmarks must never appear on public profiles.
+A notebook cover: the cover image (background image, optional), avatar (profile picture, or the user's `avatarColor` with their initial), username, quote as the short bio, work, school and location, social links (Facebook, Instagram, Twitter, YouTube), and counts of posts, followers and following. Actions for another user: Follow or Unfollow, Message, and in the overflow menu Block or Unblock (with a confirmation that says what a block does). On the user's own profile: Edit profile, change avatar and change or remove the cover image.
 
-### Search, bookmarks and activity
+Below, tabs: Notes (the posts the current user may see), Photos (`GET /images/:userId`) and Followers; the user's own profile adds Following. Personal expression comes from the cover, avatar and avatar color, not arbitrary CSS or HTML. Only the user's own profile shows email and notification settings; another user's profile never shows them.
 
-Search resembles an index: input, Notes/People filters, clear results and empty states. Bookmarks resemble clipped pages, using the same Note component. Activity is a chronological list with readable descriptions and explicit unread indicators. Avoid gamification and engagement-pressure copy.
+### Chat
+
+Chat is correspondence: a conversation list on the left (or its own screen on mobile) and the open conversation on the right, both on the same paper surface with ruled separators.
+
+- Conversation list: avatar with an online dot (also announced as text, not color alone), username, the last message excerpt, time, and an unread marker. It updates live from `chat list`.
+- Conversation: messages in time order, grouped by sender and day, with a date rule (`--font-mono`) between days. The current user's messages align to the right with an `--accent-soft` margin rule rather than a bubble; the other person's to the left. A message may hold text, a GIF and an image.
+- Read state: a small "Read" label under the last message the other person has read (`message read`). Opening a conversation marks it read (`PUT /chat/message/mark-as-read`) and registers the open window (`add-chat-users`; `remove-chat-users` when it closes).
+- Message actions: react (the same six types), Delete for me, and Delete for everyone on the user's own messages. A deleted message leaves a muted "Message deleted" line.
+- Composer: single-line input that grows to a few lines, image and GIF attachments, Send. Enter sends, Shift+Enter adds a line break. Keep the draft on failure.
+- Across a block the API answers 403: show a plain "You can't message this person" state, never the reason.
+
+### Search, people and activity
+
+Search resembles an index: an input for usernames, clear results and empty states. Only people can be searched. People shows all users 12 to a page, with Follow buttons and suggestions on top.
+
+Activity is a chronological list of notifications with readable descriptions ("mira commented on your note", with the comment or the post excerpt and its thumbnail), explicit unread indicators, Mark as read on open and Delete. It updates live: `insert notification` brings the whole list, which replaces the one shown. Avoid gamification and engagement-pressure copy.
+
+### Settings
+
+Sections on one page with persistent headings: Profile (quote, work, school, location), Social links, Avatar and cover, Password (current, new, confirm; 4–8 characters), Email notifications (switches for messages, reactions, comments and follows) and Blocked people (with Unblock).
+
+### Authentication
+
+Sign up asks for username (4–8 characters), email, password (4–8 characters), an avatar color from a small palette and an avatar image (both required by the API). Sign in takes username and password. Forgot password takes an email and always confirms with the same message. Reset password takes the new password twice. Show the API's validation messages inline next to the field they concern. The session is a cookie: no token is stored by the UI.
 
 ### Shared controls
 
-Buttons: primary ink or vermilion fill with high-contrast text; secondary outlined; tertiary text. Minimum 44px touch targets. Inputs use thin visible borders, persistent labels and inline errors. Dialogs use a simple paper surface, focus trap, Escape dismissal where safe and focus restoration. Icons are consistent 20–24px line icons; avoid emoji as the sole functional label.
+Buttons: primary ink or vermilion fill with high-contrast text; secondary outlined; tertiary text. Minimum 44px touch targets. Inputs use thin visible borders, persistent labels and inline errors. Dialogs use a simple paper surface, focus trap, Escape dismissal where safe and focus restoration. Icons are consistent 20–24px line icons; avoid emoji as the sole functional label, reaction types included. Avatars: profile picture, or the user's `avatarColor` with their initial in a color that passes contrast.
 
 ## 7. Interaction and state rules
 
-- Chronological feed by default; use explicit pagination or Load more rather than endless scroll. Preserve position when returning from detail.
-- Appreciation and bookmarks may update optimistically, but roll back and explain on failure. Prevent duplicate requests.
-- Show quiet skeletons for initial loading, a retry action for failures, and meaningful empty states (e.g. “Your notebook is empty. Write your first note.”).
-- Distinguish loading, empty, unauthorized, not found, offline and server-error states.
-- Confirm destructive actions; offer undo when backend semantics permit.
+- Chronological feed by default; use explicit Load more rather than endless scroll. The API serves 10 posts a page and continues each page where the previous one ended, so posts created meanwhile do not shift it; requesting page 1 starts over. Preserve position when returning from detail.
+- Real time without disruption: a post that arrives over the socket (`add post`) never pushes content down. Show a quiet "2 new notes — Show" line at the top of the feed instead. Updates to visible items (`update post`, `update like`, `update comment`) change them in place; `delete post` removes the item and leaves focus on a sensible neighbor.
+- Reactions and follows may update optimistically, but roll back and explain on failure. Prevent duplicate requests.
+- Show quiet skeletons for initial loading, a retry action for failures, and meaningful empty states (e.g. “Your notebook is empty. Write your first note.”, “No conversations yet.”).
+- Distinguish loading, empty, unauthorized (401: go to sign in and come back), not found (404), forbidden (403), rate limited (429: "Too many requests, try again in a minute"), too large (413), offline and server-error states. Show a lost socket connection as a small "Reconnecting…" status, not an error page.
+- Confirm destructive actions: deleting a post, deleting a message for everyone, blocking. There is no undo in the API.
 - Do not add fake counts, fabricated content, nonfunctional buttons or simulated success in production.
 - Motion: 120–180ms opacity/color transitions; respect prefers-reduced-motion. No scroll hijacking or mandatory animation.
 
 ## 8. Accessibility, privacy and safety
 
-Target WCAG 2.2 AA: semantic landmarks, heading hierarchy, keyboard navigation, visible focus, 4.5:1 normal-text contrast, accessible names, live status announcements and reduced motion. Do not rely on color or handwriting to convey meaning. Test 200% zoom and narrow screens. Use native controls where possible.
+Target WCAG 2.2 AA: semantic landmarks, heading hierarchy, keyboard navigation, visible focus, 4.5:1 normal-text contrast, accessible names, live status announcements (new messages, new notes, reconnecting) and reduced motion. Do not rely on color or handwriting to convey meaning: online state, unread state and privacy each need text or an accessible label. Test 200% zoom and narrow screens. Use native controls where possible.
 
-Render user-generated content as text or sanitized supported markup; never inject arbitrary HTML. Authorization belongs on the server. Respect post visibility, block/mute and reporting capabilities if available. Do not expose private content through search, previews or caches. Do not invent backend privacy guarantees; flag missing capabilities before exposing related UI.
+The API stores no alt text. Until it does, give images a generic but useful text alternative ("Photo shared by mira") and do not show an alt-text field that silently discards its input.
+
+Render user-generated content as text; never inject HTML. Authorization belongs on the server, and the UI follows its answers (`doc/12-privacy-and-blocking.md`):
+
+- Post privacy: `Public` for everyone, `Followers` for followers, `Private` for the author only. Explain each choice in the privacy selector in one line.
+- A block hides two users from each other both ways. The API answers 404 for a hidden user or post, as if it did not exist: show the ordinary not-found state and never suggest a block. The blocked user is not told.
+- Another user's data never includes their email or settings; the UI must not expect it.
+- Do not keep private content in caches or previews beyond the session, and clear in-memory state on sign out.
+
+Do not invent privacy guarantees the backend does not make; flag missing capabilities before exposing related UI.
 
 ## 9. Engineering guidance for agents
 
-Framework-agnostic: use the existing project stack, routing, API client and authentication. Inspect repository conventions and API contracts before implementing. Do not introduce a new framework or component library without approval.
+Stack: `ui/` has no framework yet. Choose one with the user's approval, and keep that choice in `ui/`; do not introduce a component library without approval. Inspect the API contracts before implementing: `doc/07-api-reference.md` (endpoints and status codes), `doc/06-realtime-sockets.md` (events), `api/endpoints/*.http` (sample requests) and the interfaces under `api/src/features/*/interfaces/` (payload shapes).
 
-Suggested component boundaries: AppShell, NotebookNav, NoteList, Note, NoteComposer, AttachmentGrid, CommentThread, ProfileHeader, ActivityItem, EmptyState, ErrorState, Button, IconButton, TextField and Dialog. Share tokens and primitives; avoid duplicated styling. Keep presentation separate from API adapters and server state. Use typed models where the stack supports them. Never assume endpoint names or payload shapes from this guide.
+Connecting to the backend:
+
+- Call the API through the Kong gateway (`http://localhost:8000` locally; `npm run dev` serves it directly on `http://localhost:5000`), base path `/api/v1`. Only `/api/v1`, `/health`, `/socket.io/` and `/media/t/` are reachable through it.
+- Authentication is the `session` cookie: send every request with credentials (`credentials: 'include'`). The UI's origin must equal the backend's `CLIENT_URL` for CORS. In development the cookie is `SameSite=Lax` over HTTP; elsewhere it is `SameSite=None; Secure`, so it needs HTTPS.
+- Socket.IO connects through the gateway with `withCredentials: true` (the same cookie authenticates it), emits `setup` once connected, and reconnects automatically. Rejoin state after a reconnect by refetching the open screen.
+- Errors come as `{ message, statusCode, status }`; show `message` where it is user-facing.
+
+Suggested component boundaries: AppShell, NotebookNav, NoteList, Note, NoteComposer, ReactionPicker, PrivacySelector, Attachment, CommentThread, ProfileHeader, PeopleList, ChatList, ChatThread, ChatMessage, PresenceDot, ActivityItem, EmptyState, ErrorState, Button, IconButton, TextField and Dialog. Share tokens and primitives; avoid duplicated styling. Keep presentation separate from API adapters, socket handling and server state. Use typed models where the stack supports them, derived from the backend interfaces rather than guessed.
 
 Performance: avoid canvas/WebGL for the notebook metaphor; use CSS, semantic HTML and small SVG accents. Prefer responsive images, lazy loading, stable dimensions and limited font weights. Do not load decorative texture assets if CSS can achieve the effect. Optional dark mode is deferred until a complete accessible palette is defined.
 
 ## 10. Implementation sequence
 
-1. Inspect existing API, routes and UI; document supported features and gaps.
+1. Read the API reference, socket events and sample requests; note any change since this guide was written.
 2. Implement tokens, typography, controls and responsive shell.
-3. Implement feed and note component using realistic development fixtures, then integrate actual API.
-4. Implement composer, note detail and comments.
-5. Implement profiles, following, search, bookmarks and activity as supported.
-6. Add loading/error/empty states, accessibility, responsive and integration tests.
-7. Review visual consistency; remove unused decoration and fixtures from production.
+3. Implement authentication (sign up, sign in, password recovery) and the session check (`GET /currentuser`).
+4. Implement feed and note component using realistic development fixtures, then integrate the actual API and real-time post events.
+5. Implement composer, note detail, reactions and comments.
+6. Implement profiles, people, following, search and blocking.
+7. Implement chat and activity, with presence and live updates.
+8. Implement settings.
+9. Add loading/error/empty states, accessibility, responsive and integration tests (`make up` runs the backend for them, `npm run seeds:dev` in `api/` adds users).
+10. Review visual consistency; remove unused decoration and fixtures from production.
 
 ## 11. Acceptance checklist
 
 - [ ] The interface reads as a calm personal notebook, not a generic card dashboard.
-- [ ] Feed, composer, note detail and profile share consistent typography and tokens.
+- [ ] Feed, composer, note detail, profile and chat share consistent typography and tokens.
 - [ ] Layout works at 320, 390, 768, 1024 and 1440px without horizontal overflow.
-- [ ] Keyboard users can reach and operate every visible action.
+- [ ] Keyboard users can reach and operate every visible action, the reaction picker included.
 - [ ] Text contrast, focus indicators, image alternatives and reduced motion are verified.
 - [ ] Loading, empty, error, long text and missing image cases are tested.
 - [ ] Failed writes preserve user input and show actionable feedback.
-- [ ] All visible production actions work with real backend capabilities.
-- [ ] Private content and authorization boundaries are respected.
+- [ ] Real-time updates never move content the user is reading.
+- [ ] All visible production actions work with real backend capabilities; nothing from section 13 is shown.
+- [ ] Privacy levels and blocks behave as the backend defines them, and a block is never revealed.
 - [ ] No unnecessary dependencies, animations or decorative complexity.
 
 ## 12. Design decision policy
 
-When this guide conflicts with an existing API or accessibility requirement, preserve correctness and accessibility first, then adapt the visual treatment. Treat exact layout dimensions, typography choices and route names as defaults rather than immutable requirements. Ask before changing product scope, privacy semantics or architecture. Record significant design deviations and reasons in the repository.
+When this guide conflicts with the API or an accessibility requirement, preserve correctness and accessibility first, then adapt the visual treatment. Treat exact layout dimensions, typography choices and route names as defaults rather than immutable requirements. Ask before changing product scope, privacy semantics or architecture. Record significant design deviations and reasons in `ui/`.
+
+## 13. Backend gaps
+
+Features a notebook social network would want that the API does not offer. Leave them out of the UI; adding one starts in the backend (`doc/11-extending.md`).
+
+| Gap | Effect on the UI |
+|---|---|
+| Bookmarks | No Save action or Bookmarks screen |
+| Following-only feed | Home is the only feed; it already limits `Followers` posts to followers |
+| Post search | Search finds people only |
+| Single-post endpoint | A note detail opens from a loaded list; a shared deep link needs the post in a list or a new endpoint |
+| Post titles | No title field |
+| Nested replies, comment edit/delete, reporting, muting | Flat comments without those actions |
+| Image alt text | Generic text alternatives (section 8) |
+| Undo | Confirm destructive actions instead |
 
 The guiding question: does this feature make the experience feel more like a meaningful exchange between people, or merely more like another social media platform?
