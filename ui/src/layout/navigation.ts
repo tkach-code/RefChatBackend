@@ -7,7 +7,7 @@ export interface NavItem {
   /** Active only on this exact path (Home), not on paths under it. */
   end?: boolean;
   /** Shows a count of unread items. */
-  unread?: 'chat';
+  unread?: 'chat' | 'activity';
 }
 
 /** The notebook index (desktop and tablet). */
@@ -18,7 +18,7 @@ export function indexItems(username: string): NavItem[] {
     { to: '/videos', label: 'Videos', icon: 'video' },
     { to: '/people', label: 'People', icon: 'people' },
     { to: '/chat', label: 'Chat', icon: 'chat', unread: 'chat' },
-    { to: '/activity', label: 'Activity', icon: 'activity' },
+    { to: '/activity', label: 'Activity', icon: 'activity', unread: 'activity' },
     { to: `/people/${encodeURIComponent(username)}`, label: 'Profile', icon: 'profile' }
   ];
 }
@@ -29,5 +29,5 @@ export const bottomItems: NavItem[] = [
   { to: '/search', label: 'Search', icon: 'search' },
   { to: '/notes/new', label: 'Write', icon: 'write' },
   { to: '/chat', label: 'Chat', icon: 'chat', unread: 'chat' },
-  { to: '/activity', label: 'Activity', icon: 'activity' }
+  { to: '/activity', label: 'Activity', icon: 'activity', unread: 'activity' }
 ];

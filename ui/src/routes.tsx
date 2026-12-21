@@ -1,4 +1,5 @@
 import { createBrowserRouter, type RouteObject } from 'react-router';
+import { ActivityPage } from '@/activity/ActivityPage';
 import { ForgotPasswordPage } from '@/auth/ForgotPasswordPage';
 import { ResetPasswordPage } from '@/auth/ResetPasswordPage';
 import { SignInPage } from '@/auth/SignInPage';
@@ -56,7 +57,7 @@ export const routes: RouteObject[] = [
               { path: ':username', element: <ChatThreadPage /> }
             ]
           },
-          { path: 'activity', element: <Placeholder title="Activity" /> },
+          { path: 'activity', element: <ActivityPage /> },
           { path: 'settings', element: <Placeholder title="Settings" /> },
           { path: '*', element: <NotFoundPage /> }
         ]

@@ -159,7 +159,7 @@ Chat is correspondence: a conversation list on the left (or its own screen on mo
 
 Search resembles an index: an input for usernames, clear results and empty states. Only people can be searched. People shows all users 12 to a page, with Follow buttons and suggestions on top.
 
-Activity is a chronological list of notifications with readable descriptions ("mira commented on your note", with the comment or the post excerpt and its thumbnail), explicit unread indicators, Mark as read on open and Delete. It updates live: `insert notification` brings the whole list, which replaces the one shown. Avoid gamification and engagement-pressure copy.
+Activity is a chronological list of notifications, newest first (the API returns them unsorted), with readable descriptions ("mira commented on your note", with the comment or the post excerpt and its thumbnail; "mira started following you"), explicit unread indicators (the word "Unread" and a margin mark) and the unread count on the Activity links. Opening one marks it read and leads to the note (a comment to its comments) or, for a follow, to the follower's profile; an unread one also has Mark as read, and each has Delete (no confirmation: it only tidies the list). It updates live: `insert notification` brings the whole list, which replaces the one shown; `update notification` and `delete notification` bring changes made in other tabs. The API changes Mongo in a queue job, so read and deleted states set in this tab are applied over any list that arrives just after. There is no "mark all as read" endpoint, so the UI offers none. Avoid gamification and engagement-pressure copy.
 
 ### Settings
 

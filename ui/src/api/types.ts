@@ -168,3 +168,28 @@ export interface ChatWindow {
   userOne: string;
   userTwo: string;
 }
+
+export type NotificationType = 'comment' | 'reactions' | 'follows';
+
+/** A notification (the API's INotificationDocument as GET /notifications returns it). */
+export interface AppNotification {
+  _id: string;
+  userTo: string;
+  /** Who it is from; the list gives no id (follows: entityId is theirs). */
+  userFrom: { username: string; avatarColor: string; profilePicture: string; uId?: string };
+  /** The API's sentence, such as "ana commented on your post." */
+  message: string;
+  notificationType: NotificationType | string;
+  /** The post (comment, reactions) or the follower (follows). */
+  entityId: string;
+  createdItemId: string;
+  comment: string;
+  reaction: string;
+  /** The post's text. */
+  post: string;
+  imgId: string;
+  imgVersion: string;
+  gifUrl: string;
+  read: boolean;
+  createdAt: string;
+}
