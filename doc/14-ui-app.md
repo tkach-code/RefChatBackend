@@ -2,7 +2,7 @@
 
 [← API gateway](13-api-gateway.md) · [Index](README.md)
 
-RefChat's web app is a React and TypeScript single-page app in [`ui/`](../ui), its own npm project. It runs on its own origin, `http://localhost:3000` (the backend's `CLIENT_URL`), and sends **every** API and Socket.IO request to the Kong gateway (`http://localhost:8000`, [13-api-gateway.md](13-api-gateway.md)), never to the API on port 5000. Its look, screens and rules are in [`ui/design.md`](../ui/design.md); the order it was built in, with the decisions made along the way, is in [`ui/PLAN.md`](../ui/PLAN.md).
+RefChat's web app is a React and TypeScript single-page app in [`ui/`](../ui), its own npm project. It runs on its own origin, `http://localhost:3000` (the backend's `CLIENT_URL`), and sends **every** API and Socket.IO request to the Kong gateway (`http://localhost:8000`, [13-api-gateway.md](13-api-gateway.md)), never to the API on port 5000. Its look, screens and rules are in [`ui/design.md`](../ui/design.md); how it is built, and the decisions behind it, are on this page.
 
 ## 14.1 Running it
 
@@ -34,7 +34,7 @@ flowchart LR
 ```
 
 - **One entry point.** [`src/config.ts`](../ui/src/config.ts) builds every address from `VITE_GATEWAY_URL`: the API under `/api/v1`, Socket.IO, and media at `/media/t/<publicId>?v=<version>` (`mediaUrl`).
-- **Requests.** [`src/api/client.ts`](../ui/src/api/client.ts) sends JSON with `credentials: 'include'` (the `session` cookie) and throws `ApiError` with the API's `{message, statusCode}`; status 0 means nothing answered. Uploads go through `upload()`, an XHR that reports progress. [`src/api/errors.ts`](../ui/src/api/errors.ts) turns errors into the text the user sees. One module per area (`auth`, `posts`, `discussion`, `people`, `chat`, `notifications`, `settings`) wraps the endpoints of [07-api-reference.md](07-api-reference.md).
+- **Requests.** [`src/api/client.ts`](../ui/src/api/client.ts) sends JSON with `credentials: 'include'` (the `session` cookie) and throws `ApiError` with the API's `{message, statusCode}`; status 0 means nothing answered, shown as "The server didn’t respond. It may be busy. Try again in a minute." (or as offline when the browser says it is). A rate-limited request shows that way too: when Kong answers a CORS preflight with 429, the browser reports only a network error. Uploads go through `upload()`, an XHR that reports progress. [`src/api/errors.ts`](../ui/src/api/errors.ts) turns errors into the text the user sees. One module per area (`auth`, `posts`, `discussion`, `people`, `chat`, `notifications`, `settings`) wraps the endpoints of [07-api-reference.md](07-api-reference.md).
 - **Server state** is TanStack Query: query keys per area (`feed`, `post`, `user`, `chat`, ...), and caches updated in place by local actions and live events rather than refetched where the event carries enough.
 - **Session.** [`src/session/`](../ui/src/session) reads `GET /currentuser` once; `RequireAuth` and `GuestOnly` guard the routes ([`src/routes.tsx`](../ui/src/routes.tsx)). Sign out drops every other cached query.
 - **Live updates.** [`src/realtime/RealtimeProvider.tsx`](../ui/src/realtime/RealtimeProvider.tsx) opens one Socket.IO connection through Kong with the cookie, WebSocket only (a long-polling session outlives a closed page, leaving its user "online" until the ping timeout, and polling would need sticky sessions with several API processes), and emits `setup`. Each feature listens with a small component (`PostActivity`, `PeopleActivity`, `ChatActivity`, `ActivityLive`) that updates its caches from [the socket events](06-realtime-sockets.md). After a reconnect, or a first connection that came more than a second after data was read, open queries are reloaded, since events may have been missed.
@@ -58,6 +58,14 @@ A profile URL holds the username, but the API finds users by id only: the app se
 
 Two backend endpoints were added for the app: `GET /post/:postId` (open a note directly) and `GET /user/blocked` (Settings lists the people one blocked; their profiles answer 404 across the block). Features the API lacks are left out of the UI: see design.md §13.
 
+### Behaviour worth knowing
+
+- **Feeds** end only on an empty page: a page can come back short while posts are being deleted, so a short page is not the end.
+- **Your own reactions** are read once from `GET /post/reactions/username/:username` (MongoDB, so about a second behind), kept current by your own changes, and corrected for each note on its page from `GET /post/single/reaction/username/:username/:postId` (the cache).
+- **Live comments and reactions** reach others only because the client emits `comment`/`reaction` after its request. A receiver reloads the post instead of trusting the counts in the relayed event.
+- **Chat** shows two panes when its column has room (a container query at 620px), otherwise the list or the conversation. Unread conversations are counted on the Chat links, unread notifications on the Activity links.
+- **Unused routes**, on purpose: `GET /user/profile` (`/currentuser` returns the same user), `GET /post/single/comment/:postId/:commentId` (a note loads all its comments) and the operator routes (`/queues`, `/metrics`, `/env`, `/health`). Every other route and every socket event is used.
+
 ## 14.4 Tests
 
 | Command | What runs |
@@ -74,6 +82,7 @@ Two backend endpoints were added for the app: `GET /post/:postId` (open a note d
 
 - Fixtures ([`e2e/lib/fixtures.ts`](../ui/e2e/lib/fixtures.ts)) give each test new users (`user`, `newUser()`) with signed-in pages (`userPage`, `pageAs(user)`). Users are created on the API at :5000 directly, since Kong allows 10 sign-ups and sign-ins a minute per IP; their session cookie belongs to `localhost` and works through the gateway too. Everything the tests check in the page goes through Kong.
 - The global setup checks that the UI, Kong, the API and Mailpit answer, and says what to start if not.
+- The sign-up, sign-in and password-reset form flows run in the `desktop` project only (the `mobile` copies are skipped): Kong allows 10 auth requests a minute per IP, and one run of them uses 5.
 - The password-reset test reads its email from Mailpit; the two-user tests (comments, chat, follows, activity) check live updates between two browsers.
 - [`e2e/tests/accessibility.spec.ts`](../ui/e2e/tests/accessibility.spec.ts) opens every screen with content in it and runs axe (WCAG 2.2 A and AA rules), checks there is no sideways scrolling, that a reduced-motion preference stops transitions, and that the reaction picker works with the keyboard alone. Add each new screen to it.
 
@@ -81,7 +90,7 @@ Two backend endpoints were added for the app: `GET /post/:postId` (open a note d
 
 ## 14.5 Docker image
 
-[`ui/Dockerfile`](../ui/Dockerfile) type-checks and builds with Node 26, then serves `dist/` with nginx ([`ui/nginx.conf`](../ui/nginx.conf)): hashed assets cached for a year, `index.html` never cached, and every client route falls back to `index.html`. `VITE_GATEWAY_URL` is a build argument, fixed in the image. The compose service `ui` (profile `ui`) maps it to :3000 with a health check.
+[`ui/Dockerfile`](../ui/Dockerfile) type-checks and builds with Node 26, then serves `dist/` with nginx ([`ui/nginx.conf`](../ui/nginx.conf)): hashed assets cached for a year, `index.html` never cached, and every client route falls back to `index.html`. `VITE_GATEWAY_URL` is a build argument, fixed in the image. The compose service `ui` maps it to :3000 with a health check. It is in its own profile, `ui`, not the backend's `app`, so that `make app-up` (the backend alone in Docker) leaves :3000 free for `make ui-dev`.
 
 ## 14.6 Extending
 

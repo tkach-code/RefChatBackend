@@ -75,7 +75,7 @@ Unit tests: controllers only (`api/src/**/test/*.ts`). Pattern: build fake `req`
 
 ## Web app (`ui/`)
 
-Vite, React 19, TypeScript (typechecked with TypeScript 7 as in `api/`), React Router, TanStack Query, socket.io-client and CSS Modules; no component library. Docs: `doc/14-ui-app.md`; the design rules, screens and backend gaps: `ui/design.md` (follow it for any UI change, and record deviations there); the build history and its decisions: `ui/PLAN.md`.
+Vite, React 19, TypeScript (typechecked with TypeScript 7 as in `api/`), React Router, TanStack Query, socket.io-client and CSS Modules; no component library. Docs: `doc/14-ui-app.md`; the design rules, screens and backend gaps: `ui/design.md` (follow it for any UI change, and record deviations there).
 
 - Every request goes to Kong (`VITE_GATEWAY_URL` in `ui/.env`, default `http://localhost:8000`) through `src/api/client.ts` (`api`, or `upload` for files with progress); media through `mediaUrl` in `src/config.ts`. Never call the API on :5000 from the app. The app must run on :3000, the backend's `CLIENT_URL` (CORS).
 - Endpoint wrappers live in `src/api/<area>.ts` with response types in `src/api/types.ts` taken from the backend's interfaces. A UI feature the API lacks needs a backend change first (with its docs, `.http` request and API e2e test), or stays out (design.md §13).

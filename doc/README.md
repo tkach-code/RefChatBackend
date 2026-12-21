@@ -73,7 +73,7 @@ RefChatBackend/
 ├── ui/                             # the web app: React + TypeScript npm project (Vite), Dockerfile, .env (doc 14)
 │   ├── src/                        # one folder per area (feed, notes, people, chat, ...); api/ wraps the endpoints
 │   ├── e2e/                        # Playwright tests against the running stack
-│   ├── design.md, PLAN.md          # the design guide; the build plan and its decisions
+│   ├── design.md                   # the design guide: look, screens, rules, backend gaps
 ├── docker-compose.yml, Makefile    # local services and developer commands, run from the root
 ├── gateway/, monitoring/           # Kong config; Prometheus and Grafana config
 ├── tools/                          # scripts for make (help listing, Openinary API key)
