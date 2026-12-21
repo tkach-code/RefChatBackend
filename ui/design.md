@@ -190,6 +190,8 @@ Buttons: primary ink or vermilion fill with high-contrast text; secondary outlin
 
 Target WCAG 2.2 AA: semantic landmarks, heading hierarchy, keyboard navigation, visible focus, 4.5:1 normal-text contrast, accessible names, live status announcements (new messages, new notes, reconnecting) and reduced motion. Do not rely on color or handwriting to convey meaning: online state, unread state and privacy each need text or an accessible label. Test 200% zoom and narrow screens. Use native controls where possible.
 
+How this is kept (`ui/e2e/tests/accessibility.spec.ts`): every screen, with content in it, runs axe's WCAG 2.2 A/AA rules and must not scroll sideways, on desktop, at 390px and at 320px; the reduced-motion preference must stop transitions; the reaction picker must work with the keyboard alone. A busy button stays focusable (`aria-disabled`, not `disabled`) so the keyboard focus is never dropped to the page while a request runs. The custom switches in Settings draw their thumb in system colors under forced colors (Windows contrast themes). Add each new screen to the sweep.
+
 The API stores no alt text. Until it does, give images a generic but useful text alternative ("Photo shared by mira") and do not show an alt-text field that silently discards its input.
 
 Render user-generated content as text; never inject HTML. Authorization belongs on the server, and the UI follows its answers (`doc/12-privacy-and-blocking.md`):
@@ -233,14 +235,14 @@ Performance: avoid canvas/WebGL for the notebook metaphor; use CSS, semantic HTM
 
 - [ ] The interface reads as a calm personal notebook, not a generic card dashboard.
 - [ ] Feed, composer, note detail, profile and chat share consistent typography and tokens.
-- [ ] Layout works at 320, 390, 768, 1024 and 1440px without horizontal overflow.
-- [ ] Keyboard users can reach and operate every visible action, the reaction picker included.
-- [ ] Text contrast, focus indicators, image alternatives and reduced motion are verified.
+- [x] Layout works at 320, 390, 768, 1024 and 1440px without horizontal overflow (320, 390 and 1280 in every e2e run; 768, 1024 and 1440 checked once in S13).
+- [x] Keyboard users can reach and operate every visible action, the reaction picker included.
+- [x] Text contrast, focus indicators, image alternatives and reduced motion are verified.
 - [ ] Loading, empty, error, long text and missing image cases are tested.
 - [ ] Failed writes preserve user input and show actionable feedback.
 - [ ] Real-time updates never move content the user is reading.
-- [ ] All visible production actions work with real backend capabilities; nothing from section 13 is shown.
-- [ ] Privacy levels and blocks behave as the backend defines them, and a block is never revealed.
+- [x] All visible production actions work with real backend capabilities; nothing from section 13 is shown.
+- [x] Privacy levels and blocks behave as the backend defines them, and a block is never revealed.
 - [ ] No unnecessary dependencies, animations or decorative complexity.
 
 ## 12. Design decision policy

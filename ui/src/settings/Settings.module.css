@@ -44,7 +44,7 @@
 
 @media (max-width: 520px) {
   .picture {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -64,7 +64,13 @@
 
 .pictureControls {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
+}
+
+/* The browser's file control has a wide built-in size: let it fit 320px screens. */
+.pictureControls input[type='file'] {
+  max-width: 100%;
 }
 
 .fileLabel {
@@ -169,4 +175,26 @@
   margin: 0;
   color: var(--danger);
   font-size: 14px;
+}
+
+/* Forced colors (Windows contrast themes) replace backgrounds: draw the thumb in system colors. */
+@media (forced-colors: active) {
+  .switch {
+    border-color: CanvasText;
+  }
+
+  .switch::after {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  .switch:checked {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+  }
+
+  .switch:checked::after {
+    background: HighlightText;
+  }
 }

@@ -25,6 +25,12 @@ export default defineConfig({
       // The mobile layout (bottom navigation): design.md checks 390px.
       name: 'mobile',
       use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
+    },
+    {
+      // WCAG's reflow width: the accessibility sweep alone, to catch sideways scrolling on small phones.
+      name: 'narrow',
+      testMatch: /accessibility\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'], viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true }
     }
   ]
 });

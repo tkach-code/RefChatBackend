@@ -1,8 +1,8 @@
 # RefChatBackend: Developer Documentation
 
-This folder documents the architecture and code of the RefChatBackend server. It is written for developers who need to extend the project. Every page links to the source files it describes, and pages link to each other.
+This folder documents the architecture and code of the RefChatBackend server and its web app. It is written for developers who need to extend the project. Every page links to the source files it describes, and pages link to each other.
 
-The backend is the npm project in [`api/`](../api) (a UI app will go in `ui/`): its `npm` commands run there, while Docker Compose, the `Makefile`, `gateway/` and `monitoring/` stay at the repository root. See the [repository map](#repository-map).
+The backend is the npm project in [`api/`](../api) and the web app the npm project in [`ui/`](../ui): their `npm` commands run there, while Docker Compose, the `Makefile`, `gateway/` and `monitoring/` stay at the repository root. See the [repository map](#repository-map).
 
 > All diagrams are [Mermaid](https://mermaid.js.org/). They render on GitHub, in VS Code (with a Mermaid extension) and in JetBrains IDEs.
 
@@ -28,6 +28,7 @@ Then read whatever you need:
 | **How-to recipes for extending the project** | [11-extending.md](11-extending.md) |
 | **Post privacy and blocking: the rules and where they are enforced** | [12-privacy-and-blocking.md](12-privacy-and-blocking.md) |
 | API gateway (Kong): public routes, rate and body limits, request ids, media | [13-api-gateway.md](13-api-gateway.md) |
+| **Web app (`ui/`)**: running it, how it talks to the gateway, screens, unit and Playwright tests | [14-ui-app.md](14-ui-app.md) |
 
 ## Feature modules
 
@@ -69,7 +70,10 @@ RefChatBackend/
 │   │   └── mocks/                  # Jest request/response/data mocks shared by controller tests
 │   ├── tools/copy-assets.js        # build step: copies the .ejs templates to build/
 │   └── endpoints/*.http            # REST Client request samples for every API area
-├── ui/                             # the future UI app (empty for now)
+├── ui/                             # the web app: React + TypeScript npm project (Vite), Dockerfile, .env (doc 14)
+│   ├── src/                        # one folder per area (feed, notes, people, chat, ...); api/ wraps the endpoints
+│   ├── e2e/                        # Playwright tests against the running stack
+│   ├── design.md, PLAN.md          # the design guide; the build plan and its decisions
 ├── docker-compose.yml, Makefile    # local services and developer commands, run from the root
 ├── gateway/, monitoring/           # Kong config; Prometheus and Grafana config
 ├── tools/                          # scripts for make (help listing, Openinary API key)

@@ -30,9 +30,9 @@ export function ReactionControl({ post }: { post: Post }) {
           type="button"
           className={styles.react}
           aria-pressed={!!current}
-          disabled={pending}
+          aria-disabled={pending}
           title={current ? `Take back your ${REACTION_NAMES[current]}` : 'Like'}
-          onClick={() => void choose(current ?? 'like')}
+          onClick={() => !pending && void choose(current ?? 'like')}
         >
           <Icon name={current ?? 'like'} size={20} />
           {current ? REACTION_NAMES[current] : 'Like'}
@@ -45,8 +45,9 @@ export function ReactionControl({ post }: { post: Post }) {
           title="More reactions"
           aria-expanded={picking}
           aria-controls={pickerId}
-          disabled={pending}
-          onClick={() => setPicking((open) => !open)}
+          // Not `disabled`: focus comes back here after a choice, and a disabled button would drop it.
+          aria-disabled={pending}
+          onClick={() => !pending && setPicking((open) => !open)}
         >
           <Icon name="chevronDown" size={16} />
         </button>

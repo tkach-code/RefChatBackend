@@ -78,13 +78,14 @@ On its very first start (empty `.data/openinary/data`), Openinary creates the ad
 
 | Command | Does |
 |---|---|
-| `make openinary-key` (run by `make up` and `make setup`) | Keeps `OPENINARY_API_KEY` while Openinary accepts it (checked with `GET /api/api-keys/list`) and warns 30 days before it expires. Otherwise saves the key from Openinary's log. So the first-start key never overwrites a newer one |
+| `make openinary-key` (run by `make up` and `make setup`) | Keeps `OPENINARY_API_KEY` while Openinary accepts it (checked with `GET /api/api-keys/list`) and warns 30 days before it expires. Otherwise saves the key from Openinary's log. So the first-start key never overwrites a newer one. Then sets every key's rate limit to `OPENINARY_API_KEY_RATE_LIMIT` (below) |
 | `make openinary-key-renew` | Creates a new key with the current one (`POST /api/api-keys/create`) and saves it. Keys expire after a year. The old key stays valid until it expires; restart the backend (`make up`, or `make dev` again) so it reads the new one |
 
 - **Dashboard:** http://localhost:4000, sign in with `admin@refchat.local` / `YH2xFchzgufv`: browse the media, manage API keys (create, revoke), see the video queue.
 - **No working key** (expired, or the log no longer has it): create one in the dashboard under API keys and put it into `api/.env`, or remove `.data/openinary/data` and run `make up` so Openinary starts fresh and prints a new one (the command prints these steps).
 - The admin settings apply only on the first start: changing them later changes nothing. Change the password in the dashboard instead.
 - The app logs a warning at startup when `OPENINARY_API_KEY` is empty.
+- **Rate limit.** Openinary allows each API key 100 requests a minute (uploads, deletes, lists), and answers more with 429, which the API reports as 503 ("File upload: Error occurred"). Every e2e test user uploads an avatar at sign-up, so a full UI e2e run needs more: `OPENINARY_API_KEY_RATE_LIMIT` in `api/.env` (1000 for local development) is written to each key's `rateLimitMax` in Openinary's database (`/app/data/auth.db`, with its `sqlite3`) by `make openinary-key`, since Openinary's API can't change it. Openinary reads it on each request, so no restart is needed. Empty leaves the keys as they are.
 
 ### Not migrated
 

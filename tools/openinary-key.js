@@ -7,11 +7,13 @@
 //   node tools/openinary-key.js --renew   (make openinary-key-renew)
 //     Creates a new key with the current one (keys expire after a year) and saves it. The old key
 //     stays valid until it expires, so a running backend keeps working until it rereads api/.env.
+////   Both then set the requests a minute each key allows (Openinary's default is 100) to
+//   OPENINARY_API_KEY_RATE_LIMIT from api/.env, when it is set. Every upload, delete and list counts.
 //
 // Written in Node so the make targets work the same from bash, PowerShell and cmd.
 const fs = require('fs');
 const path = require('path');
-const { execSync } = require('child_process');
+const { execFileSync, execSync } = require('child_process');
 
 // Relative to the repository root, where make runs this script and `docker compose` finds its file.
 const ROOT = path.join(__dirname, '..');
@@ -45,6 +47,35 @@ function keyFromLogs() {
   }
   const keys = [...logs.matchAll(/API Key:\s*([A-Za-z0-9_-]{20,})/g)];
   return keys.length ? keys[keys.length - 1][1] : undefined;
+}
+
+/**
+ * Sets every key's limit (requests a minute) in Openinary's database to OPENINARY_API_KEY_RATE_LIMIT.
+ * The API offers no way to change it, and Openinary reads it from there on each request: no restart.
+ */
+function applyRateLimit(env) {
+  const value = envValue(env, 'OPENINARY_API_KEY_RATE_LIMIT');
+  if (!value) {
+    return 0;
+  }
+  if (!/^[1-9][0-9]*$/.test(value)) {
+    console.error(`OPENINARY_API_KEY_RATE_LIMIT in ${ENV_FILE} must be a whole number above 0, not "${value}".`);
+    return 1;
+  }
+  const sql = `UPDATE apikey SET rateLimitMax = ${value}, rateLimitTimeWindow = 60000 WHERE rateLimitMax IS NOT ${value} OR rateLimitTimeWindow IS NOT 60000; SELECT changes();`;
+  try {
+    const changed = execFileSync('docker', ['compose', 'exec', '-T', SERVICE, 'sqlite3', '/app/data/auth.db', sql], {
+      cwd: ROOT,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe']
+    }).trim();
+    if (changed !== '0') {
+      console.log(`Openinary API keys now allow ${value} requests a minute (OPENINARY_API_KEY_RATE_LIMIT).`);
+    }
+  } catch (error) {
+    console.warn(`Could not set the Openinary API key rate limit: ${String(error.stderr || error.message).trim()}`);
+  }
+  return 0;
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -171,7 +202,8 @@ async function main() {
   }
   const env = fs.readFileSync(ENV_PATH, 'utf8');
   const apiUrl = (envValue(env, 'OPENINARY_URL') || 'http://localhost:4000/api').replace(/\/+$/, '');
-  return process.argv.includes('--renew') ? renew(env, apiUrl) : keep(env, apiUrl);
+  const code = await (process.argv.includes('--renew') ? renew(env, apiUrl) : keep(env, apiUrl));
+  return code === 0 ? applyRateLimit(env) : code;
 }
 
 main().then(

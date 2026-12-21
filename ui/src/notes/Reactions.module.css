@@ -164,3 +164,10 @@
   color: var(--muted);
   font-size: 14px;
 }
+
+/* While a reaction is saved (aria-disabled, so focus stays on the button). */
+.react[aria-disabled='true'],
+.more[aria-disabled='true'] {
+  cursor: progress;
+  opacity: 0.6;
+}

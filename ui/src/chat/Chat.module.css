@@ -411,6 +411,8 @@
   bottom: 0;
   z-index: 10;
   display: grid;
+  /* minmax(0, …): the textarea's own width (20 columns) must not set the composer's minimum (320px screens). */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   padding: var(--space-3) 0;
   border-top: 1px solid var(--rule);
@@ -452,6 +454,7 @@
 
 .messageInput {
   flex: 1;
+  width: 0;
   min-width: 0;
   min-height: var(--touch-target);
   max-height: 160px;

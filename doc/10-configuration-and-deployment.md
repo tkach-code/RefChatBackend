@@ -24,6 +24,7 @@ Loaded by `dotenv` in [`api/src/config.ts`](../api/src/config.ts) into the `conf
 | `REDIS_PERSISTENCE_CHECK` | `require`: refuse to start when Redis has neither AOF nor RDB snapshots on, or evicts keys ([04-redis-cache.md §4.5](04-redis-cache.md#45-consistency-model)). `warn`: log it and start, for a Redis that persists in a way the check can't see | `warn` when `NODE_ENV=development`, else `require` |
 | `GATEWAY_API_URL` | Where the Kong gateway reaches the API. Read by docker compose, not by the API ([13-api-gateway.md](13-api-gateway.md#132-routes)) | the `api` container when it runs, else `http://host.docker.internal:5000` |
 | `GATEWAY_API_RATE_LIMIT` | Requests a minute per IP that Kong allows on the API's routes (not auth, Socket.IO or media). Read by docker compose, not by the API ([13-api-gateway.md](13-api-gateway.md#132-routes)) | `300` (`api/.env` sets `1200` for local development) |
+| `OPENINARY_API_KEY_RATE_LIMIT` | Requests a minute each Openinary API key allows (Openinary's default is 100). Written to Openinary's database by `make openinary-key`, not read by the API ([08-email-and-media.md](08-email-and-media.md#getting-an-api-key)); `api/.env` sets 1000 for the e2e suites | `''` (leave the keys as they are) |
 | `API_URL` | Used only by [`seeds.ts`](../api/src/seeds.ts) | — |
 
 `config.validateConfig()` runs at startup and throws, listing every missing value, when a **required** variable is unset or empty. The other variables fall back to the defaults above.
@@ -47,7 +48,7 @@ npm install
 npm run dev                           # tsx watch, logs piped through bunyan, port 5000
 ```
 
-The backend is the npm project in `api/` (a UI app will go in `ui/`); run its `npm` commands there, or use the `make` targets from the repository root. Docker Compose, the `Makefile`, `gateway/`, `monitoring/` and `doc/` stay at the root. `docker compose` itself reads `api/.env` for its `${...}` values (such as `GATEWAY_API_URL` and `OPS_PASSWORD`) only with `--env-file api/.env`, which the `make` targets pass.
+The backend is the npm project in `api/` and the web app the one in `ui/` ([14-ui-app.md](14-ui-app.md): `make ui-dev` on :3000, or the `ui` container with `make up`); run their `npm` commands there, or use the `make` targets from the repository root. Docker Compose, the `Makefile`, `gateway/`, `monitoring/` and `doc/` stay at the root. `docker compose` itself reads `api/.env` for its `${...}` values (such as `GATEWAY_API_URL` and `OPS_PASSWORD`) only with `--env-file api/.env`, which the `make` targets pass.
 
 - With `NODE_ENV=development` the session cookie is `SameSite=Lax` and not `Secure`, so plain HTTP works; nothing needs editing in [`setupServer.ts`](../api/src/setupServer.ts).
 - The npm scripts and `make` targets work from bash on Linux/macOS and from PowerShell, cmd or Git Bash on Windows (GNU Make must be installed on Windows, e.g. `choco install make`).

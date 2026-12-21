@@ -5,9 +5,21 @@ RefChatBackend App backend server is an interesting real-time social network app
 ## Repository layout
 
 - `api/`: the backend (Node.js/TypeScript npm project, its `Dockerfile`, `.env` and `endpoints/` request samples)
-- `ui/`: the future UI app (empty for now)
+- `ui/`: the web app (React + TypeScript, Vite), which talks to the backend only through the Kong gateway: see [doc/14-ui-app.md](doc/14-ui-app.md)
 - `docker-compose.yml`, `Makefile`, `gateway/`, `monitoring/`, `tools/`: local services and developer commands, run from the repository root
 - `doc/`: developer documentation
+
+## Web app
+
+`ui/` is the RefChat web app: feeds, notes with photos and videos, reactions and comments, profiles, following and blocking, chat, activity and settings, with live updates. It runs on http://localhost:3000 and sends every request to Kong on :8000.
+
+```bash
+make setup     # once: installs api/ and ui/, Playwright's Chromium, creates the .env files, starts the services
+make dev       # the backend on the host (in one terminal)
+make ui-dev    # the web app with hot reload on :3000 (in another)
+```
+
+Or `make up` runs everything in Docker, the web app included. `make ui-check` runs its lint, typecheck and unit tests; `make ui-e2e` its Playwright tests (desktop, 390px and 320px) against the stack. See [doc/14-ui-app.md](doc/14-ui-app.md) and the design guide [ui/design.md](ui/design.md).
 
 ## Features
 
@@ -103,6 +115,7 @@ Make sure MongoDB and Redis are running: `docker compose up -d` (from the reposi
 make install
 make up-deps   # MongoDB, Redis, Mailpit, Openinary and Kong only
 make dev       # the backend on the host, with tsx watch
+make ui-dev    # the web app on the host, on :3000
 ```
 
-Or run everything in Docker: `make up` starts the services and the backend as an `api` and a `worker` container (it builds the image; rerun it after code changes). It takes port 5000, so don't run `make dev` with it; `make app-down` removes the backend containers again.
+Or run everything in Docker: `make up` starts the services, the backend as an `api` and a `worker` container, and the web app on :3000 (it builds the images; rerun it after code changes). It takes port 5000, so don't run `make dev` with it; `make app-down` removes the backend containers again.

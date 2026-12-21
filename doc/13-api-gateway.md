@@ -1,8 +1,8 @@
 # 13. API gateway (Kong)
 
-[← Privacy and blocking](12-privacy-and-blocking.md) · [Index](README.md)
+[← Privacy and blocking](12-privacy-and-blocking.md) · [Index](README.md) · [Web app →](14-ui-app.md)
 
-[Kong Gateway](https://github.com/Kong/kong) OSS 3.9.5 is the public entry point: clients reach the API, Socket.IO and the media files through it on port 8000. It runs DB-less from one declarative file, [`gateway/kong.yml`](../gateway/kong.yml), as the `kong` service in [`docker-compose.yml`](../docker-compose.yml).
+[Kong Gateway](https://github.com/Kong/kong) OSS 3.9.5 is the public entry point: clients, the web app in `ui/` among them ([14-ui-app.md](14-ui-app.md)), reach the API, Socket.IO and the media files through it on port 8000. It runs DB-less from one declarative file, [`gateway/kong.yml`](../gateway/kong.yml), as the `kong` service in [`docker-compose.yml`](../docker-compose.yml).
 
 3.9.5 is the last open-source (Apache 2.0) release. Kong 3.10 and later ship only as the Enterprise image `kong/kong-gateway`.
 

@@ -8,7 +8,10 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: 'normal' | 'small';
   icon?: IconName;
-  /** Shows the work is under way and blocks a second press. */
+  /**
+   * Shows the work is under way and blocks a second press. The button stays focusable (aria-disabled, not
+   * `disabled`): a disabled button drops the keyboard focus to the page, losing the user's place.
+   */
   busy?: boolean;
   children: ReactNode;
 }
@@ -21,12 +24,28 @@ export function Button({
   className,
   disabled,
   type = 'button',
+  onClick,
   children,
   ...rest
 }: ButtonProps) {
   const classes = [styles.button, styles[variant], size === 'small' ? styles.small : '', className ?? ''].filter(Boolean).join(' ');
   return (
-    <button type={type} className={classes} disabled={disabled || busy} aria-busy={busy || undefined} {...rest}>
+    <button
+      type={type}
+      className={classes}
+      disabled={disabled}
+      aria-disabled={busy || undefined}
+      aria-busy={busy || undefined}
+      {...rest}
+      onClick={(event) => {
+        if (busy) {
+          // Also cancels a form's submit, Enter in a field included (it clicks the submit button).
+          event.preventDefault();
+          return;
+        }
+        onClick?.(event);
+      }}
+    >
       {icon && <Icon name={icon} size={20} />}
       {children}
     </button>

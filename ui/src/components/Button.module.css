@@ -28,7 +28,7 @@
   color: var(--surface);
 }
 
-.primary:hover:not(:disabled) {
+.primary:hover:not(:disabled, [aria-disabled='true']) {
   background: #3d3b33;
 }
 
@@ -37,7 +37,7 @@
   color: #fff;
 }
 
-.accent:hover:not(:disabled) {
+.accent:hover:not(:disabled, [aria-disabled='true']) {
   background: #8e3329;
 }
 
@@ -47,7 +47,7 @@
   color: var(--ink);
 }
 
-.secondary:hover:not(:disabled) {
+.secondary:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--surface);
   border-color: var(--ink);
 }
@@ -61,7 +61,7 @@
   text-underline-offset: 4px;
 }
 
-.tertiary:hover:not(:disabled) {
+.tertiary:hover:not(:disabled, [aria-disabled='true']) {
   text-decoration-color: var(--ink);
 }
 
@@ -99,6 +99,6 @@
   transition: background-color var(--transition);
 }
 
-.iconButton:hover:not(:disabled) {
+.iconButton:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--accent-soft);
 }
