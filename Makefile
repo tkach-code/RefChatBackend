@@ -126,7 +126,7 @@ ui-install: ## Install the web app's npm dependencies (in ui/)
 	$(UI_NPM) install
 
 .PHONY: ui-dev
-ui-dev: ## Start the web app's Vite dev server on :3000 (needs the backend: make dev or make up)
+ui-dev: ## Start the web app's Vite dev server on :3010 (needs the backend: make dev or make up)
 	$(UI_NPM) run dev
 
 .PHONY: ui-build
@@ -134,7 +134,7 @@ ui-build: ## Type-check and build the web app to ui/dist
 	$(UI_NPM) run build
 
 .PHONY: ui-preview
-ui-preview: ui-build ## Build, then serve ui/dist on :3000 as production would
+ui-preview: ui-build ## Build, then serve ui/dist on :3010 as production would
 	$(UI_NPM) run preview
 
 .PHONY: ui-test
@@ -184,7 +184,7 @@ e2e-check: ## Check every API route against api/endpoints/*.http and the last e2
 ##@ Docker services (MongoDB, Redis, Mailpit, Openinary, Kong)
 
 .PHONY: up
-up: up-deps openinary-key app-up-split ui-up ## Start everything in Docker: the services, Kong (:8000), the backend as api + worker containers, the web app (:3000)
+up: up-deps openinary-key app-up-split ui-up ## Start everything in Docker: the services, Kong (:8000), the backend as api + worker containers, the web app (:3010)
 
 .PHONY: up-deps
 up-deps: ## Start only MongoDB, Redis, Mailpit, Openinary and Kong (:8000), for `make dev` on the host
@@ -222,7 +222,7 @@ docker-clean: ## Stop services and DELETE their data in ./.data
 ##@ Monitoring (Prometheus + Grafana: the gateway and API dashboard)
 
 .PHONY: monitoring-up
-monitoring-up: ## Start Prometheus (:9090) and Grafana (:3001, admin / YH2xFchzgufv) with the RefChat dashboard
+monitoring-up: ## Start Prometheus (:9090) and Grafana (:3011, admin / YH2xFchzgufv) with the RefChat dashboard
 	$(COMPOSE) --profile monitoring up -d --wait prometheus grafana
 
 .PHONY: monitoring-down
@@ -263,13 +263,13 @@ app-down: ## Remove the backend containers; Kong goes back to the API on the hos
 	$(COMPOSE) --profile app --profile workers rm --stop --force api worker
 	$(COMPOSE) restart kong
 
-##@ Web app end-to-end tests (Playwright in a real browser, ui/e2e: the UI on :3000, through Kong)
+##@ Web app end-to-end tests (Playwright in a real browser, ui/e2e: the UI on :3010, through Kong)
 
 .PHONY: ui-e2e
 ui-e2e: up ui-e2e-run ## Rebuild and start everything in Docker (make up), then run the web app's e2e suite
 
 .PHONY: ui-e2e-run
-ui-e2e-run: ## Run the web app's e2e suite against what runs (E2E_UI_URL, default :3000) [FILE=e2e/tests/x.spec.ts T="name"]
+ui-e2e-run: ## Run the web app's e2e suite against what runs (E2E_UI_URL, default :3010) [FILE=e2e/tests/x.spec.ts T="name"]
 	$(UI_NPM) run e2e -- $(FILE) $(if $(T),-g "$(T)",)
 
 .PHONY: ui-e2e-install
@@ -280,10 +280,10 @@ ui-e2e-install: ## Download the Chromium build Playwright drives (once, and afte
 ui-e2e-report: ## Open the HTML report of the last e2e run (traces and screenshots of failures)
 	$(UI_NPM) run e2e:report
 
-##@ Web app in Docker (instead of make ui-dev; both use port 3000)
+##@ Web app in Docker (instead of make ui-dev; both use port 3010)
 
 .PHONY: ui-up
-ui-up: ## Build the web app image and start it on :3000 (nginx; gateway URL from ui/.env at build time)
+ui-up: ## Build the web app image and start it on :3010 (nginx; gateway URL from ui/.env at build time)
 	$(COMPOSE) --profile ui up -d --build --wait ui
 
 .PHONY: ui-down

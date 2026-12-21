@@ -5,7 +5,7 @@ const REQUIRED: Record<string, string> = {
   SECRET_KEY_ONE: 'one',
   SECRET_KEY_TWO: 'two',
   REDIS_HOST: 'redis://localhost:6379',
-  CLIENT_URL: 'http://localhost:3000'
+  CLIENT_URL: 'http://localhost:3010'
 };
 
 describe('Config', () => {

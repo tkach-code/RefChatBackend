@@ -1,5 +1,5 @@
 # Prometheus for local monitoring (compose profile `monitoring`, `make monitoring-up`): scrapes the Kong
-# gateway and the API, and Grafana (http://localhost:3001) charts them. See doc/10-configuration-and-deployment.md §10.4.
+# gateway and the API, and Grafana (http://localhost:3011) charts them. See doc/10-configuration-and-deployment.md §10.4.
 global:
   scrape_interval: 15s
   evaluation_interval: 15s

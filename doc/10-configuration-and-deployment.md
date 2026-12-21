@@ -48,7 +48,7 @@ npm install
 npm run dev                           # tsx watch, logs piped through bunyan, port 5000
 ```
 
-The backend is the npm project in `api/` and the web app the one in `ui/` ([14-ui-app.md](14-ui-app.md): `make ui-dev` on :3000, or the `ui` container with `make up`); run their `npm` commands there, or use the `make` targets from the repository root. Docker Compose, the `Makefile`, `gateway/`, `monitoring/` and `doc/` stay at the root. `docker compose` itself reads `api/.env` for its `${...}` values (such as `GATEWAY_API_URL` and `OPS_PASSWORD`) only with `--env-file api/.env`, which the `make` targets pass.
+The backend is the npm project in `api/` and the web app the one in `ui/` ([14-ui-app.md](14-ui-app.md): `make ui-dev` on :3010, or the `ui` container with `make up`); run their `npm` commands there, or use the `make` targets from the repository root. Docker Compose, the `Makefile`, `gateway/`, `monitoring/` and `doc/` stay at the root. `docker compose` itself reads `api/.env` for its `${...}` values (such as `GATEWAY_API_URL` and `OPS_PASSWORD`) only with `--env-file api/.env`, which the `make` targets pass.
 
 - With `NODE_ENV=development` the session cookie is `SameSite=Lax` and not `Secure`, so plain HTTP works; nothing needs editing in [`setupServer.ts`](../api/src/setupServer.ts).
 - The npm scripts and `make` targets work from bash on Linux/macOS and from PowerShell, cmd or Git Bash on Windows (GNU Make must be installed on Windows, e.g. `choco install make`).
@@ -148,7 +148,7 @@ swagger-stats and its `/api-monitoring` UI were removed on 2026-12-20 (unmaintai
 
 | | Where | Config |
 |---|---|---|
-| Grafana | http://localhost:3001, login `admin` / `YH2xFchzgufv`. It opens on the dashboard **RefChat: gateway and API** | [`monitoring/grafana/`](../monitoring/grafana/): the datasource and dashboard provisioning, and the dashboard JSON |
+| Grafana | http://localhost:3011, login `admin` / `YH2xFchzgufv`. It opens on the dashboard **RefChat: gateway and API** | [`monitoring/grafana/`](../monitoring/grafana/): the datasource and dashboard provisioning, and the dashboard JSON |
 | Prometheus | http://localhost:9090 (no login). Keeps 15 days in `./.data/prometheus` | [`monitoring/prometheus.yml`](../monitoring/prometheus.yml) |
 
 Both ports are bound to localhost. `make monitoring-down` removes the containers and keeps the data; `make monitoring-logs` follows their logs.

@@ -3,9 +3,9 @@
 #   docker compose up -d                    # MongoDB + Redis + Mailpit + Openinary + Kong gateway
 #   docker compose --profile tools up -d    # + Mongo Express and Redis Commander UIs
 #   docker compose --profile app up -d --build   # + the backend itself, built from ./api/Dockerfile (make app-up)
-#   make up                                 # + the backend (api + worker containers) and the web app (:3000)
+#   make up                                 # + the backend (api + worker containers) and the web app (:3010)
 #   make ui-up                              # + the web app alone, built from ./ui/Dockerfile (profile ui)
-#   make monitoring-up                      # + Prometheus (:9090) and Grafana (:3001): the gateway and API dashboard
+#   make monitoring-up                      # + Prometheus (:9090) and Grafana (:3011): the gateway and API dashboard
 #   docker compose down                     # stop; data stays in ./.data
 #   make docker-clean                       # stop and DELETE ./.data
 #
@@ -204,7 +204,7 @@ services:
       # Filled into gateway/kong.yml at start. GATEWAY_API_URL in api/.env fixes the API's address;
       # empty, the entrypoint picks the api container when it runs, else port 5000 of the host.
       REFCHAT_API_URL: ${GATEWAY_API_URL:-}
-      REFCHAT_CLIENT_URL: ${CLIENT_URL:-http://localhost:3000}
+      REFCHAT_CLIENT_URL: ${CLIENT_URL:-http://localhost:3010}
       # Requests a minute per IP on the API's routes (all but auth, Socket.IO and media).
       REFCHAT_API_RATE_LIMIT: ${GATEWAY_API_RATE_LIMIT:-300}
     volumes:
@@ -278,10 +278,10 @@ services:
     environment: *backend-environment
     depends_on: *backend-depends-on
 
-  # The web app (./ui): its Vite build served by nginx on :3000, the backend's CLIENT_URL. The browser
+  # The web app (./ui): its Vite build served by nginx on :3010, the backend's CLIENT_URL. The browser
   # sends every API and Socket.IO request to Kong (:8000); VITE_GATEWAY_URL (ui/.env, read by compose with
   # `--env-file ui/.env` as the make targets pass it) is fixed in the image at build time. Profile ui,
-  # started by `make up` or `make ui-up`; it takes :3000, so `npm run dev` in ui/ can't run at the same time.
+  # started by `make up` or `make ui-up`; it takes :3010, so `npm run dev` in ui/ can't run at the same time.
   ui:
     build:
       context: ./ui
@@ -292,7 +292,7 @@ services:
     profiles: ['ui']
     restart: unless-stopped
     ports:
-      - '127.0.0.1:3000:80'
+      - '127.0.0.1:3010:80'
 
   # Optional admin UIs: start with --profile tools
   mongo-express:
@@ -376,7 +376,7 @@ services:
       timeout: 5s
       retries: 5
 
-  # Dashboards at http://localhost:3001 (3000 is the client's), login admin / YH2xFchzgufv.
+  # Dashboards at http://localhost:3011 (3010 is the web app's), login admin / YH2xFchzgufv.
   grafana:
     image: grafana/grafana:13.4.0
     container_name: refchat-grafana
@@ -384,7 +384,7 @@ services:
     restart: unless-stopped
     user: '0' # writes ./.data/grafana, which Docker creates as root on Linux
     ports:
-      - '127.0.0.1:3001:3000'
+      - '127.0.0.1:3011:3000'
     environment:
       # The admin account is created on the first start only (empty ./.data/grafana).
       GF_SECURITY_ADMIN_USER: admin

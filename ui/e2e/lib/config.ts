@@ -3,7 +3,7 @@
 const url = (value: string | undefined, fallback: string): string => (value || fallback).replace(/\/+$/, '');
 
 /** The web app under test: the ui container (make up) or the dev server (make ui-dev). */
-export const UI_URL: string = url(process.env.E2E_UI_URL, 'http://localhost:3000');
+export const UI_URL: string = url(process.env.E2E_UI_URL, 'http://localhost:3010');
 
 /** The Kong gateway the web app talks to. The tests only check that it answers. */
 export const GATEWAY_URL: string = url(process.env.E2E_GATEWAY_URL, 'http://localhost:8000');

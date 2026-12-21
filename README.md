@@ -11,12 +11,12 @@ RefChatBackend App backend server is an interesting real-time social network app
 
 ## Web app
 
-`ui/` is the RefChat web app: feeds, notes with photos and videos, reactions and comments, profiles, following and blocking, chat, activity and settings, with live updates. It runs on http://localhost:3000 and sends every request to Kong on :8000.
+`ui/` is the RefChat web app: feeds, notes with photos and videos, reactions and comments, profiles, following and blocking, chat, activity and settings, with live updates. It runs on http://localhost:3010 and sends every request to Kong on :8000.
 
 ```bash
 make setup     # once: installs api/ and ui/, Playwright's Chromium, creates the .env files, starts the services
 make dev       # the backend on the host (in one terminal)
-make ui-dev    # the web app with hot reload on :3000 (in another)
+make ui-dev    # the web app with hot reload on :3010 (in another)
 ```
 
 Or `make up` runs everything in Docker, the web app included. `make ui-check` runs its lint, typecheck and unit tests; `make ui-e2e` its Playwright tests (desktop, 390px and 320px) against the stack. See [doc/14-ui-app.md](doc/14-ui-app.md) and the design guide [ui/design.md](ui/design.md).
@@ -115,7 +115,7 @@ Make sure MongoDB and Redis are running: `docker compose up -d` (from the reposi
 make install
 make up-deps   # MongoDB, Redis, Mailpit, Openinary and Kong only
 make dev       # the backend on the host, with tsx watch
-make ui-dev    # the web app on the host, on :3000
+make ui-dev    # the web app on the host, on :3010
 ```
 
-Or run everything in Docker: `make up` starts the services, the backend as an `api` and a `worker` container, and the web app on :3000 (it builds the images; rerun it after code changes). It takes port 5000, so don't run `make dev` with it; `make app-down` removes the backend containers again.
+Or run everything in Docker: `make up` starts the services, the backend as an `api` and a `worker` container, and the web app on :3010 (it builds the images; rerun it after code changes). It takes port 5000, so don't run `make dev` with it; `make app-down` removes the backend containers again.
