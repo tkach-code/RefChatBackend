@@ -30,7 +30,7 @@ env: ## Create .env from .env.development.example (keeps an existing .env)
 	@node -e "const fs = require('fs'); if (fs.existsSync('.env')) { console.log('.env already exists, leaving it as is'); } else { fs.copyFileSync('.env.development.example', '.env'); console.log('Created .env'); }"
 
 .PHONY: setup
-setup: install env up openinary-key ## Install deps, create .env, start MongoDB/Redis/Mailpit/Openinary/Kong
+setup: install env up-deps openinary-key ## Install deps, create .env, start MongoDB/Redis/Mailpit/Openinary/Kong
 
 .PHONY: openinary-key
 openinary-key: ## Copy the API key Openinary prints on first start into .env
@@ -107,11 +107,14 @@ check: lint format-check typecheck test ## Lint, format check, type check and te
 ##@ Docker services (MongoDB, Redis, Mailpit, Openinary, Kong)
 
 .PHONY: up
-up: ## Start MongoDB, Redis, Mailpit, Openinary and the Kong gateway (:8000)
-	$(COMPOSE) up -d
+up: up-deps openinary-key app-up-split ## Start everything in Docker: the services, Kong (:8000), and the backend as api + worker containers
+
+.PHONY: up-deps
+up-deps: ## Start only MongoDB, Redis, Mailpit, Openinary and Kong (:8000), for `make dev` on the host
+	$(COMPOSE) up -d --wait
 
 .PHONY: up-tools
-up-tools: ## Start services plus Mongo Express (:8081) and Redis Commander (:8082)
+up-tools: ## Start the services (not the backend) plus Mongo Express (:8081) and Redis Commander (:8082)
 	$(COMPOSE) --profile tools up -d
 
 .PHONY: gateway-check
@@ -139,7 +142,7 @@ docker-clean: ## Stop services and DELETE their data in ./.data
 	$(COMPOSE) $(ALL_PROFILES) down -v
 	@node -e "require('fs').rmSync('.data', { recursive: true, force: true }); console.log('Deleted ./.data')"
 
-##@ Backend in Docker (instead of npm run dev; both use port 5000)
+##@ Backend in Docker (instead of npm run dev; both use port 5000; `make up` = app-up-split)
 
 .PHONY: app-up
 app-up: ## Build the backend image and start it with all services; Kong (:8000) then proxies to it

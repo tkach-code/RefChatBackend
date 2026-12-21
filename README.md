@@ -88,6 +88,8 @@ Make sure MongoDB and Redis are running: `docker compose up -d` starts them (Mon
 
 ```bash
 make install
-make up
-make dev
+make up-deps   # MongoDB, Redis, Mailpit, Openinary and Kong only
+make dev       # the backend on the host, with tsx watch
 ```
+
+Or run everything in Docker: `make up` starts the services and the backend as an `api` and a `worker` container (it builds the image; rerun it after code changes). It takes port 5000, so don't run `make dev` with it; `make app-down` removes the backend containers again.

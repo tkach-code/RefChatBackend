@@ -3,7 +3,7 @@
 #   docker compose up -d                    # MongoDB + Redis + Mailpit + Openinary + Kong gateway
 #   docker compose --profile tools up -d    # + Mongo Express and Redis Commander UIs
 #   docker compose --profile app up -d --build   # + the backend itself, built from ./Dockerfile (make app-up)
-#   make app-up-split                       # + the backend, with its queue workers in a container of their own
+#   make up  (= make app-up-split)          # + the backend, with its queue workers in a container of their own
 #   docker compose down                     # stop; data stays in ./.data
 #   make docker-clean                       # stop and DELETE ./.data
 #
