@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { Link } from 'react-router';
 import type { Post } from '@/api/types';
 import { Avatar } from '@/components/Avatar';
@@ -5,20 +6,46 @@ import { Icon } from '@/components/Icon';
 import { inkReadableOn } from '@/utils/color';
 import { fullDate, isoDate, relativeTime } from '@/utils/time';
 import { NoteMedia } from './NoteMedia';
-import { reactionTotal } from './reactions';
+import { useCurrentUser } from '@/session/sessionContext';
+import { NoteActions } from './NoteActions';
+import { ReactionControl } from './ReactionControl';
 import styles from './Note.module.css';
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
-/** A note in a list or on its own page: who, when, for whom, the text and media, and the counts. */
-export function Note({ post, headingLevel = 2 }: { post: Post; headingLevel?: 2 | 3 }) {
+interface NoteProps {
+  post: Post;
+  headingLevel?: 2 | 3;
+  /** On the note's own page: the comments follow below, so the footer links to none. */
+  detail?: boolean;
+  /** After the author deletes it; by default focus moves to the next (or previous) note in the list. */
+  onDeleted?: () => void;
+}
+
+/** A note in a list or on its own page: who, when, for whom, the text and media, reactions and comments. */
+export function Note({ post, headingLevel = 2, detail = false, onDeleted }: NoteProps) {
+  const me = useCurrentUser();
+  const articleRef = useRef<HTMLElement>(null);
   const Heading = `h${headingLevel}` as const;
   const headingId = `note-${post._id}`;
   const profile = `/people/${encodeURIComponent(post.username)}`;
   const tinted = !!post.bgColor && inkReadableOn(post.bgColor);
-  const reactions = reactionTotal(post);
+  const comments = post.commentsCount || 0;
+  const mine = `${post.userId}` === me._id;
+
+  // A note gone from a list leaves focus on a neighbour, not on the page's start.
+  const afterDelete = () => {
+    if (onDeleted) {
+      onDeleted();
+      return;
+    }
+    const item = articleRef.current?.closest('li');
+    const neighbour = (item?.nextElementSibling ?? item?.previousElementSibling)?.querySelector<HTMLElement>('a[href]');
+    setTimeout(() => neighbour?.focus());
+  };
+
   return (
-    <article className={styles.note} aria-labelledby={headingId}>
+    <article ref={articleRef} className={styles.note} aria-labelledby={headingId}>
       {post.bgColor && <span className={styles.tab} style={{ background: post.bgColor }} aria-hidden="true" />}
       <header className={styles.header}>
         <Avatar username={post.username} avatarColor={post.avatarColor} profilePicture={post.profilePicture} size={40} />
@@ -36,6 +63,7 @@ export function Note({ post, headingLevel = 2 }: { post: Post; headingLevel?: 2 
             <PrivacyMark privacy={post.privacy} />
           </span>
         </div>
+        {mine && <NoteActions post={post} onDeleted={afterDelete} />}
       </header>
       {post.feelings && <p className={styles.feeling}>feeling {post.feelings}</p>}
       {post.post && (
@@ -45,12 +73,16 @@ export function Note({ post, headingLevel = 2 }: { post: Post; headingLevel?: 2 
       )}
       <NoteMedia post={post} />
       <footer className={styles.footer}>
-        <span className={styles.count}>
-          <Icon name="stamp" size={18} /> {plural(reactions, 'reaction', 'reactions')}
-        </span>
-        <span className={styles.count}>
-          <Icon name="comment" size={18} /> {plural(post.commentsCount || 0, 'comment', 'comments')}
-        </span>
+        <ReactionControl post={post} />
+        {detail ? (
+          <span className={styles.count}>
+            <Icon name="comment" size={18} /> {plural(comments, 'comment', 'comments')}
+          </span>
+        ) : (
+          <Link className={styles.commentLink} to={`/notes/${post._id}#comments`}>
+            <Icon name="comment" size={18} /> {plural(comments, 'comment', 'comments')}
+          </Link>
+        )}
       </footer>
     </article>
   );

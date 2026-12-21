@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { todayLabel } from '@/utils/dates';
+import { NoteComposer } from '@/notes/NoteComposer';
 import { FeedPage } from './FeedPage';
 
 export function HomePage() {
@@ -8,6 +9,7 @@ export function HomePage() {
       kind="all"
       title="Home"
       label={todayLabel()}
+      intro={<NoteComposer compact />}
       empty={{
         title: 'Your notebook is empty',
         message: 'Write your first note, or find people to follow.',

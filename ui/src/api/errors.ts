@@ -1,3 +1,5 @@
+import { MAX_UPLOAD_LABEL } from '@/utils/files';
+
 /** A failed request to the API: the HTTP status (0 when the gateway was not reached) and the API's message. */
 export class ApiError extends Error {
   readonly status: number;
@@ -35,7 +37,11 @@ export function describeError(error: unknown): ErrorDescription {
     return { title: 'Not found', message: 'We couldn’t find this. It may have been deleted.', retryable: false };
   }
   if (status === 413) {
-    return { title: 'That file is too large', message: 'Files can be up to 50 MB.', retryable: false };
+    return {
+      title: 'That is too large to send',
+      message: `Files can be up to ${MAX_UPLOAD_LABEL}; other requests up to 1 MB.`,
+      retryable: false
+    };
   }
   if (status === 429) {
     return { title: 'Too many requests', message: 'Wait a minute, then try again.', retryable: true };

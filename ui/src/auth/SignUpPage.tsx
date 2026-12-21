@@ -7,8 +7,9 @@ import { Button } from '@/components/Button';
 import { PageHeader } from '@/components/PageHeader';
 import { TextField } from '@/components/TextField';
 import { SESSION_KEY } from '@/session/queryClient';
-import { AVATAR_COLORS, drawAvatar, MAX_IMAGE_BYTES, readAsDataUrl } from './avatar';
-import { FormAlert } from './FormAlert';
+import { checkMediaFile, readAsDataUrl } from '@/utils/files';
+import { AVATAR_COLORS, drawAvatar } from './avatar';
+import { FormAlert } from '@/components/FormAlert';
 import { accountErrorMessage } from './messages';
 import { emailError, onlyErrors, passwordError, usernameError, type FieldErrors } from './validation';
 import styles from './AuthForm.module.css';
@@ -40,12 +41,9 @@ export function SignUpPage() {
     if (!file) {
       return;
     }
-    if (!file.type.startsWith('image/')) {
-      setErrors((current) => ({ ...current, photo: 'Choose an image file.' }));
-      return;
-    }
-    if (file.size > MAX_IMAGE_BYTES) {
-      setErrors((current) => ({ ...current, photo: 'Choose an image of 50 MB or less.' }));
+    const checked = checkMediaFile(file, ['image']);
+    if ('error' in checked) {
+      setErrors((current) => ({ ...current, photo: checked.error }));
       return;
     }
     setErrors((current) => ({ ...current, photo: undefined }));

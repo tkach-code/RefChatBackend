@@ -7,18 +7,6 @@
   color: var(--muted);
 }
 
-.alert {
-  padding: var(--space-3) var(--space-4);
-  border-left: 3px solid var(--danger);
-  background: var(--surface);
-}
-
-.notice {
-  padding: var(--space-3) var(--space-4);
-  border-left: 3px solid var(--success);
-  background: var(--surface);
-}
-
 .links {
   display: grid;
   gap: var(--space-2);

@@ -97,7 +97,7 @@ Tablet (768–1099px): navigation and reading column; hide contextual rail or mo
 | /photos | Posts with an image or GIF | `GET /post/images/:page` |
 | /videos | Posts with a video | `GET /post/videos/:page` |
 | /notes/new | Full composer (an inline composer also sits on Home) | `POST /post`, `/post/image/post`, `/post/video/post` |
-| /notes/:id | Note detail with its reactions and comments | `GET /post/:postId` (to be added to the API), reactions and comments endpoints |
+| /notes/:id, /notes/:id/edit | Note detail with its reactions and comments; editing reuses the composer | `GET /post/:postId`, reactions and comments endpoints; `PUT /post/:postId`, `/post/image/:postId`, `/post/video/:postId` |
 | /people | All users, suggestions | `GET /user/all/:page`, suggestions |
 | /people/:username | Personal notebook / profile | `GET /user/profile/posts/:username/:userId/:uId` |
 | /people/:username/followers | Followers of a user | `GET /user/followers/:userId` |
@@ -130,9 +130,9 @@ Video: native `<video>` controls, no autoplay, a poster frame where one is avail
 
 ### Composer
 
-A blank sheet with a subtle ruled baseline and prompt: “What’s on your mind?” Include multiline input, attachment picker (one image or one video), feeling selector (a fixed list shown as words with a line icon: happy, excited, loved, grateful, relaxed, thoughtful, tired, sad), background tint (six paper tints defined as tokens, `--tint-*`), a privacy selector (Public, Followers, Private; default Public) and a Publish button. Image and video are sent as data URLs; show upload progress, validation and recoverable errors. The gateway rejects a body over 50 MB on upload endpoints and over 1 MB elsewhere (413): check file size before sending and explain the limit. Preserve the draft on failed submission. Disable duplicate submissions; do not silently discard unsaved text. The API sets no text length limit; do not invent one.
+A blank sheet with a subtle ruled baseline and prompt: “What’s on your mind?” Include multiline input, attachment picker (one image or one video), feeling selector (a fixed list shown as words with a line icon: happy, excited, loved, grateful, relaxed, thoughtful, tired, sad), background tint (six paper tints defined as tokens, `--tint-*`), a privacy selector (Public, Followers, Private; default Public) and a Publish button. Image and video are sent as data URLs; show upload progress, validation and recoverable errors. The gateway rejects a body over 50 MB on upload endpoints and over 1 MB elsewhere (413); base64 makes a file a third larger, so the UI accepts files up to 36 MB: check file size before sending and explain the limit. Preserve the draft on failed submission. Disable duplicate submissions; do not silently discard unsaved text. The API sets no text length limit; do not invent one.
 
-Editing reuses the composer. Privacy cannot change on edit (the API keeps it), so show it read-only there. An edit with an image or video either keeps the existing one or replaces it.
+Editing reuses the composer, privacy included (the API keeps the current privacy only when none is sent). An edit with an image or video keeps it, removes it or replaces it; a GIF is kept.
 
 ### Comments
 
@@ -254,7 +254,7 @@ Features a notebook social network would want that the API does not offer. Leave
 | Bookmarks | No Save action or Bookmarks screen |
 | Following-only feed | Home is the only feed; it already limits `Followers` posts to followers |
 | Post search | Search finds people only |
-| Single-post endpoint | Being added (`GET /post/:postId`) so that note links and notifications open a note directly |
+| Single-post endpoint | Added (`GET /post/:postId`): note links and notifications open a note directly |
 | GIF search | GIFs are displayed but cannot be added |
 | Post titles | No title field |
 | Nested replies, comment edit/delete, reporting, muting | Flat comments without those actions |

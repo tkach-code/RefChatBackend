@@ -1,0 +1,166 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.group {
+  position: relative;
+  display: inline-flex;
+}
+
+.react {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target);
+  padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius) 0 0 var(--radius);
+  background: transparent;
+  color: var(--muted);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.more {
+  display: inline-grid;
+  place-items: center;
+  min-width: 36px;
+  min-height: var(--touch-target);
+  border: 1px solid transparent;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.react:hover,
+.more:hover,
+.count:hover {
+  border-color: var(--rule);
+  color: var(--ink);
+}
+
+/* The user's own reaction: a filled stamp in the accent color. */
+.react[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+.react[aria-pressed='true'] svg {
+  fill: var(--accent-soft);
+}
+
+.picker {
+  position: absolute;
+  bottom: calc(100% + var(--space-1));
+  left: 0;
+  z-index: 20;
+  display: flex;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 18px rgb(41 40 33 / 10%);
+}
+
+.choice {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 52px;
+  min-height: var(--touch-target);
+  padding: var(--space-1);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.choice:hover {
+  background: var(--accent-soft);
+}
+
+.choice[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.count {
+  min-height: var(--touch-target);
+  padding: 0 var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.countText {
+  padding: 0 var(--space-2);
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.error {
+  flex-basis: 100%;
+  color: var(--danger);
+  font-size: 14px;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-bottom: var(--space-3);
+}
+
+.filter {
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.filter[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.people {
+  display: grid;
+  gap: var(--space-2);
+  max-height: 50vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.personName {
+  flex: 1;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.personType {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--muted);
+  font-size: 14px;
+}

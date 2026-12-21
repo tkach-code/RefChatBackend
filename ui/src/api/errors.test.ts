@@ -6,7 +6,7 @@ describe('describeError', () => {
     [0, 'You’re offline', true],
     [401, 'Your session has ended', false],
     [404, 'Not found', false],
-    [413, 'That file is too large', false],
+    [413, 'That is too large to send', false],
     [429, 'Too many requests', true],
     [500, 'Something went wrong', true]
   ])('says what status %i means', (status, title, retryable) => {

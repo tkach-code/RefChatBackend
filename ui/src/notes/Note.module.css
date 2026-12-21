@@ -85,9 +85,24 @@
 .footer {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-4);
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
   font-size: 14px;
   color: var(--muted);
+}
+
+.commentLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--touch-target);
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.commentLink:hover {
+  color: var(--ink);
+  text-decoration: underline;
 }
 
 .count {

@@ -1,7 +1,8 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useId, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { Avatar } from '@/components/Avatar';
 import { Icon } from '@/components/Icon';
+import { useDismiss } from '@/hooks/useDismiss';
 import { useCurrentUser, useSession } from '@/session/sessionContext';
 import styles from './AccountMenu.module.css';
 
@@ -16,6 +17,7 @@ export function AccountMenu() {
   const panelId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const close = useCallback(() => setOpen(false), []);
 
   // Close when the page changes.
   const [shownAt, setShownAt] = useState(location.key);
@@ -24,28 +26,7 @@ export function AccountMenu() {
     setOpen(false);
   }
 
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpen(false);
-        triggerRef.current?.focus();
-      }
-    };
-    const onPointer = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('pointerdown', onPointer);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('pointerdown', onPointer);
-    };
-  }, [open]);
+  useDismiss(open, close, rootRef, triggerRef);
 
   const onSignOut = async () => {
     setSigningOut(true);

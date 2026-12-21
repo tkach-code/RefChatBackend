@@ -74,3 +74,25 @@ export interface Post {
   reactions: Reactions;
   createdAt: string;
 }
+
+/** A comment (ICommentDocument). Comments can't be edited or deleted. */
+export interface Comment {
+  _id: string;
+  postId: string;
+  username: string;
+  avatarColor: string;
+  profilePicture: string;
+  comment: string;
+  createdAt?: string;
+}
+
+/** A user's reaction to a post (IReactionDocument; the API spells avatarColor `avataColor` here). */
+export interface Reaction {
+  _id?: string;
+  postId: string;
+  type: ReactionType | '';
+  username: string;
+  avataColor?: string;
+  profilePicture: string;
+  createdAt?: string;
+}

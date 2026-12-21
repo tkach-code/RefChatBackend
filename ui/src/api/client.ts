@@ -54,6 +54,41 @@ export async function request<T>(method: Method, path: string, options: RequestO
   return body as T;
 }
 
+/**
+ * Like request, for a body with a file in it: reports how much of the body has been sent (0 to 1),
+ * which fetch can't. Same credentials, errors and result.
+ */
+export function upload<T>(method: 'POST' | 'PUT', path: string, body: unknown, onProgress?: (sent: number) => void): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(method, `${config.apiUrl}${path}`);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader('Accept', 'application/json');
+    xhr.setRequestHeader('Content-Type', 'application/json');
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) {
+        onProgress?.(event.loaded / event.total);
+      }
+    };
+    xhr.onerror = () => reject(new ApiError(0, 'The server could not be reached'));
+    xhr.onload = () => {
+      let parsed: unknown = undefined;
+      try {
+        parsed = xhr.responseText ? JSON.parse(xhr.responseText) : undefined;
+      } catch {
+        // Kong's own errors can answer with text.
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(parsed as T);
+        return;
+      }
+      const message = (parsed as { message?: unknown } | undefined)?.message;
+      reject(new ApiError(xhr.status, typeof message === 'string' && message ? message : (DEFAULT_MESSAGES[xhr.status] ?? xhr.statusText)));
+    };
+    xhr.send(JSON.stringify(body));
+  });
+}
+
 export const api = {
   get: <T>(path: string, signal?: AbortSignal) => request<T>('GET', path, { signal }),
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, { body }),

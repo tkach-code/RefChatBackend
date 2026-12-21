@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchFeedPage, inFeed, type FeedKind } from '@/api/posts';
 import type { Post } from '@/api/types';
@@ -23,6 +23,15 @@ export function useFeed(kind: FeedKind) {
     getNextPageParam: (lastPage, pages) => (lastPage.posts.length === 0 ? undefined : pages.length + 1)
   });
   const [waiting, setWaiting] = useState<Post[]>([]);
+  const ownQueue = useRef<Post[]>([]);
+  const fetching = query.isFetching;
+  useEffect(() => {
+    if (!fetching && ownQueue.current.length > 0) {
+      const own = ownQueue.current;
+      ownQueue.current = [];
+      queryClient.setQueryData<FeedData>(key, (data) => prependPosts(data, own));
+    }
+  }, [fetching, queryClient, key]);
 
   const update = useCallback(
     (change: (data: FeedData | undefined) => FeedData | undefined) => queryClient.setQueryData<FeedData>(key, change),
@@ -34,7 +43,12 @@ export function useFeed(kind: FeedKind) {
       return;
     }
     if (`${post.userId}` === me._id) {
-      update((data) => prependPosts(data, [post]));
+      // While a page is loading, its answer may predate this post and would drop it: hold it until then.
+      if (queryClient.isFetching({ queryKey: key }) > 0) {
+        ownQueue.current = [post, ...ownQueue.current];
+      } else {
+        update((data) => prependPosts(data, [post]));
+      }
     } else {
       setWaiting((current) => (current.some((item) => item._id === post._id) ? current : [post, ...current]));
     }

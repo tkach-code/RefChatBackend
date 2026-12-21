@@ -1,15 +1,19 @@
-import { render, screen, within } from '@testing-library/react';
-import { createMemoryRouter } from 'react-router';
-import { RouterProvider } from 'react-router/dom';
-import { describe, expect, it } from 'vitest';
+import { screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Post } from '@/api/types';
 import { config } from '@/config';
 import { Note } from '@/notes/Note';
+import { fakeApi } from '@/test/fetch';
 import { testPost } from '@/test/posts';
+import { renderRoutes } from '@/test/render';
+
+beforeEach(() => {
+  fakeApi({ 'GET /post/reactions/username/Mira': { body: { reactions: [] } } });
+});
+afterEach(() => vi.unstubAllGlobals());
 
 function renderNote(post: Post) {
-  const router = createMemoryRouter([{ path: '/', element: <Note post={post} /> }]);
-  return render(<RouterProvider router={router} />);
+  return renderRoutes([{ path: '/', element: <Note post={post} /> }]);
 }
 
 describe('Note', () => {
@@ -32,8 +36,8 @@ describe('Note', () => {
 
   it('counts reactions of every type and comments', () => {
     renderNote(testPost({ commentsCount: 1, reactions: { like: 2, love: 1, happy: 0, wow: 0, sad: 0, angry: 1 } }));
-    expect(screen.getByText('4 reactions')).toBeInTheDocument();
-    expect(screen.getByText('1 comment')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '4 reactions' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '1 comment' })).toHaveAttribute('href', `/notes/${testPost({})._id}#comments`);
   });
 
   it('tints the text only when ink stays readable on the color', () => {

@@ -7,7 +7,7 @@ import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { PageHeader } from '@/components/PageHeader';
 import { TextField } from '@/components/TextField';
-import { FormAlert } from './FormAlert';
+import { FormAlert } from '@/components/FormAlert';
 import { accountErrorMessage } from './messages';
 import { confirmPasswordError, onlyErrors, passwordError, type FieldErrors } from './validation';
 import styles from './AuthForm.module.css';

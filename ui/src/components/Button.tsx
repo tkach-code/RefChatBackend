@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 import { Icon, type IconName } from './Icon';
 import styles from './Button.module.css';
 
@@ -37,11 +37,13 @@ interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   icon: IconName;
   /** The accessible name: what the button does. */
   label: string;
+  ref?: Ref<HTMLButtonElement>;
 }
 
-export function IconButton({ icon, label, className, type = 'button', ...rest }: IconButtonProps) {
+export function IconButton({ icon, label, className, type = 'button', ref, ...rest }: IconButtonProps) {
   return (
     <button
+      ref={ref}
       type={type}
       className={[styles.iconButton, className ?? ''].filter(Boolean).join(' ')}
       aria-label={label}

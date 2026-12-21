@@ -1,20 +1,10 @@
-import type { APIRequestContext } from '@playwright/test';
 import { expect, test } from '../lib/fixtures';
-import { PNG_DATA_URL, type TestUser } from '../lib/users';
+import { createPost, noteWith, postIdOf, unique } from '../lib/posts';
+import { PNG_DATA_URL } from '../lib/users';
 
 // Notes are created through the API (port 5000); the feeds are read through the UI and the gateway.
 // Public notes reach every user, and other tests write at the same time, so each test looks for its
 // own text, never for a position or a count, and a test that writes many notes keeps them Private.
-
-async function createPost(api: APIRequestContext, data: Record<string, string>, path = 'post'): Promise<string> {
-  const response = await api.post(path, { data });
-  expect(response.status(), await response.text()).toBe(201);
-  return data.post;
-}
-
-const unique = (label: string) => `${label} ${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-
-const noteWith = (page: import('@playwright/test').Page, text: string) => page.getByRole('article').filter({ hasText: text });
 
 test('Home shows a note with its author, feeling, privacy and counts', async ({ user, pageAs }) => {
   const text = await createPost(user.api, {
@@ -93,12 +83,3 @@ test('a new user sees their own notes on top, and Load more continues the feed',
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
-
-/** The create endpoints answer without the post, so find it in its author's feed. */
-async function postIdOf(user: TestUser, text: string): Promise<string> {
-  const response = await user.api.get('post/all/1');
-  const { posts } = (await response.json()) as { posts: { _id: string; post: string }[] };
-  const post = posts.find((item) => item.post === text);
-  expect(post, 'the new post is in the feed').toBeTruthy();
-  return post!._id;
-}

@@ -30,16 +30,3 @@ export function drawAvatar(username: string, color: string, size = 256): string 
   context.fillText((username.trim()[0] ?? '?').toUpperCase(), size / 2, size / 2 + size * 0.03);
   return canvas.toDataURL('image/png');
 }
-
-/** The most an upload may weigh: the gateway refuses bodies over 50 MB. */
-export const MAX_IMAGE_BYTES = 50 * 1024 * 1024;
-
-/** Reads a chosen file as a data URL, as the API takes images. */
-export function readAsDataUrl(file: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error ?? new Error('The file could not be read'));
-    reader.readAsDataURL(file);
-  });
-}

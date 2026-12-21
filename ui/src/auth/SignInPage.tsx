@@ -6,7 +6,7 @@ import { Button } from '@/components/Button';
 import { PageHeader } from '@/components/PageHeader';
 import { TextField } from '@/components/TextField';
 import { useSession } from '@/session/sessionContext';
-import { FormAlert } from './FormAlert';
+import { FormAlert } from '@/components/FormAlert';
 import { accountErrorMessage } from './messages';
 import { onlyErrors, passwordError, usernameError, type FieldErrors } from './validation';
 import styles from './AuthForm.module.css';

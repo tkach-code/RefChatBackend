@@ -1,4 +1,4 @@
-import styles from './AuthForm.module.css';
+import styles from './FormAlert.module.css';
 
 /** The form's error (from the API) or confirmation, announced when it appears. */
 export function FormAlert({ message, tone = 'error' }: { message?: string; tone?: 'error' | 'success' }) {

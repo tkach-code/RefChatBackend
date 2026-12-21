@@ -5,6 +5,7 @@ import { SignInPage } from '@/auth/SignInPage';
 import { SignUpPage } from '@/auth/SignUpPage';
 import { HomePage, PhotosPage, VideosPage } from '@/feed/feedRoutes';
 import { AppShell } from '@/layout/AppShell';
+import { EditNotePage, NewNotePage, NotePage } from '@/notes/notePages';
 import { AuthLayout } from '@/pages/AuthLayout';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { Placeholder } from '@/pages/Placeholder';
@@ -26,8 +27,9 @@ export const routes: RouteObject[] = [
           { index: true, element: <HomePage /> },
           { path: 'photos', element: <PhotosPage /> },
           { path: 'videos', element: <VideosPage /> },
-          { path: 'notes/new', element: <Placeholder title="Write a note" /> },
-          { path: 'notes/:postId', element: <Placeholder title="Note" /> },
+          { path: 'notes/new', element: <NewNotePage /> },
+          { path: 'notes/:postId', element: <NotePage /> },
+          { path: 'notes/:postId/edit', element: <EditNotePage /> },
           { path: 'people', element: <Placeholder title="People" /> },
           { path: 'people/:username', element: <Placeholder title="Profile" /> },
           { path: 'people/:username/followers', element: <Placeholder title="Followers" /> },
