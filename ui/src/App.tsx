@@ -1,9 +1,22 @@
-// Placeholder screen until the shell and routes arrive (ui/PLAN.md, S5).
+import { useState } from 'react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { RouterProvider } from 'react-router/dom';
+import { RealtimeProvider } from '@/realtime/RealtimeProvider';
+import { createRouter } from '@/routes';
+import { createQueryClient } from '@/session/queryClient';
+import { SessionProvider } from '@/session/SessionProvider';
+
+/** Providers around the router: server state, the session, the live connection. */
 export function App() {
+  const [queryClient] = useState(createQueryClient);
+  const [router] = useState(createRouter);
   return (
-    <main>
-      <h1>RefChat</h1>
-      <p>A small notebook shared with friends.</p>
-    </main>
+    <QueryClientProvider client={queryClient}>
+      <SessionProvider>
+        <RealtimeProvider>
+          <RouterProvider router={router} />
+        </RealtimeProvider>
+      </SessionProvider>
+    </QueryClientProvider>
   );
 }

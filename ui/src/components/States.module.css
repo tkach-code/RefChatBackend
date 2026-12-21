@@ -1,0 +1,40 @@
+.state {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  padding: var(--space-6) 0;
+  border-top: 1px solid var(--rule);
+}
+
+.title {
+  font-family: var(--font-heading);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.message {
+  color: var(--muted);
+  max-width: 48ch;
+}
+
+.loading {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5) 0;
+}
+
+/* Quiet skeleton lines: ruled paper, no shimmer. */
+.line {
+  height: 14px;
+  border-radius: 2px;
+  background: var(--rule);
+  opacity: 0.55;
+}
+
+.line:nth-child(2) {
+  width: 85%;
+}
+
+.line:nth-child(3) {
+  width: 60%;
+}

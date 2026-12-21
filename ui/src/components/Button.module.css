@@ -1,0 +1,104 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target);
+  padding: 0 var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  font-weight: 500;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--transition),
+    color var(--transition),
+    border-color var(--transition);
+}
+
+.button:disabled,
+.button[aria-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.primary {
+  background: var(--ink);
+  color: var(--surface);
+}
+
+.primary:hover:not(:disabled) {
+  background: #3d3b33;
+}
+
+.accent {
+  background: var(--accent);
+  color: #fff;
+}
+
+.accent:hover:not(:disabled) {
+  background: #8e3329;
+}
+
+.secondary {
+  background: transparent;
+  border-color: var(--control-border);
+  color: var(--ink);
+}
+
+.secondary:hover:not(:disabled) {
+  background: var(--surface);
+  border-color: var(--ink);
+}
+
+.tertiary {
+  background: transparent;
+  color: var(--ink);
+  padding: 0 var(--space-2);
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 4px;
+}
+
+.tertiary:hover:not(:disabled) {
+  text-decoration-color: var(--ink);
+}
+
+.danger {
+  background: var(--danger);
+  color: #fff;
+}
+
+.small {
+  position: relative;
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  font-size: 14px;
+}
+
+/* Small buttons keep a 44px touch target without looking bigger. */
+.small::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color var(--transition);
+}
+
+.iconButton:hover:not(:disabled) {
+  background: var(--accent-soft);
+}

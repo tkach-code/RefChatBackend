@@ -7,7 +7,7 @@ The plan for building the React + TypeScript UI in `ui/` (design: [design.md](de
 - [x] **S2. UI scaffold and developer experience**: `ui/` npm project (Vite, React 19, TypeScript 7 typecheck, ESLint, Prettier, Vitest + React Testing Library, Node 26), `ui/.env.development.example` with `VITE_GATEWAY_URL`, dev server on :3000, Makefile `ui-*` targets, `make setup`/`env`/`check` include the UI.
 - [x] **S3. UI in Docker**: `ui/Dockerfile` (Vite build, nginx with SPA fallback), compose service `ui` on :3000 in profile `ui` (not `app`, so that `make app-up` keeps :3000 free for `make ui-dev`), started by `make up`; `ui-up`, `ui-down`, `ui-logs`.
 - [x] **S4. Playwright infrastructure**: `ui/playwright.config.ts` and `ui/e2e` (Chromium desktop and 390px mobile), fixtures giving each test fresh users created on the API at `127.0.0.1:5000` with their sessions (`user`, `userPage`, `newUser`, `pageAs`), a global setup that checks the stack runs, Mailpit helper, `E2E_UI_URL`; `make ui-e2e`, `ui-e2e-run`, `ui-e2e-install`, `ui-e2e-report`.
-- [ ] **S5. Foundation**: tokens, fonts, primitives, responsive shell; gateway API client and error states, TanStack Query, Socket.IO provider, session.
+- [x] **S5. Foundation**: tokens, fonts, primitives, responsive shell; gateway API client and error states, TanStack Query, Socket.IO provider, session.
 - [ ] **S6. Auth screens**: sign in, sign up with avatar, sign out, forgot and reset password; e2e including the Mailpit reset.
 - [ ] **S7. Feed**: note component, Home/Photos/Videos with Load more, new-notes line, live post events; e2e.
 - [ ] **S8. Writing and discussion**: composer, edit, delete, note detail, reactions, comments, live updates; e2e with two users.

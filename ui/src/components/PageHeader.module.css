@@ -1,0 +1,17 @@
+.header {
+  display: grid;
+  gap: var(--space-1);
+  padding-bottom: var(--space-5);
+}
+
+.label {
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.description {
+  color: var(--muted);
+}

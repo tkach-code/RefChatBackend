@@ -1,0 +1,68 @@
+/* Mobile first: one column, compact header, bottom navigation (design.md, section 4). */
+.shell {
+  min-height: 100vh;
+}
+
+.skipLink {
+  position: absolute;
+  left: var(--space-4);
+  top: -100px;
+  z-index: 100;
+  padding: var(--space-2) var(--space-4);
+  background: var(--ink);
+  color: var(--surface);
+  border-radius: var(--radius);
+}
+
+.skipLink:focus {
+  top: var(--space-2);
+}
+
+.layout {
+  max-width: var(--layout-width);
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-4) calc(var(--bottom-nav-height) + var(--space-6) + env(safe-area-inset-bottom));
+}
+
+.index {
+  display: none;
+}
+
+.main {
+  min-width: 0;
+  max-width: var(--reading-width);
+}
+
+.main:focus {
+  outline: none;
+}
+
+.rail {
+  display: none;
+}
+
+/* Tablet: the notebook index beside the reading column; no bottom navigation. */
+@media (min-width: 768px) {
+  .layout {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: var(--space-6);
+    padding: var(--space-6) var(--space-5) var(--space-8);
+  }
+
+  .index {
+    display: block;
+  }
+}
+
+/* Desktop: index, reading column up to 680px, contextual rail. */
+@media (min-width: 1100px) {
+  .layout {
+    grid-template-columns: 200px minmax(0, var(--reading-width)) 220px;
+    justify-content: center;
+  }
+
+  .rail {
+    display: block;
+  }
+}

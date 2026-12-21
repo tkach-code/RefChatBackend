@@ -1,0 +1,8 @@
+.status {
+  max-width: var(--layout-width);
+  margin: 0 auto;
+  padding: var(--space-1) var(--space-4);
+  font-size: var(--text-meta);
+  color: var(--muted);
+  border-top: 1px dashed var(--rule);
+}

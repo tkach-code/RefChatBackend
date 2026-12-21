@@ -1,0 +1,56 @@
+import { createBrowserRouter, type RouteObject } from 'react-router';
+import { AppShell } from '@/layout/AppShell';
+import { AuthLayout } from '@/pages/AuthLayout';
+import { NotFoundPage } from '@/pages/NotFoundPage';
+import { Placeholder } from '@/pages/Placeholder';
+import { RouteError } from '@/pages/RouteError';
+import { GuestOnly, RequireAuth } from '@/session/guards';
+import { todayLabel } from '@/utils/dates';
+
+// The screens of design.md, section 5. Placeholders are replaced section by section (ui/PLAN.md).
+export const routes: RouteObject[] = [
+  {
+    ErrorBoundary: RouteError,
+    children: [
+      {
+        element: (
+          <RequireAuth>
+            <AppShell />
+          </RequireAuth>
+        ),
+        children: [
+          { index: true, element: <Placeholder title="Home" label={todayLabel()} /> },
+          { path: 'photos', element: <Placeholder title="Photos" /> },
+          { path: 'videos', element: <Placeholder title="Videos" /> },
+          { path: 'notes/new', element: <Placeholder title="Write a note" /> },
+          { path: 'notes/:postId', element: <Placeholder title="Note" /> },
+          { path: 'people', element: <Placeholder title="People" /> },
+          { path: 'people/:username', element: <Placeholder title="Profile" /> },
+          { path: 'people/:username/followers', element: <Placeholder title="Followers" /> },
+          { path: 'following', element: <Placeholder title="Following" /> },
+          { path: 'search', element: <Placeholder title="Search" /> },
+          { path: 'chat', element: <Placeholder title="Chat" /> },
+          { path: 'chat/:username', element: <Placeholder title="Conversation" /> },
+          { path: 'activity', element: <Placeholder title="Activity" /> },
+          { path: 'settings', element: <Placeholder title="Settings" /> },
+          { path: '*', element: <NotFoundPage /> }
+        ]
+      },
+      {
+        element: (
+          <GuestOnly>
+            <AuthLayout />
+          </GuestOnly>
+        ),
+        children: [
+          { path: 'login', element: <Placeholder title="Sign in" /> },
+          { path: 'signup', element: <Placeholder title="Create an account" /> },
+          { path: 'forgot-password', element: <Placeholder title="Forgot password" /> },
+          { path: 'reset-password/:token', element: <Placeholder title="Choose a new password" /> }
+        ]
+      }
+    ]
+  }
+];
+
+export const createRouter = () => createBrowserRouter(routes);

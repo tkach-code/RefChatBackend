@@ -6,8 +6,7 @@ import { expect, test } from '../lib/fixtures';
 test.describe('smoke', () => {
   test('the web app loads', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle('RefChat');
-    await expect(page.getByRole('heading', { level: 1, name: 'RefChat' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'RefChat' })).toBeVisible();
   });
 
   test('a test user is signed in for requests from the web app to the gateway', async ({ user, userPage }) => {
