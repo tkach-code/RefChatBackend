@@ -1,0 +1,12 @@
+apiVersion: 1
+
+# Loads every dashboard JSON in monitoring/grafana/dashboards. Changes made in Grafana are kept until
+# the file changes or Grafana's data is deleted: to keep one, export the JSON over the file.
+providers:
+  - name: refchat
+    folder: RefChat
+    type: file
+    allowUiUpdates: true
+    updateIntervalSeconds: 30
+    options:
+      path: /etc/grafana/dashboards

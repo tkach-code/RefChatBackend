@@ -4,6 +4,7 @@
 #   docker compose --profile tools up -d    # + Mongo Express and Redis Commander UIs
 #   docker compose --profile app up -d --build   # + the backend itself, built from ./Dockerfile (make app-up)
 #   make up  (= make app-up-split)          # + the backend, with its queue workers in a container of their own
+#   make monitoring-up                      # + Prometheus (:9090) and Grafana (:3001): the gateway and API dashboard
 #   docker compose down                     # stop; data stays in ./.data
 #   make docker-clean                       # stop and DELETE ./.data
 #
@@ -300,3 +301,84 @@ services:
     depends_on:
       redis:
         condition: service_healthy
+
+  # Optional monitoring: start with `make monitoring-up` (profile monitoring). Prometheus scrapes Kong's
+  # prometheus plugin (every request through the gateway) and the API's /metrics; Grafana charts them
+  # on the provisioned dashboard monitoring/grafana/dashboards/refchat.json. See doc/10 §10.4.
+  prometheus:
+    image: prom/prometheus:v3.17.0-busybox # busybox: the entrypoint below needs a shell
+    container_name: refchat-prometheus
+    profiles: ['monitoring']
+    restart: unless-stopped
+    user: '0' # writes ./.data/prometheus, which Docker creates as root on Linux
+    ports:
+      - '127.0.0.1:9090:9090'
+    extra_hosts:
+      - 'host.docker.internal:host-gateway' # the API on the host (Linux needs this mapping)
+    environment:
+      # The API's ops Basic auth; with OPS_PASSWORD empty, /metrics is open in development.
+      OPS_USERNAME: ${OPS_USERNAME:-admin}
+      OPS_PASSWORD: ${OPS_PASSWORD:-}
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./.data/prometheus:/prometheus
+    # Writes the ops credentials for the API scrape, then keeps /tmp/api-target.json pointing at the API
+    # that runs: the api container, else port 5000 of the host. Both answer when the container runs (its
+    # port is published on the host), so scraping both would count every request twice.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        printf '%s' "$$OPS_USERNAME" > /tmp/ops-username
+        printf '%s' "$$OPS_PASSWORD" > /tmp/ops-password
+        pick_api() {
+          if timeout 3 wget -q -T 2 -O /dev/null http://api:5000/health 2> /dev/null; then target=api:5000; else target=host.docker.internal:5000; fi
+          if [ "$$target" != "$$current" ]; then
+            printf '[{"targets": ["%s"]}]\n' "$$target" > /tmp/api-target.json.new
+            mv /tmp/api-target.json.new /tmp/api-target.json
+            echo "prometheus: scraping the API at $$target"
+            current=$$target
+          fi
+        }
+        current=
+        pick_api
+        (while sleep 15; do pick_api; done) &
+        exec /bin/prometheus --config.file=/etc/prometheus/prometheus.yml --storage.tsdb.path=/prometheus --storage.tsdb.retention.time=15d
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://localhost:9090/-/ready']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Dashboards at http://localhost:3001 (3000 is the client's), login admin / YH2xFchzgufv.
+  grafana:
+    image: grafana/grafana:13.4.0
+    container_name: refchat-grafana
+    profiles: ['monitoring']
+    restart: unless-stopped
+    user: '0' # writes ./.data/grafana, which Docker creates as root on Linux
+    ports:
+      - '127.0.0.1:3001:3000'
+    environment:
+      # The admin account is created on the first start only (empty ./.data/grafana).
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: YH2xFchzgufv
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/refchat.json
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: 'false'
+      GF_NEWS_NEWS_FEED_ENABLED: 'false'
+    volumes:
+      - ./.data/grafana:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+    depends_on:
+      prometheus:
+        condition: service_started
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://localhost:3000/api/health']
+      interval: 10s
+      timeout: 5s
+      retries: 5

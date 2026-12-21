@@ -133,4 +133,47 @@ scrape_configs:
 - Every series has `app_instance`, pm2's `NODE_APP_INSTANCE`. Each process counts only its own requests, and under pm2 cluster mode all of them share port 5000, so a scrape reaches whichever process pm2 picks. Because `app_instance` keeps each process's series apart, `sum(rate(http_request_duration_seconds_count[5m]))` still adds up correctly, but each process is sampled only every few scrapes. For exact per-scrape figures, give each process its own metrics port.
 - Worker processes (`src/worker.ts`) serve no metrics; Bull Board at `/queues` shows the queues.
 
-swagger-stats and its `/api-monitoring` UI were removed on 2026-12-20 (unmaintained since 2023, and the source of both high `npm audit` findings). For dashboards, point Grafana at Prometheus.
+swagger-stats and its `/api-monitoring` UI were removed on 2026-12-20 (unmaintained since 2023, and the source of both high `npm audit` findings).
+
+### Local Prometheus and Grafana
+
+`make monitoring-up` starts Prometheus and Grafana (compose profile `monitoring`). Together they chart every request through the Kong gateway, plus the API process.
+
+| | Where | Config |
+|---|---|---|
+| Grafana | http://localhost:3001, login `admin` / `YH2xFchzgufv`. It opens on the dashboard **RefChat: gateway and API** | [`monitoring/grafana/`](../monitoring/grafana/): the datasource and dashboard provisioning, and the dashboard JSON |
+| Prometheus | http://localhost:9090 (no login). Keeps 15 days in `./.data/prometheus` | [`monitoring/prometheus.yml`](../monitoring/prometheus.yml) |
+
+Both ports are bound to localhost. `make monitoring-down` removes the containers and keeps the data; `make monitoring-logs` follows their logs.
+
+**What Prometheus scrapes** (every 15 s):
+
+- `kong`: Kong's `prometheus` plugin at `kong:8100/metrics` ([13-api-gateway.md §13.4](13-api-gateway.md#134-request-ids-logs-and-metrics)).
+- `refchat-api`: the API's `/metrics`, with `OPS_USERNAME` / `OPS_PASSWORD` from `.env`.
+  - It scrapes the `api` container when it runs, and otherwise port 5000 of the host (`npm run dev`).
+  - It doesn't scrape both, because both reach the same process when the container runs, and every request would count twice.
+  - The container's entrypoint checks the `api` container's `/health` every 15 s and rewrites the target file when the answer changes. So starting or stopping the backend needs no restart; the switch shows in `make monitoring-logs`.
+- `prometheus`: Prometheus itself.
+
+**The dashboard.** Filter it with the **Kong route** and **API route** variables. It has these sections:
+
+- **Gateway: overview.** Requests/s, requests in the range, 5xx and 4xx rates, p95 latency, and how many responses Kong produced itself (`source="kong"`: rate limits, body limits, upstream errors).
+- **Gateway: traffic.**
+  - Requests/s by route, by status class and by status code; errors by route; traffic by upstream service.
+  - Totals in the range by route and by status code.
+  - A per-route table of requests, 4xx and 5xx shares, p50/p95 latency and bytes sent.
+- **Gateway: latency.** p50/p95/p99 of the total, upstream and Kong-only latency; p95 and average by route; a latency heatmap.
+- **Gateway: bandwidth.** Ingress and egress, by route, and the average request and response sizes.
+- **Gateway: Kong node.** Version and scrape status, connections by state, new connections and requests/s, Nginx timers, Lua VM memory per worker, shared-dictionary use (the rate-limit counters included).
+- **API.**
+  - Requests/s, the 5xx rate, p95 latency, uptime, event-loop lag and scrape status.
+  - Requests and latency by route and status, with a per-route table.
+  - CPU, memory and heap spaces, event-loop lag and utilization, GC time, active handles, open file descriptors.
+- **Scrape targets.** Each target's state, scrape time and sample count.
+
+**Caveats:**
+
+- Kong counts only requests that match a route. A path that matches none gets Kong's 404 and appears in no metric.
+- A counter series that appears for the first time (a new route or status code) adds nothing to `rate()` and `increase()` until its second scrape. So a burst that creates a new series is undercounted by that first scrape.
+- Changes made to the dashboard in Grafana stay in `./.data/grafana` until the JSON file changes. To keep them, export the dashboard (Share → Export) over [`monitoring/grafana/dashboards/refchat.json`](../monitoring/grafana/dashboards/refchat.json). New JSON files in that folder are loaded too.
+- If `OPS_PASSWORD` changes, recreate Prometheus (`make monitoring-up`): it reads the password when it starts.

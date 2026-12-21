@@ -1,0 +1,27 @@
+# Prometheus for local monitoring (compose profile `monitoring`, `make monitoring-up`): scrapes the Kong
+# gateway and the API, and Grafana (http://localhost:3001) charts them. See doc/10-configuration-and-deployment.md §10.4.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # Kong's prometheus plugin (gateway/kong.yml) on its status listener: every request through the gateway.
+  - job_name: kong
+    static_configs:
+      - targets: ['kong:8100']
+
+  # The API's own /metrics, behind the ops Basic auth (OPS_USERNAME / OPS_PASSWORD from .env). The API
+  # answers both as the api container and on port 5000 of the host, so scraping both would count each
+  # request twice: the container's entrypoint (docker-compose.yml) writes the one that runs into
+  # /tmp/api-target.json every 15 s. The queue workers serve no metrics.
+  - job_name: refchat-api
+    basic_auth:
+      username_file: /tmp/ops-username
+      password_file: /tmp/ops-password
+    file_sd_configs:
+      - files: ['/tmp/api-target.json']
+        refresh_interval: 15s
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ['localhost:9090']

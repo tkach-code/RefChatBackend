@@ -9,7 +9,7 @@
 COMPOSE ?= docker compose
 NPM     ?= npm
 # Every compose profile, so that down/ps/logs cover the optional services too
-ALL_PROFILES := --profile tools --profile app --profile workers
+ALL_PROFILES := --profile tools --profile app --profile workers --profile monitoring
 
 # Single-test helpers: make test-file FILE=src/features/auth/controllers/test/signin.test.ts T="should throw"
 FILE ?=
@@ -145,6 +145,20 @@ logs: ## Follow service logs
 docker-clean: ## Stop services and DELETE their data in ./.data
 	$(COMPOSE) $(ALL_PROFILES) down -v
 	@node -e "require('fs').rmSync('.data', { recursive: true, force: true }); console.log('Deleted ./.data')"
+
+##@ Monitoring (Prometheus + Grafana: the gateway and API dashboard)
+
+.PHONY: monitoring-up
+monitoring-up: ## Start Prometheus (:9090) and Grafana (:3001, admin / YH2xFchzgufv) with the RefChat dashboard
+	$(COMPOSE) --profile monitoring up -d --wait prometheus grafana
+
+.PHONY: monitoring-down
+monitoring-down: ## Remove the Prometheus and Grafana containers (their data stays in ./.data)
+	$(COMPOSE) --profile monitoring rm --stop --force prometheus grafana
+
+.PHONY: monitoring-logs
+monitoring-logs: ## Follow Prometheus and Grafana logs
+	$(COMPOSE) --profile monitoring logs -f prometheus grafana
 
 ##@ Backend in Docker (instead of npm run dev; both use port 5000; `make up` = app-up-split)
 
