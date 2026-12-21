@@ -23,6 +23,7 @@ Loaded by `dotenv` in [`api/src/config.ts`](../api/src/config.ts) into the `conf
 | `RUN_WORKERS` | `false`: the API process only enqueues jobs, and [`api/src/worker.ts`](../api/src/worker.ts) (`dev:worker` / `start:worker`) runs them. Anything else: the API runs the workers too | `true` |
 | `REDIS_PERSISTENCE_CHECK` | `require`: refuse to start when Redis has neither AOF nor RDB snapshots on, or evicts keys ([04-redis-cache.md §4.5](04-redis-cache.md#45-consistency-model)). `warn`: log it and start, for a Redis that persists in a way the check can't see | `warn` when `NODE_ENV=development`, else `require` |
 | `GATEWAY_API_URL` | Where the Kong gateway reaches the API. Read by docker compose, not by the API ([13-api-gateway.md](13-api-gateway.md#132-routes)) | the `api` container when it runs, else `http://host.docker.internal:5000` |
+| `GATEWAY_API_RATE_LIMIT` | Requests a minute per IP that Kong allows on the API's routes (not auth, Socket.IO or media). Read by docker compose, not by the API ([13-api-gateway.md](13-api-gateway.md#132-routes)) | `300` (`api/.env` sets `1200` for local development) |
 | `API_URL` | Used only by [`seeds.ts`](../api/src/seeds.ts) | — |
 
 `config.validateConfig()` runs at startup and throws, listing every missing value, when a **required** variable is unset or empty. The other variables fall back to the defaults above.

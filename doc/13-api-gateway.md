@@ -24,10 +24,10 @@ The API keeps its own security middleware (helmet, CORS, hpp, the 50 MB body par
 | Route | Paths | Service | Rate limit per IP | Body limit |
 |---|---|---|---|---|
 | `auth` | `/api/v1/signup`, `/signin`, `/forgot-password`, `/reset-password/:token` | API | 10 a minute and 60 an hour | 50 MB (signup carries the avatar) |
-| `uploads` | `/api/v1/chat/message`, `/images/profile`, `/images/background`, `/post/image/:id`, `/post/video/:id` (create included: `:id` is `post`) | API | the API's 300 a minute | 50 MB |
-| `api` | everything else under `/api/v1` | API | 300 a minute, one counter for `api`, `uploads` and `health` | 1 MB |
+| `uploads` | `/api/v1/chat/message`, `/images/profile`, `/images/background`, `/post/image/:id`, `/post/video/:id` (create included: `:id` is `post`) | API | the API's limit (`GATEWAY_API_RATE_LIMIT`, 300 a minute by default) | 50 MB |
+| `api` | everything else under `/api/v1` | API | `GATEWAY_API_RATE_LIMIT` a minute (300 unless set; `api/.env` sets 1200 for local development), one counter for `api`, `uploads` and `health` | 1 MB |
 | `socket-io` | `/socket.io/` (long-polling and WebSocket) | API | 600 a minute, its own counter | 1 MB (Socket.IO's own default) |
-| `health` | `/health` (GET, HEAD) | API | the API's 300 a minute | 1 MB |
+| `health` | `/health` (GET, HEAD) | API | the API's limit | 1 MB |
 | `media` | `/media/t/` (GET, HEAD) | Openinary `http://openinary:3000/t` | 2000 a minute | — |
 
 - **Which route matches.** The `auth` and `uploads` routes are regular expressions, case-insensitive, with an optional trailing slash, because Express matches paths that way. Kong evaluates regex routes before prefix routes. Once the auth limit is used up, variants such as `/api/v1/SignIn/`, `/API/v1/signin`, `/api/v1//signin`, `/api/v1/sign%69n` and `/api/v1/x/../signin` get a 429 or a 404, never the API. The live test checks this.
@@ -37,6 +37,7 @@ The API keeps its own security middleware (helmet, CORS, hpp, the 50 MB body par
   - otherwise `http://host.docker.internal:5000`, the API on the host (`npm run dev`). On Linux, compose maps `host.docker.internal` with `extra_hosts`.
 
   Kong logs its choice (`gateway: the API is at ...`). `make app-up` and `make app-down` restart Kong so that it picks again; after any other change, `make gateway-reload`. Kong re-resolves hostnames every 5 seconds (`KONG_DNS_VALID_TTL`), so a recreated container with a new IP is found again.
+- **The API routes' limit.** `GATEWAY_API_RATE_LIMIT` from `api/.env` sets the requests a minute per IP on the `api`, `uploads` and `health` routes: 300 when unset, and a value that isn't a whole number stops Kong at start. Local development sets 1200, because the web app's end-to-end suite (`ui/e2e`) runs many browsers from one IP and sends about 400 requests a minute. `make gateway-reload` applies a change.
 - **Media URLs.** With `OPENINARY_PUBLIC_URL=http://localhost:8000/media` (the default in `api/.env`), the API hands out media URLs through the gateway: `http://localhost:8000/media/t/<path>`. It still uploads to Openinary directly, at `OPENINARY_URL`.
 - **Socket.IO.** Both transports pass through. With one API process no sticky routing is needed. Several API processes behind Kong would need sticky long-polling (a Kong upstream with `hash_on`), or clients that use WebSocket only.
 

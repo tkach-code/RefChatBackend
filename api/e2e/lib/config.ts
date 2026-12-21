@@ -27,6 +27,9 @@ export const API_PREFIX = '/api/v1';
 export const MAILPIT_URL: string = (process.env.E2E_MAILPIT_URL ?? 'http://localhost:8025').replace(/\/+$/, '');
 export const MAILPIT_AUTH: string = process.env.E2E_MAILPIT_AUTH ?? 'admin:YH2xFchzgufv';
 
+/** The limit Kong puts on the API's routes: GATEWAY_API_RATE_LIMIT, as docker compose reads it from api/.env. */
+export const GATEWAY_API_RATE_LIMIT: number = Number(process.env.GATEWAY_API_RATE_LIMIT ?? apiEnv.GATEWAY_API_RATE_LIMIT ?? 300);
+
 export const OPS_USERNAME: string = process.env.OPS_USERNAME ?? apiEnv.OPS_USERNAME ?? 'admin';
 export const OPS_PASSWORD: string = process.env.OPS_PASSWORD ?? apiEnv.OPS_PASSWORD ?? '';
 

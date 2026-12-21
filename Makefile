@@ -199,8 +199,8 @@ gateway-check: ## Validate gateway/kong.yml with Kong (without starting it)
 	$(COMPOSE) run --rm --no-deps kong check
 
 .PHONY: gateway-reload
-gateway-reload: ## Restart Kong so it reads gateway/kong.yml again
-	$(COMPOSE) restart kong
+gateway-reload: ## Recreate Kong so it reads gateway/kong.yml and its api/.env settings again
+	$(COMPOSE) up -d --force-recreate --no-deps --wait kong
 
 .PHONY: down
 down: ## Stop all services, the backend container included

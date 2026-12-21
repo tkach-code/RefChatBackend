@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ApiClient, ApiResponse, expectStatus } from '../lib/client';
-import { GATEWAY_URL } from '../lib/config';
+import { GATEWAY_API_RATE_LIMIT, GATEWAY_URL } from '../lib/config';
 import { PASSWORD, PNG_DATA_URL, eventually, uniqueUsername } from '../lib/helpers';
 
 // One happy flow through the Kong gateway (gateway/kong.yml): two users sign up and in, each writes a
@@ -17,7 +17,7 @@ describe('happy flow through the gateway', () => {
     expect(response.headers.get('x-request-id')).toBeTruthy();
   };
   const AUTH_LIMIT = 10;
-  const API_LIMIT = 300;
+  const API_LIMIT = GATEWAY_API_RATE_LIMIT;
 
   it('GET /health reaches the API through the gateway', async () => {
     const response = await client('anonymous').get('/health', { root: true });

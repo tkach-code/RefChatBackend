@@ -66,10 +66,11 @@ services:
         strip_path: false
     plugins:
       # For every route of the API that sets none of its own (auth and socket-io do): one counter
-      # per IP across them.
+      # per IP across them. {{API_RATE_LIMIT}} is GATEWAY_API_RATE_LIMIT (docker-compose.yml), 300 by
+      # default; local development raises it, since every browser of the UI's e2e suite shares one IP.
       - name: rate-limiting
         config:
-          minute: 300
+          minute: {{API_RATE_LIMIT}}
           limit_by: ip
           policy: local
           error_message: 'Too many requests: try again later'

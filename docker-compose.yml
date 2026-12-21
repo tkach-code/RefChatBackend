@@ -205,6 +205,8 @@ services:
       # empty, the entrypoint picks the api container when it runs, else port 5000 of the host.
       REFCHAT_API_URL: ${GATEWAY_API_URL:-}
       REFCHAT_CLIENT_URL: ${CLIENT_URL:-http://localhost:3000}
+      # Requests a minute per IP on the API's routes (all but auth, Socket.IO and media).
+      REFCHAT_API_RATE_LIMIT: ${GATEWAY_API_RATE_LIMIT:-300}
     volumes:
       - ./gateway/kong.yml:/gateway/kong.yml:ro
     # Pick the API, fill in kong.yml, then start Kong; `docker compose run --rm --no-deps kong check`
@@ -221,7 +223,9 @@ services:
           if timeout 2 getent hosts api > /dev/null; then api_url=http://api:5000; else api_url=http://host.docker.internal:5000; fi
         fi
         echo "gateway: the API is at $$api_url"
-        sed -e "s|{{API_URL}}|$$api_url|g" -e "s|{{CLIENT_URL}}|$$REFCHAT_CLIENT_URL|g" /gateway/kong.yml > /tmp/kong.yml
+        case "$$REFCHAT_API_RATE_LIMIT" in ''|*[!0-9]*) echo "gateway: GATEWAY_API_RATE_LIMIT must be a whole number" >&2; exit 1;; esac
+        sed -e "s|{{API_URL}}|$$api_url|g" -e "s|{{CLIENT_URL}}|$$REFCHAT_CLIENT_URL|g" \
+          -e "s|{{API_RATE_LIMIT}}|$$REFCHAT_API_RATE_LIMIT|g" /gateway/kong.yml > /tmp/kong.yml
         if [ "$$1" = check ]; then exec kong config parse /tmp/kong.yml; fi
         exec /docker-entrypoint.sh kong docker-start
       - gateway
