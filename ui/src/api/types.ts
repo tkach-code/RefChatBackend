@@ -47,3 +47,30 @@ export interface CurrentUserResponse {
   isUser: boolean;
   user: OwnUser;
 }
+
+export const REACTION_TYPES = ['like', 'love', 'happy', 'wow', 'sad', 'angry'] as const;
+export type ReactionType = (typeof REACTION_TYPES)[number];
+export type Reactions = Record<ReactionType, number>;
+
+export type PostPrivacy = 'Public' | 'Followers' | 'Private';
+
+/** A post (IPostDocument). Text fields are '' when unused. */
+export interface Post {
+  _id: string;
+  userId: string;
+  username: string;
+  avatarColor: string;
+  profilePicture: string;
+  post: string;
+  bgColor: string;
+  feelings: string;
+  privacy: PostPrivacy | string;
+  gifUrl: string;
+  imgId: string;
+  imgVersion: string;
+  videoId: string;
+  videoVersion: string;
+  commentsCount: number;
+  reactions: Reactions;
+  createdAt: string;
+}

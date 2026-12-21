@@ -1,4 +1,4 @@
-import { textColorOn } from '@/components/avatarColors';
+import { textColorOn } from '@/utils/color';
 
 /** Avatar colors offered at sign-up: each carries a white or ink initial at 4.5:1 or more. */
 export const AVATAR_COLORS: { value: string; name: string }[] = [

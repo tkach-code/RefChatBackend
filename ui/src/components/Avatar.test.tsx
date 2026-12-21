@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { Avatar } from '@/components/Avatar';
-import { textColorOn } from '@/components/avatarColors';
+import { contrastRatio, inkReadableOn, textColorOn } from '@/utils/color';
 
 describe('Avatar', () => {
   it('shows the initial on the avatar color when there is no picture', () => {
@@ -26,5 +26,14 @@ describe('textColorOn', () => {
     expect(textColorOn('#f3e2db')).toBe('#292821');
     expect(textColorOn('#1a237e')).toBe('#ffffff');
     expect(textColorOn('not a color')).toBe('#ffffff');
+  });
+});
+
+describe('contrastRatio', () => {
+  it('measures WCAG contrast, and whether ink text reads on a tint', () => {
+    expect(contrastRatio('#ffffff', '#000000')).toBeCloseTo(21, 0);
+    expect(contrastRatio('#fff', 'nope')).toBeNull();
+    expect(inkReadableOn('#e4ecdf')).toBe(true);
+    expect(inkReadableOn('#f44336')).toBe(false);
   });
 });

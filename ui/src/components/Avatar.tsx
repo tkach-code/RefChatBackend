@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { textColorOn } from './avatarColors';
+import { textColorOn } from '@/utils/color';
 import styles from './Avatar.module.css';
 
 interface AvatarProps {

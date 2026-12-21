@@ -3,13 +3,13 @@ import { ForgotPasswordPage } from '@/auth/ForgotPasswordPage';
 import { ResetPasswordPage } from '@/auth/ResetPasswordPage';
 import { SignInPage } from '@/auth/SignInPage';
 import { SignUpPage } from '@/auth/SignUpPage';
+import { HomePage, PhotosPage, VideosPage } from '@/feed/feedRoutes';
 import { AppShell } from '@/layout/AppShell';
 import { AuthLayout } from '@/pages/AuthLayout';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { Placeholder } from '@/pages/Placeholder';
 import { RouteError } from '@/pages/RouteError';
 import { GuestOnly, RequireAuth } from '@/session/guards';
-import { todayLabel } from '@/utils/dates';
 
 // The screens of design.md, section 5. Placeholders are replaced section by section (ui/PLAN.md).
 export const routes: RouteObject[] = [
@@ -23,9 +23,9 @@ export const routes: RouteObject[] = [
           </RequireAuth>
         ),
         children: [
-          { index: true, element: <Placeholder title="Home" label={todayLabel()} /> },
-          { path: 'photos', element: <Placeholder title="Photos" /> },
-          { path: 'videos', element: <Placeholder title="Videos" /> },
+          { index: true, element: <HomePage /> },
+          { path: 'photos', element: <PhotosPage /> },
+          { path: 'videos', element: <VideosPage /> },
           { path: 'notes/new', element: <Placeholder title="Write a note" /> },
           { path: 'notes/:postId', element: <Placeholder title="Note" /> },
           { path: 'people', element: <Placeholder title="People" /> },

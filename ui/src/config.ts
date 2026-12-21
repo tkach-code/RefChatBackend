@@ -16,3 +16,12 @@ export const config = {
     return `${this.gatewayUrl}/api/v1`;
   }
 };
+
+/**
+ * The address of an uploaded image or video: Openinary's files come through the gateway at
+ * /media/t/{id} (doc/08-email-and-media.md). The version busts the browser cache after a replace.
+ */
+export function mediaUrl(publicId: string, version?: string): string {
+  const path = publicId.split('/').map(encodeURIComponent).join('/');
+  return `${config.gatewayUrl}/media/t/${path}${version ? `?v=${encodeURIComponent(version)}` : ''}`;
+}

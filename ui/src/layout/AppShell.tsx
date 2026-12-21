@@ -1,4 +1,4 @@
-import { Outlet } from 'react-router';
+import { Outlet, ScrollRestoration } from 'react-router';
 import { BottomNav } from './BottomNav';
 import { Header } from './Header';
 import { NotebookIndex } from './NotebookIndex';
@@ -23,6 +23,8 @@ export function AppShell() {
         <div className={styles.rail} />
       </div>
       <BottomNav />
+      {/* Back from a note keeps the feed where it was. */}
+      <ScrollRestoration />
     </div>
   );
 }
