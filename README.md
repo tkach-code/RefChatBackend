@@ -37,7 +37,7 @@ RefChatBackend App backend server is an interesting real-time social network app
 - Redis ([https://redis.io/download/](https://redis.io/download/))
 - MongoDB ([https://www.mongodb.com/docs/manual/administration/install-community/](https://www.mongodb.com/docs/manual/administration/install-community/))
 - Typescript
-- Openinary for images and video [https://github.com/openinary/openinary](https://github.com/openinary/openinary) (started by `docker compose up -d`; `make openinary-key` puts its API key in `.env`)
+- Openinary for images and video [https://github.com/openinary/openinary](https://github.com/openinary/openinary) (started by `docker compose up -d`, with its web dashboard at http://localhost:4000, login `admin@refchat.local` / `YH2xFchzgufv`; `make openinary-key` puts its API key in `.env`)
 - Mailpit for email [https://mailpit.axllent.org/](https://mailpit.axllent.org/) (started by `docker compose up -d`)
 
 You'll need to copy the contents of `.env.development.example`, add to `.env` file and update with the necessary information.

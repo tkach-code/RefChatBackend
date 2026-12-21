@@ -1,12 +1,36 @@
-// Copies the API key Openinary prints on its first start into .env (OPENINARY_API_KEY).
-// Openinary shows that key once, in the container log, and has no way to preset one.
-// Written in Node so `make openinary-key` works the same from bash, PowerShell and cmd.
+// Keeps a working Openinary API key in .env (OPENINARY_API_KEY).
+//
+//   node tools/openinary-key.js           (make openinary-key, also run by make up)
+//     Keeps the key in .env while Openinary accepts it. Otherwise saves the key that Openinary
+//     prints once in its log on its very first start (docker-compose.yml has it create the admin
+//     account and that key), waiting for it on fresh data.
+//   node tools/openinary-key.js --renew   (make openinary-key-renew)
+//     Creates a new key with the current one (keys expire after a year) and saves it. The old key
+//     stays valid until it expires, so a running backend keeps working until it rereads .env.
+//
+// Written in Node so the make targets work the same from bash, PowerShell and cmd.
 const fs = require('fs');
 const { execSync } = require('child_process');
 
 const ENV_FILE = '.env';
 const SERVICE = 'openinary';
 const WAIT_MS = 30000;
+const DASHBOARD = 'http://localhost:4000';
+const ADMIN_LOGIN = 'admin@refchat.local / YH2xFchzgufv';
+const WARN_DAYS = 30;
+
+function envValue(env, name) {
+  const line = env.match(new RegExp(`^${name}=(.*)$`, 'm'));
+  return line ? line[1].trim() : '';
+}
+
+function saveKey(env, key) {
+  const eol = env.includes('\r\n') ? '\r\n' : '\n';
+  const next = /^OPENINARY_API_KEY=.*$/m.test(env)
+    ? env.replace(/^OPENINARY_API_KEY=.*$/m, `OPENINARY_API_KEY=${key}`)
+    : `${env.replace(/\s*$/, '')}${eol}OPENINARY_API_KEY=${key}${eol}`;
+  fs.writeFileSync(ENV_FILE, next);
+}
 
 function keyFromLogs() {
   let logs = '';
@@ -19,47 +43,137 @@ function keyFromLogs() {
   return keys.length ? keys[keys.length - 1][1] : undefined;
 }
 
-function sleep(ms) {
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-}
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function currentKey(env) {
-  const line = env.match(/^OPENINARY_API_KEY=(.*)$/m);
-  return line ? line[1].trim() : '';
-}
-
-if (!fs.existsSync(ENV_FILE)) {
-  console.error(`${ENV_FILE} not found: run \`make env\` first.`);
-  process.exit(1);
-}
-let env = fs.readFileSync(ENV_FILE, 'utf8');
-const existing = currentKey(env);
-
-let key = keyFromLogs();
-for (const start = Date.now(); !key && !existing && Date.now() - start < WAIT_MS; key = keyFromLogs()) {
-  sleep(2000);
-}
-
-if (!key) {
-  if (existing) {
-    console.log(`OPENINARY_API_KEY is already set in ${ENV_FILE}; no new key in the ${SERVICE} log.`);
-    process.exit(0);
+/** Asks Openinary for the key's list of keys: 'valid' with the list, 'invalid', or 'unknown' (unreachable, wrong URL). */
+async function checkKey(apiUrl, key) {
+  if (!key) {
+    return { state: 'invalid' };
   }
-  console.error(
-    `No API key in the ${SERVICE} log. Openinary prints it only on its very first start.\n` +
-      `To get a new one, remove its data and start it again:\n` +
-      `  docker compose rm -sf ${SERVICE}, delete the .data/openinary/data folder, then docker compose up -d ${SERVICE}`
-  );
-  process.exit(1);
-}
-if (key === existing) {
-  console.log(`OPENINARY_API_KEY in ${ENV_FILE} is up to date.`);
-  process.exit(0);
+  try {
+    const response = await fetch(`${apiUrl}/api-keys/list`, { headers: { Authorization: `Bearer ${key}` } });
+    if (response.ok) {
+      const body = await response.json().catch(() => ({}));
+      return { state: 'valid', keys: body.keys || body.apiKeys || [] };
+    }
+    if (response.status === 401 || response.status === 403) {
+      return { state: 'invalid' };
+    }
+    return { state: 'unknown', reason: `HTTP ${response.status} from ${apiUrl}/api-keys/list (OPENINARY_URL must end in /api)` };
+  } catch (error) {
+    return { state: 'unknown', reason: `${apiUrl} is unreachable (${error.cause?.code || error.message})` };
+  }
 }
 
-const eol = env.includes('\r\n') ? '\r\n' : '\n';
-env = /^OPENINARY_API_KEY=.*$/m.test(env)
-  ? env.replace(/^OPENINARY_API_KEY=.*$/m, `OPENINARY_API_KEY=${key}`)
-  : `${env.replace(/\s*$/, '')}${eol}OPENINARY_API_KEY=${key}${eol}`;
-fs.writeFileSync(ENV_FILE, env);
-console.log(`Saved the Openinary API key to ${ENV_FILE} (OPENINARY_API_KEY).`);
+/** The list entry of this key: Openinary shows only each key's first characters (`start`). */
+function entryOf(keys, key) {
+  return keys.find((entry) => entry.start && key.startsWith(entry.start));
+}
+
+function warnIfExpiring(keys, key) {
+  const expiresAt = entryOf(keys, key)?.expiresAt;
+  if (!expiresAt) {
+    return;
+  }
+  const days = Math.floor((new Date(expiresAt).getTime() - Date.now()) / 86400000);
+  if (days <= WARN_DAYS) {
+    console.warn(`The Openinary API key expires on ${expiresAt.slice(0, 10)} (${days} days): run \`make openinary-key-renew\`.`);
+  }
+}
+
+function noKeyHelp() {
+  return (
+    `Create one in the Openinary dashboard: open ${DASHBOARD}, sign in (${ADMIN_LOGIN}), go to API keys,\n` +
+    `and put the key into ${ENV_FILE} as OPENINARY_API_KEY. Or start Openinary on fresh data so it prints a new one:\n` +
+    `  docker compose rm -sf ${SERVICE}, delete the .data/openinary/data folder, then make up`
+  );
+}
+
+async function keep(env, apiUrl) {
+  const existing = envValue(env, 'OPENINARY_API_KEY');
+  const current = await checkKey(apiUrl, existing);
+  if (current.state === 'valid') {
+    console.log(`OPENINARY_API_KEY in ${ENV_FILE} works.`);
+    warnIfExpiring(current.keys, existing);
+    return 0;
+  }
+
+  // On fresh data Openinary prints the key a moment after it starts.
+  let logged = keyFromLogs();
+  for (const start = Date.now(); !logged && Date.now() - start < WAIT_MS; logged = keyFromLogs()) {
+    await sleep(2000);
+  }
+
+  if (current.state === 'unknown') {
+    // Can't check: keep what .env has, else take the logged key.
+    if (existing || !logged) {
+      console.warn(`Could not check OPENINARY_API_KEY: ${current.reason}.${existing ? ' Leaving it as is.' : ''}`);
+      return existing ? 0 : 1;
+    }
+  } else if (!logged || logged === existing || (await checkKey(apiUrl, logged)).state === 'invalid') {
+    console.error(
+      `OPENINARY_API_KEY in ${ENV_FILE} is ${existing ? 'not accepted by Openinary' : 'empty'}, and its log has no working key.`
+    );
+    console.error(noKeyHelp());
+    return 1;
+  }
+
+  saveKey(env, logged);
+  console.log(`Saved the Openinary API key from its log to ${ENV_FILE} (OPENINARY_API_KEY).`);
+  return 0;
+}
+
+async function renew(env, apiUrl) {
+  const existing = envValue(env, 'OPENINARY_API_KEY');
+  const current = await checkKey(apiUrl, existing);
+  if (current.state !== 'valid') {
+    console.error(
+      current.state === 'unknown'
+        ? `Cannot renew: ${current.reason}.`
+        : `Cannot renew: OPENINARY_API_KEY in ${ENV_FILE} is ${existing ? 'not accepted by Openinary' : 'empty'}.\n${noKeyHelp()}`
+    );
+    return 1;
+  }
+
+  const name = `refchat ${new Date().toISOString().slice(0, 10)}`;
+  const response = await fetch(`${apiUrl}/api-keys/create`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${existing}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name })
+  });
+  const body = await response.json().catch(() => ({}));
+  const key = body.apiKey?.key;
+  if (!response.ok || !key) {
+    console.error(`Openinary did not create a key: HTTP ${response.status} ${JSON.stringify(body)}`);
+    return 1;
+  }
+
+  saveKey(env, key);
+  const old = entryOf(current.keys, existing);
+  console.log(
+    `Created the Openinary API key "${name}" (valid until ${String(body.apiKey.expiresAt).slice(0, 10)}) and saved it to ${ENV_FILE}.`
+  );
+  console.log(
+    `The old key${old ? ` "${old.name}"` : ''} stays valid until it expires, so a running backend keeps working.\n` +
+      `Restart the backend so it reads the new key (make up, or restart make dev), then delete the old key under API keys at ${DASHBOARD} if you like.`
+  );
+  return 0;
+}
+
+async function main() {
+  if (!fs.existsSync(ENV_FILE)) {
+    console.error(`${ENV_FILE} not found: run \`make env\` first.`);
+    return 1;
+  }
+  const env = fs.readFileSync(ENV_FILE, 'utf8');
+  const apiUrl = (envValue(env, 'OPENINARY_URL') || 'http://localhost:4000/api').replace(/\/+$/, '');
+  return process.argv.includes('--renew') ? renew(env, apiUrl) : keep(env, apiUrl);
+}
+
+main().then(
+  (code) => process.exit(code),
+  (error) => {
+    console.error(error);
+    process.exit(1);
+  }
+);

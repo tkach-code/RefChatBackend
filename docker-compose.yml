@@ -16,7 +16,8 @@
 #   Mailpit          web UI and API at http://localhost:8025 (SMTP on 1025 stays open)
 #   Mongo Express    http://localhost:8081
 #   Redis Commander  http://localhost:8082
-# Openinary has no user accounts: it uses the API key it prints on first start.
+#   Openinary        dashboard at http://localhost:4000, login admin@refchat.local / YH2xFchzgufv
+# The app uses Openinary's API with the API key Openinary prints on first start (`make openinary-key`).
 #
 # Kong gateway (public entry point, doc/13-api-gateway.md): http://localhost:8000 proxies the API
 # and Openinary's public media under /media. It picks the API when it starts: the api container
@@ -27,7 +28,7 @@
 #   DATABASE_URL=mongodb://admin:YH2xFchzgufv@localhost:27017/chat-backend?authSource=admin
 #   REDIS_HOST=redis://admin:YH2xFchzgufv@localhost:6379
 #   SMTP_HOST=localhost  SMTP_PORT=1025   (inbox UI: http://localhost:8025)
-#   OPENINARY_URL=http://localhost:4000  OPENINARY_API_KEY=<from `make openinary-key`>
+#   OPENINARY_URL=http://localhost:4000/api  OPENINARY_API_KEY=<from `make openinary-key`>
 #   OPENINARY_PUBLIC_URL=http://localhost:8000/media   (media through the gateway)
 
 name: refchat
@@ -39,7 +40,7 @@ x-backend-environment: &backend-environment
   REDIS_HOST: redis://admin:YH2xFchzgufv@redis:6379
   SMTP_HOST: mailpit
   SMTP_PORT: 1025
-  OPENINARY_URL: http://openinary:3000
+  OPENINARY_URL: http://openinary:3000/api
   # What browsers load media from: never the container address above.
   OPENINARY_PUBLIC_URL: ${OPENINARY_PUBLIC_URL:-http://localhost:8000/media}
 
@@ -124,16 +125,26 @@ services:
     volumes:
       - ./.data/mailpit:/data
 
-  # Image and video storage (replaces Cloudinary). Uploads: POST http://localhost:4000/upload;
-  # files are served at http://localhost:4000/t/<path>. On its very first start it prints an
-  # API key once: `make openinary-key` copies it into .env as OPENINARY_API_KEY.
+  # Image and video storage (replaces Cloudinary). Dashboard: http://localhost:4000 (media browser,
+  # API keys, queue). Uploads: POST http://localhost:4000/api/upload; files are served at
+  # http://localhost:4000/t/<path>. On its very first start it prints an API key once:
+  # `make openinary-key` copies it into .env as OPENINARY_API_KEY, `make openinary-key-renew` replaces it.
   openinary:
-    image: openinary/openinary-api:v0.12.3
+    # The full image: web dashboard at the root, the API under /api, public media under /t.
+    image: openinary/openinary:v0.12.3
     container_name: refchat-openinary
     restart: unless-stopped
     ports:
-      - '4000:3000'
+      - '127.0.0.1:4000:3000' # dashboard and API, from this machine only
     environment:
+      # Dashboard address as browsers open it (sign-in cookies and CORS)
+      BETTER_AUTH_URL: http://localhost:4000
+      # First start only (empty database): create the admin account and an API key, and print the
+      # key once in the log, where `make openinary-key` finds it. Ignored once any account exists.
+      OPENINARY_ADMIN_EMAIL: admin@refchat.local
+      OPENINARY_ADMIN_PASSWORD: YH2xFchzgufv
+      OPENINARY_ADMIN_NAME: RefChat admin
+      OPENINARY_GENERATE_API_KEY: 'true'
       # Signs delivery URLs; any 16+ characters for local use
       API_SECRET: ${OPENINARY_API_SECRET:-refchat-local-openinary-secret}
       OPENINARY_TELEMETRY: 'false'

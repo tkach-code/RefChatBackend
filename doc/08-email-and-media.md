@@ -37,7 +37,7 @@ Templates are read with `fs.readFileSync(__dirname + '/x.ejs')`. `tsc` emits onl
 
 ## 8.2 Media (Openinary)
 
-Images and videos are stored in a self-hosted [Openinary](https://github.com/openinary/openinary) instance (the `openinary` service in `docker-compose.yml`, API on http://localhost:4000).
+Images and videos are stored in a self-hosted [Openinary](https://github.com/openinary/openinary) instance (the `openinary` service in `docker-compose.yml`, the full `openinary/openinary` image: web dashboard on http://localhost:4000, API under http://localhost:4000/api, local only).
 
 Helpers:
 
@@ -74,7 +74,17 @@ The delete workers remove a file from Openinary (`DELETE /storage/{path}`, [`del
 
 ### Getting an API key
 
-Openinary prints an API key once, on its very first start. `make openinary-key` (also run by `make setup`) reads it from the container log and writes `OPENINARY_API_KEY` into `.env`. If the log no longer has it, remove the service's `.data/openinary/data` folder and start the service again (the command prints the exact steps). The app logs a warning at startup when `OPENINARY_API_KEY` is empty.
+On its very first start (empty `.data/openinary/data`), Openinary creates the admin account and an API key from the `OPENINARY_ADMIN_*` and `OPENINARY_GENERATE_API_KEY` settings in `docker-compose.yml`, and prints the key once in its log. [`tools/openinary-key.js`](../tools/openinary-key.js) keeps a working key in `.env`:
+
+| Command | Does |
+|---|---|
+| `make openinary-key` (run by `make up` and `make setup`) | Keeps `OPENINARY_API_KEY` while Openinary accepts it (checked with `GET /api/api-keys/list`) and warns 30 days before it expires. Otherwise saves the key from Openinary's log. So the first-start key never overwrites a newer one |
+| `make openinary-key-renew` | Creates a new key with the current one (`POST /api/api-keys/create`) and saves it. Keys expire after a year. The old key stays valid until it expires; restart the backend (`make up`, or `make dev` again) so it reads the new one |
+
+- **Dashboard:** http://localhost:4000, sign in with `admin@refchat.local` / `YH2xFchzgufv`: browse the media, manage API keys (create, revoke), see the video queue.
+- **No working key** (expired, or the log no longer has it): create one in the dashboard under API keys and put it into `.env`, or remove `.data/openinary/data` and run `make up` so Openinary starts fresh and prints a new one (the command prints these steps).
+- The admin settings apply only on the first start: changing them later changes nothing. Change the password in the dashboard instead.
+- The app logs a warning at startup when `OPENINARY_API_KEY` is empty.
 
 ### Not migrated
 

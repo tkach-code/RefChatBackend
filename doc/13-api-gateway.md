@@ -15,7 +15,7 @@
 | Caps request bodies | `request-size-limiting`: 1 MB on most routes, 50 MB where a file is uploaded | §13.3 |
 | Request ids | `correlation-id` sets `X-Request-ID` (a UUID, or the client's own) on the request to the API and on the response. Kong's access log prints it; the API logs it with its errors | §13.4 |
 | Gateway metrics | `prometheus`: requests per service, route and status, latencies, bandwidth | §13.4 |
-| Serves the media | `/media/t/<path>` → Openinary's `/t/<path>`, GET and HEAD only, so Openinary's upload and admin API stay unreachable | §13.2 |
+| Serves the media | `/media/t/<path>` → Openinary's `/t/<path>`, GET and HEAD only, so Openinary's upload API and dashboard stay unreachable | §13.2 |
 
 The API keeps its own security middleware (helmet, CORS, hpp, the 50 MB body parser, ops Basic auth), so it stays safe when called directly, as in local development.
 

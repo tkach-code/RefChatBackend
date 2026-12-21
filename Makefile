@@ -33,8 +33,12 @@ env: ## Create .env from .env.development.example (keeps an existing .env)
 setup: install env up-deps openinary-key ## Install deps, create .env, start MongoDB/Redis/Mailpit/Openinary/Kong
 
 .PHONY: openinary-key
-openinary-key: ## Copy the API key Openinary prints on first start into .env
+openinary-key: ## Keep a working Openinary API key in .env (from Openinary's log on fresh data)
 	@node tools/openinary-key.js
+
+.PHONY: openinary-key-renew
+openinary-key-renew: ## Create a new Openinary API key (they expire after a year) and save it in .env
+	@node tools/openinary-key.js --renew
 
 ##@ Run
 

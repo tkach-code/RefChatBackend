@@ -13,6 +13,7 @@ import { IPostDocument } from '@post/interfaces/post.interface';
 import { postService } from '@service/db/post.service';
 import { assertCanSeeUser, canSeePost, canSeeUser, getViewer, IViewer, withVisibleCounts } from '@global/helpers/visibility';
 import { ownUser, publicUser, userViewFor } from '@global/helpers/user-view';
+import { NotFoundError } from '@global/helpers/error-handler';
 
 const PAGE_SIZE = 12;
 
@@ -26,6 +27,19 @@ interface IUserAll {
 const postCache: PostCache = new PostCache();
 const userCache: UserCache = new UserCache();
 const followerCache: FollowerCache = new FollowerCache();
+
+/** The user with this id from the cache, else Mongo. A malformed or unknown id is a 404, not a Mongo cast error. */
+async function userById(userId: string): Promise<IUserDocument> {
+  if (!mongoose.isValidObjectId(userId)) {
+    throw new NotFoundError('User not found');
+  }
+  const cachedUser: IUserDocument = (await userCache.getUserFromCache(userId)) as IUserDocument;
+  const existingUser: IUserDocument = cachedUser ? cachedUser : await userService.getUserById(userId);
+  if (!existingUser) {
+    throw new NotFoundError('User not found');
+  }
+  return existingUser;
+}
 
 export class Get {
   public async all(req: Request, res: Response): Promise<void> {
@@ -48,8 +62,7 @@ export class Get {
   public async profileByUserId(req: Request, res: Response): Promise<void> {
     const { userId } = Helpers.params(req);
     assertCanSeeUser(await getViewer(`${req.currentUser!.userId}`), userId);
-    const cachedUser: IUserDocument = (await userCache.getUserFromCache(userId)) as IUserDocument;
-    const existingUser: IUserDocument = cachedUser ? cachedUser : await userService.getUserById(userId);
+    const existingUser: IUserDocument = await userById(userId);
     res.status(HTTP_STATUS.OK).json({ message: 'Get user profile by id', user: userViewFor(req.currentUser!.userId, existingUser) });
   }
 
@@ -58,10 +71,9 @@ export class Get {
     const userName: string = Helpers.firstLetterUppercase(username);
     const viewer: IViewer = await getViewer(`${req.currentUser!.userId}`);
     assertCanSeeUser(viewer, userId);
-    const cachedUser: IUserDocument = (await userCache.getUserFromCache(userId)) as IUserDocument;
+    const existingUser: IUserDocument = await userById(userId);
     const cachedUserPosts: IPostDocument[] = await postCache.getUserPostsFromCache(parseInt(uId, 10));
 
-    const existingUser: IUserDocument = cachedUser ? cachedUser : await userService.getUserById(userId);
     const userPosts: IPostDocument[] = cachedUserPosts.length
       ? cachedUserPosts
       : await postService.getPosts({ username: userName }, 0, 100, { createdAt: -1 });

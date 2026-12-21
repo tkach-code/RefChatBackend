@@ -14,9 +14,9 @@ Loaded by `dotenv` in [`src/config.ts`](../src/config.ts) into the `config` sing
 | `SECRET_KEY_ONE`, `SECRET_KEY_TWO` | cookie-session signing keys | **required** |
 | `CLIENT_URL` | CORS origin (HTTP + Socket.IO), reset-password link | **required** |
 | `REDIS_HOST` | Redis URL (`redis://[user:password@]host:6379`) for cache, BullMQ and the Socket.IO adapter. Locally `redis://admin:YH2xFchzgufv@localhost:6379` | **required** |
-| `OPENINARY_URL` | Openinary API the server uploads to | `http://localhost:4000` |
-| `OPENINARY_PUBLIC_URL` | Base URL clients load media from (`{base}/t/{path}`), when it differs from `OPENINARY_URL`. Locally `http://localhost:8000/media`: through the Kong gateway | `OPENINARY_URL` |
-| `OPENINARY_API_KEY` | Openinary API key (`make openinary-key` fills it in locally); empty → startup warning, uploads fail with 503 | `''` |
+| `OPENINARY_URL` | Openinary API the server uploads to (the full image serves it under `/api`) | `http://localhost:4000/api` |
+| `OPENINARY_PUBLIC_URL` | Base URL clients load media from (`{base}/t/{path}`), when it differs from Openinary's own address. Locally `http://localhost:8000/media`: through the Kong gateway | `OPENINARY_URL` without `/api` |
+| `OPENINARY_API_KEY` | Openinary API key (`make openinary-key` fills it in locally, `make openinary-key-renew` replaces it; [08-email-and-media.md](08-email-and-media.md#getting-an-api-key)); empty → startup warning, uploads fail with 503 | `''` |
 | `SENDER_EMAIL` | From address | `no-reply@refchat.local` |
 | `SMTP_HOST`, `SMTP_PORT` | Mailpit SMTP server (all environments) | `localhost`, `1025` |
 | `OPS_USERNAME`, `OPS_PASSWORD` | HTTP Basic auth for `/queues`, `/metrics` and `/env`. With no password those pages are open in development and return 404 elsewhere | `admin`, `''` |
@@ -33,14 +33,14 @@ To add a variable: add a property and a constructor assignment in `Config` (and 
 
 Prerequisites: Node 26 (`.nvmrc`) and Docker.
 
-Every local service uses the test login `admin` / `YH2xFchzgufv`: the MongoDB root user, the Redis `admin` ACL user (the default user takes the same password), and the Mailpit, Mongo Express and Redis Commander web UIs. Openinary has no accounts; it uses the API key from `make openinary-key`.
+Every local service uses the test login `admin` / `YH2xFchzgufv`: the MongoDB root user, the Redis `admin` ACL user (the default user takes the same password), and the Mailpit, Mongo Express and Redis Commander web UIs. The Openinary dashboard (http://localhost:4000) takes `admin@refchat.local` / `YH2xFchzgufv`; the app uses the API key from `make openinary-key`.
 
 ```bash
-docker compose up -d                  # MongoDB 9 :27017, Redis 8 :6379, Mailpit SMTP :1025 / UI :8025, Openinary :4000,
+docker compose up -d                  # MongoDB 9 :27017, Redis 8 :6379, Mailpit SMTP :1025 / UI :8025, Openinary dashboard + API :4000,
                                       # Kong gateway :8000 (admin :8001 and metrics :8100, local only)
                                       # --profile tools adds Mongo Express :8081 and Redis Commander :8082
 cp .env.development.example .env      # fill in values; NODE_ENV=development
-node tools/openinary-key.js           # = make openinary-key: copies the Openinary API key into .env
+node tools/openinary-key.js           # = make openinary-key: keeps a working Openinary API key in .env
 npm install
 npm run dev                           # tsx watch, logs piped through bunyan, port 5000
 ```
@@ -63,10 +63,10 @@ Instead of `npm run dev`, the backend can run in a container: `make app-up` buil
 | `make app-build` | Build the image only |
 | `make app-down` | Stop and remove the backend containers (api and worker), and restart Kong so it goes back to the API on the host; the other services keep running |
 
-- The container reads `.env`, but compose sets the service addresses to the containers: `DATABASE_URL` (`mongodb:27017`, database `chat-backend`), `REDIS_HOST` (`redis:6379`), `SMTP_HOST`/`SMTP_PORT` (`mailpit:1025`) and `OPENINARY_URL` (`http://openinary:3000`). `OPENINARY_PUBLIC_URL` stays what browsers can reach.
+- The container reads `.env`, but compose sets the service addresses to the containers: `DATABASE_URL` (`mongodb:27017`, database `chat-backend`), `REDIS_HOST` (`redis:6379`), `SMTP_HOST`/`SMTP_PORT` (`mailpit:1025`) and `OPENINARY_URL` (`http://openinary:3000/api`). `OPENINARY_PUBLIC_URL` stays what browsers can reach.
 - Kong reaches the container directly over the compose network (`http://api:5000`). `make app-up` and `make app-down` restart Kong, which picks the container when it runs and the API on the host (`npm run dev`) otherwise. Removing the container another way (`docker compose stop api`) leaves Kong answering 502 until `make gateway-reload`.
 - Port 5000 is published on `127.0.0.1` only, for the ops pages (`/queues`, `/metrics`) and the seeder. It is the port `npm run dev` uses, so run one or the other.
-- On fresh data, Openinary prints a new API key, once. `make up` saves it into `.env` before it starts the backend (it waits for the services to be healthy, then runs `make openinary-key`). After `make app-up`, run `make openinary-key`, then `make app-restart`.
+- On fresh data, Openinary prints a new API key, once. `make up` saves it into `.env` before it starts the backend (it waits for the services to be healthy, then runs `make openinary-key`, which keeps a key in `.env` that still works). After `make app-up`, run `make openinary-key`, then `make app-restart`.
 - **Split mode** (`make app-up-split`):
   - It runs the API container with `RUN_WORKERS=false`: compose takes the API's `RUN_WORKERS` from `API_RUN_WORKERS`, which the target sets, else from `.env`.
   - `make app-up` goes back to one container: it recreates the API with its workers and removes the worker containers. `make app-restart` also brings the API's workers back, so after it the API and the worker share the jobs; that is harmless, as BullMQ gives each job to one worker.

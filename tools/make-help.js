@@ -14,5 +14,5 @@ for (const line of fs.readFileSync(makefile, 'utf8').split(/\r?\n/)) {
     continue;
   }
   const target = line.match(/^([a-zA-Z0-9_-]+):.*?##\s*(.*)$/);
-  if (target) console.log(`  ${cyan(target[1].padEnd(16))} ${target[2]}`);
+  if (target) console.log(`  ${cyan(target[1].padEnd(20))} ${target[2]}`);
 }

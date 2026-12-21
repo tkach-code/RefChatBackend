@@ -184,6 +184,26 @@ describe('Get', () => {
         user: ownUser(existingUser)
       });
     });
+
+    it('should throw not found for a malformed user id, without querying Mongo', async () => {
+      const req: Request = authMockRequest({}, {}, authUserPayload, { userId: '{{userId}}' }) as Request;
+      const res: Response = authMockResponse();
+      jest.spyOn(userService, 'getUserById');
+
+      await expect(Get.prototype.profileByUserId(req, res)).rejects.toMatchObject({ statusCode: 404, message: 'User not found' });
+      expect(userService.getUserById).not.toHaveBeenCalled();
+      expect(res.status).not.toHaveBeenCalled();
+    });
+
+    it('should throw not found for an unknown user id', async () => {
+      const req: Request = authMockRequest({}, {}, authUserPayload, { userId: '60263f14648fed5246e322ff' }) as Request;
+      const res: Response = authMockResponse();
+      jest.spyOn(UserCache.prototype, 'getUserFromCache').mockResolvedValue(null);
+      jest.spyOn(userService, 'getUserById').mockResolvedValue(undefined as never);
+
+      await expect(Get.prototype.profileByUserId(req, res)).rejects.toMatchObject({ statusCode: 404, message: 'User not found' });
+      expect(res.status).not.toHaveBeenCalled();
+    });
   });
 
   describe('randomUserSuggestions', () => {
