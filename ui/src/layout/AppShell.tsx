@@ -1,4 +1,5 @@
 import { Outlet, ScrollRestoration } from 'react-router';
+import { ChatActivity } from '@/chat/ChatActivity';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { PostActivity } from '@/notes/PostActivity';
 import { PeopleActivity } from '@/people/PeopleActivity';
@@ -30,6 +31,7 @@ export function AppShell() {
       <BottomNav />
       <PostActivity />
       <PeopleActivity />
+      <ChatActivity />
       {/* Back from a note keeps the feed where it was. */}
       <ScrollRestoration />
     </div>

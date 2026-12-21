@@ -166,7 +166,12 @@ export class MessageCache extends BaseCache {
       const receiver: string = find(userChatList, (listItem: string) => listItem.includes(receiverId)) as string;
       const parsedReceiver: IChatList = Helpers.parseJson(receiver) as IChatList;
       const messages: string[] = await this.client.LRANGE(`messages:${parsedReceiver.conversationId}`, 0, -1);
-      const unreadMessages: string[] = filter(messages, (listItem: string) => !Helpers.parseJson(listItem).isRead);
+      // Only what senderId sent to receiverId, as the Mongo job (markMessagesAsReadInDB) does: opening a
+      // conversation must not mark the reader's own messages as read by the other person.
+      const unreadMessages: string[] = filter(messages, (listItem: string) => {
+        const item = Helpers.parseJson(listItem) as IMessageData;
+        return !item.isRead && `${item.senderId}` === `${senderId}` && `${item.receiverId}` === `${receiverId}`;
+      });
       for (const item of unreadMessages) {
         const chatItem = Helpers.parseJson(item) as IMessageData;
         const index = findIndex(messages, (listItem: string) => listItem.includes(`${chatItem._id}`));

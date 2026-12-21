@@ -132,3 +132,39 @@ export interface UserImage {
 /** Any user shown in a list: enough for an avatar, a name and a link. */
 export type PersonSummary = Pick<PublicUser, '_id' | 'username' | 'avatarColor' | 'profilePicture'> &
   Partial<Pick<PublicUser, 'followersCount' | 'postsCount' | 'uId'>>;
+
+/** A reaction to a message: one per person (the API's IReaction). */
+export interface MessageReaction {
+  senderName: string;
+  type: ReactionType;
+}
+
+/** A chat message (the API's IMessageData). The conversation list holds the last one of each conversation. */
+export interface ChatMessage {
+  _id: string;
+  conversationId: string;
+  senderId: string;
+  senderUsername: string;
+  senderAvatarColor: string;
+  senderProfilePicture: string;
+  receiverId: string;
+  receiverUsername: string;
+  receiverAvatarColor: string;
+  receiverProfilePicture: string;
+  body: string;
+  gifUrl: string;
+  /** The image's full URL (through the gateway's /media), or empty. */
+  selectedImage: string;
+  isRead: boolean;
+  reaction: MessageReaction[];
+  createdAt: string;
+  /** Set by the author's "Delete for me": hidden from the author only (the API keeps no other record of who). */
+  deleteForMe: boolean;
+  deleteForEveryone: boolean;
+}
+
+/** An open chat window: userOne has the conversation with userTwo open (usernames). */
+export interface ChatWindow {
+  userOne: string;
+  userTwo: string;
+}

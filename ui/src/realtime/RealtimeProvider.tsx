@@ -4,7 +4,7 @@ import { io } from 'socket.io-client';
 import { config } from '@/config';
 import { ONLINE_KEY } from '@/people/peopleKeys';
 import { useSession } from '@/session/sessionContext';
-import { RealtimeContext, type ConnectionStatus, type Realtime } from './realtimeContext';
+import { FIRST_CONNECT_GRACE_MS, RealtimeContext, type ConnectionStatus, type Realtime } from './realtimeContext';
 
 /**
  * One Socket.IO connection to the gateway while a user is signed in (doc/06-realtime-sockets.md). The
@@ -26,12 +26,18 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     update('connecting');
     let connectedOnce = false;
     socket.on('connect', () => {
-      if (connectedOnce) {
-        // Events sent while the connection was down are lost: reload what the screens show.
-        void queryClient.invalidateQueries({
-          predicate: (query) => query.queryKey[0] !== 'session' && query.queryKey[0] !== ONLINE_KEY[0]
-        });
-      }
+      // Events sent before this connection joined the user's rooms are lost: reload what the screens
+      // read before it. That is everything after a reconnect; after the first connection, what was read
+      // more than a moment earlier (a slow first connection, as under load, would otherwise leave a
+      // screen stale until the next reload).
+      const readBefore = connectedOnce ? Infinity : Date.now() - FIRST_CONNECT_GRACE_MS;
+      void queryClient.invalidateQueries({
+        predicate: (query) =>
+          query.queryKey[0] !== 'session' &&
+          query.queryKey[0] !== ONLINE_KEY[0] &&
+          (connectedOnce || query.state.dataUpdatedAt > 0) &&
+          query.state.dataUpdatedAt < readBefore
+      });
       connectedOnce = true;
       socket.emit('setup', {});
       update('connected');

@@ -9,6 +9,9 @@ export interface Realtime {
   status: ConnectionStatus;
 }
 
+/** Data read this long before the first connection could have missed an event: it is read again. */
+export const FIRST_CONNECT_GRACE_MS = 1000;
+
 export const RealtimeContext = createContext<Realtime>({ socket: null, status: 'connecting' });
 
 export function useRealtime(): Realtime {

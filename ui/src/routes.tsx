@@ -4,6 +4,8 @@ import { ResetPasswordPage } from '@/auth/ResetPasswordPage';
 import { SignInPage } from '@/auth/SignInPage';
 import { SignUpPage } from '@/auth/SignUpPage';
 import { HomePage, PhotosPage, VideosPage } from '@/feed/feedRoutes';
+import { ChatIndex, ChatLayout } from '@/chat/ChatPage';
+import { ChatThreadPage } from '@/chat/ChatThread';
 import { AppShell } from '@/layout/AppShell';
 import { EditNotePage, NewNotePage, NotePage } from '@/notes/notePages';
 import { AuthLayout } from '@/pages/AuthLayout';
@@ -46,8 +48,14 @@ export const routes: RouteObject[] = [
           },
           { path: 'following', element: <FollowingRedirect /> },
           { path: 'search', element: <SearchPage /> },
-          { path: 'chat', element: <Placeholder title="Chat" /> },
-          { path: 'chat/:username', element: <Placeholder title="Conversation" /> },
+          {
+            path: 'chat',
+            element: <ChatLayout />,
+            children: [
+              { index: true, element: <ChatIndex /> },
+              { path: ':username', element: <ChatThreadPage /> }
+            ]
+          },
           { path: 'activity', element: <Placeholder title="Activity" /> },
           { path: 'settings', element: <Placeholder title="Settings" /> },
           { path: '*', element: <NotFoundPage /> }

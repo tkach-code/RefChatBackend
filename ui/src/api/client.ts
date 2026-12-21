@@ -6,6 +6,8 @@ type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 interface RequestOptions {
   body?: unknown;
   signal?: AbortSignal;
+  /** Let the request finish after the page is closed (small bodies only). */
+  keepalive?: boolean;
 }
 
 const DEFAULT_MESSAGES: Record<number, string> = {
@@ -29,7 +31,8 @@ export async function request<T>(method: Method, path: string, options: RequestO
       headers,
       credentials: 'include',
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
-      signal: options.signal
+      signal: options.signal,
+      keepalive: options.keepalive
     });
   } catch (error) {
     if ((error as Error).name === 'AbortError') {

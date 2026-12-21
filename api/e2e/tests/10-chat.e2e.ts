@@ -98,11 +98,22 @@ describe('chat', () => {
     expect(reacted.reaction).toEqual([]);
   });
 
-  it('PUT /chat/message/mark-as-read marks the messages as read', async () => {
+  it('PUT /chat/message/mark-as-read marks the messages from the sender to the receiver as read', async () => {
+    // A's own reply, sent before A reads B's messages, stays unread: only B's messages to A are marked.
+    const reply = await a.client.post('/chat/message', {
+      ...message({ body: 'A reply from A.' }),
+      receiverId: b.user._id,
+      receiverUsername: b.user.username,
+      receiverAvatarColor: b.user.avatarColor,
+      receiverProfilePicture: b.user.profilePicture
+    });
+    expectStatus(reply, 200);
     const response = await a.client.put('/chat/message/mark-as-read', { senderId: b.user._id, receiverId: a.user._id });
     expectStatus(response, 200);
     expect(response.body.message).toBe('Message marked as read');
-    expect((await messages(a, b)).every((item) => item.isRead === true)).toBe(true);
+    const list = await messages(a, b);
+    expect(list.filter((item) => item.senderId === b.user._id).every((item) => item.isRead === true)).toBe(true);
+    expect(list.find((item) => item.body === 'A reply from A.').isRead).toBe(false);
   });
 
   it('DELETE /chat/message/mark-as-deleted/... answers 403 for deleting for everyone a message of someone else', async () => {

@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router';
 import { Icon } from '@/components/Icon';
+import { UnreadBadge } from './UnreadBadge';
 import { useCurrentUser } from '@/session/sessionContext';
 import { indexItems } from './navigation';
 import styles from './NotebookIndex.module.css';
@@ -18,6 +19,7 @@ export function NotebookIndex() {
             <NavLink to={item.to} end={item.end} className={styles.link}>
               <Icon name={item.icon} size={20} />
               {item.label}
+              {item.unread && <UnreadBadge kind={item.unread} />}
             </NavLink>
           </li>
         ))}

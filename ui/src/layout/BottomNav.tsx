@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router';
 import { Icon } from '@/components/Icon';
+import { UnreadBadge } from './UnreadBadge';
 import { bottomItems } from './navigation';
 import styles from './BottomNav.module.css';
 
@@ -13,6 +14,7 @@ export function BottomNav() {
             <NavLink to={item.to} end={item.end} className={styles.link}>
               <Icon name={item.icon} size={22} />
               {item.label}
+              {item.unread && <UnreadBadge kind={item.unread} />}
             </NavLink>
           </li>
         ))}

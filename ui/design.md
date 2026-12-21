@@ -151,9 +151,9 @@ Chat is correspondence: a conversation list on the left (or its own screen on mo
 - Conversation list: avatar with an online dot (also announced as text, not color alone), username, the last message excerpt, time, and an unread marker. It updates live from `chat list`.
 - Conversation: messages in time order, grouped by sender and day, with a date rule (`--font-mono`) between days. The current user's messages align to the right with an `--accent-soft` margin rule rather than a bubble; the other person's to the left. A message may hold text, a GIF and an image.
 - Read state: a small "Read" label under the last message the other person has read (`message read`). Opening a conversation marks it read (`PUT /chat/message/mark-as-read`) and registers the open window (`add-chat-users`; `remove-chat-users` when it closes).
-- Message actions: react (the same six types), Delete for me, and Delete for everyone on the user's own messages. A deleted message leaves a muted "Message deleted" line.
-- Composer: single-line input that grows to a few lines, image and GIF attachments, Send. Enter sends, Shift+Enter adds a line break. Keep the draft on failure.
-- Across a block the API answers 403: show a plain "You can't message this person" state, never the reason.
+- Message actions: react (the same six types, one per person; choosing one's current reaction takes it back), and on the user's own messages Delete for me and Delete for everyone (after a confirmation). A deleted message leaves a muted "Message deleted" line. The API keeps one `deleteForMe` flag and not who set it, so Delete for me is offered on one's own messages only and hides the message from its author alone; the other person still sees it.
+- Composer: single-line input that grows to a few lines, an image attachment, Send. Enter sends, Shift+Enter adds a line break. Keep the draft on failure. GIFs are shown but not offered (no picker, see Attachments). A message sent while the other person has the conversation open (`add chat users`) goes with `isRead: true`, so it counts as read and sends no email.
+- Across a block the API answers 403 (and a profile 404): show a plain "You can't message this person" state, never the reason. The open conversation counts as open only while its page is in front.
 
 ### Search, people and activity
 
