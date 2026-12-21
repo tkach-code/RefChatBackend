@@ -43,7 +43,7 @@ export const followerData = {
     avatarColor: '#ff9800',
     followersCount: 3,
     followingCount: 5,
-    profilePicture: 'http://localhost:4000/t/profile/605727cd646eb50e668a4e13.png'
+    profilePicture: 'http://localhost:3012/t/profile/605727cd646eb50e668a4e13.png'
   },
   followeeId: {
     username: 'Danny',
@@ -51,6 +51,6 @@ export const followerData = {
     avatarColor: '#ff9800',
     followersCount: 3,
     followingCount: 5,
-    profilePicture: 'http://localhost:4000/t/profile/605727cd646eb50e668a4e13.png'
+    profilePicture: 'http://localhost:3012/t/profile/605727cd646eb50e668a4e13.png'
   }
 };

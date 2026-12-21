@@ -12,7 +12,7 @@ describe('Avatar', () => {
   });
 
   it('falls back to the initial when the picture fails to load', () => {
-    const { container } = render(<Avatar username="mira" profilePicture="http://localhost:8000/media/t/x.png" />);
+    const { container } = render(<Avatar username="mira" profilePicture="http://localhost:3014/media/t/x.png" />);
     const image = container.querySelector('img')!;
     expect(image).toHaveAttribute('alt', '');
     fireEvent.error(image);

@@ -21,7 +21,7 @@ const ENV_FILE = 'api/.env';
 const ENV_PATH = path.join(ROOT, ENV_FILE);
 const SERVICE = 'openinary';
 const WAIT_MS = 30000;
-const DASHBOARD = 'http://localhost:4000';
+const DASHBOARD = 'http://localhost:3012';
 const ADMIN_LOGIN = 'admin@refchat.local / YH2xFchzgufv';
 const WARN_DAYS = 30;
 
@@ -201,7 +201,7 @@ async function main() {
     return 1;
   }
   const env = fs.readFileSync(ENV_PATH, 'utf8');
-  const apiUrl = (envValue(env, 'OPENINARY_URL') || 'http://localhost:4000/api').replace(/\/+$/, '');
+  const apiUrl = (envValue(env, 'OPENINARY_URL') || 'http://localhost:3012/api').replace(/\/+$/, '');
   const code = await (process.argv.includes('--renew') ? renew(env, apiUrl) : keep(env, apiUrl));
   return code === 0 ? applyRateLimit(env) : code;
 }

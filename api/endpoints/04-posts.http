@@ -1,4 +1,4 @@
-@baseUrl = http://localhost:5000
+@baseUrl = http://localhost:3013
 @urlPath = api/v1
 
 # Same dummy user as 02-auth.http. If you ran the password reset there, use qwerty2.

@@ -11,7 +11,7 @@ RefChatBackend App backend server is an interesting real-time social network app
 
 ## Web app
 
-`ui/` is the RefChat web app: feeds, notes with photos and videos, reactions and comments, profiles, following and blocking, chat, activity and settings, with live updates. It runs on http://localhost:3010 and sends every request to Kong on :8000.
+`ui/` is the RefChat web app: feeds, notes with photos and videos, reactions and comments, profiles, following and blocking, chat, activity and settings, with live updates. It runs on http://localhost:3010 and sends every request to Kong on :3014.
 
 ```bash
 make setup     # once: installs api/ and ui/, Playwright's Chromium, creates the .env files, starts the services
@@ -56,7 +56,7 @@ Or `make up` runs everything in Docker, the web app included. `make ui-check` ru
 - Redis ([https://redis.io/download/](https://redis.io/download/))
 - MongoDB ([https://www.mongodb.com/docs/manual/administration/install-community/](https://www.mongodb.com/docs/manual/administration/install-community/))
 - Typescript
-- Openinary for images and video [https://github.com/openinary/openinary](https://github.com/openinary/openinary) (started by `docker compose up -d`, with its web dashboard at http://localhost:4000, login `admin@refchat.local` / `YH2xFchzgufv`; `make openinary-key` puts its API key in `api/.env`)
+- Openinary for images and video [https://github.com/openinary/openinary](https://github.com/openinary/openinary) (started by `docker compose up -d`, with its web dashboard at http://localhost:3012, login `admin@refchat.local` / `YH2xFchzgufv`; `make openinary-key` puts its API key in `api/.env`)
 - Mailpit for email [https://mailpit.axllent.org/](https://mailpit.axllent.org/) (started by `docker compose up -d`)
 
 You'll need to copy the contents of `api/.env.development.example`, add to `api/.env` file and update with the necessary information (`make env` does the copy).
@@ -84,7 +84,7 @@ Make sure MongoDB and Redis are running: `docker compose up -d` (from the reposi
 ## End-to-end tests
 
 - `make e2e` (from the root) rebuilds and starts everything in Docker (`make up`), then sends real HTTP requests to every endpoint of the backend (`api/e2e`, TypeScript + Jest) and prints one line per endpoint: whether its tests passed, and whether `api/endpoints/*.http` has a request for it.
-- `make e2e-gateway` is a quick happy flow through the Kong gateway (`:8000`): two users, their posts, comments and reactions.
+- `make e2e-gateway` is a quick happy flow through the Kong gateway (`:3014`): two users, their posts, comments and reactions.
 - `make e2e-run` runs the suite against the backend that is already running; `make e2e-check` only compares the routes with the `.http` files. See [doc/09-testing.md §9.6](doc/09-testing.md#96-end-to-end-tests).
 
 ## API Endpoints
@@ -118,4 +118,4 @@ make dev       # the backend on the host, with tsx watch
 make ui-dev    # the web app on the host, on :3010
 ```
 
-Or run everything in Docker: `make up` starts the services, the backend as an `api` and a `worker` container, and the web app on :3010 (it builds the images; rerun it after code changes). It takes port 5000, so don't run `make dev` with it; `make app-down` removes the backend containers again.
+Or run everything in Docker: `make up` starts the services, the backend as an `api` and a `worker` container, and the web app on :3010 (it builds the images; rerun it after code changes). It takes port 3013, so don't run `make dev` with it; `make app-down` removes the backend containers again.

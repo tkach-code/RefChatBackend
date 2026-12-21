@@ -2,7 +2,7 @@ import { expect, test } from '../lib/fixtures';
 import { createPost, noteWith, postIdOf, unique } from '../lib/posts';
 import { PNG_DATA_URL } from '../lib/users';
 
-// Notes are created through the API (port 5000); the feeds are read through the UI and the gateway.
+// Notes are created through the API (port 3013); the feeds are read through the UI and the gateway.
 // Public notes reach every user, and other tests write at the same time, so each test looks for its
 // own text, never for a position or a count, and a test that writes many notes keeps them Private.
 
@@ -31,7 +31,7 @@ test('Photos shows image notes through the gateway, and the image opens full siz
   const note = noteWith(page, text);
   const open = note.getByRole('button', { name: `Photo shared by ${user.user.username}, open full size` });
   await expect(open).toBeVisible();
-  await expect(open.locator('img')).toHaveAttribute('src', /^http:\/\/localhost:8000\/media\/t\//);
+  await expect(open.locator('img')).toHaveAttribute('src', /^http:\/\/localhost:3014\/media\/t\//);
   await open.click();
   const viewer = page.getByRole('dialog', { name: `Photo shared by ${user.user.username}` });
   await expect(viewer).toBeVisible();

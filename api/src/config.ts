@@ -37,7 +37,7 @@ export class Config {
     this.REDIS_HOST = process.env.REDIS_HOST || '';
     // Openinary API used for uploads (the full image serves it under /api); the public URL is what
     // clients load media from: /t/ sits at the server's root, so the default drops the /api.
-    this.OPENINARY_URL = (process.env.OPENINARY_URL || 'http://localhost:4000/api').replace(/\/+$/, '');
+    this.OPENINARY_URL = (process.env.OPENINARY_URL || 'http://localhost:3012/api').replace(/\/+$/, '');
     this.OPENINARY_PUBLIC_URL = (process.env.OPENINARY_PUBLIC_URL || this.OPENINARY_URL.replace(/\/api$/, '')).replace(/\/+$/, '');
     this.OPENINARY_API_KEY = process.env.OPENINARY_API_KEY || '';
     this.SENDER_EMAIL = process.env.SENDER_EMAIL || 'no-reply@refchat.local';

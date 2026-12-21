@@ -82,7 +82,7 @@ describe('Create', () => {
 
 ## 9.5 Manual API testing
 
-Use the [`api/endpoints/*.http`](../api/endpoints) files with the VS Code REST Client extension or the JetBrains HTTP client. `@baseUrl = http://localhost:5000`, `@urlPath = api/v1`. Run `auth.http` → signin first so the session cookie is stored.
+Use the [`api/endpoints/*.http`](../api/endpoints) files with the VS Code REST Client extension or the JetBrains HTTP client. `@baseUrl = http://localhost:3013`, `@urlPath = api/v1`. Run `auth.http` → signin first so the session cookie is stored.
 
 To get realistic data, `npm run seeds:dev` creates 10 users through `POST {API_URL}/signup`. Set `API_URL` to include `/api/v1`, and keep the server running.
 
@@ -101,11 +101,11 @@ make e2e-check                              # routes vs api/endpoints/*.http (an
 - **Layout**: `tests/NN-<area>.e2e.ts`, one file per [`api/endpoints/NN-<area>.http`](../api/endpoints) and following the same steps, plus error cases (validation 400, ownership 403, missing 404, blocks). `lib/client.ts` is a client per user that keeps the session cookie; `lib/helpers.ts` creates users, posts and reads Mailpit; `fixtures/tiny.mp4` is the video the post tests upload.
 - **Independent files**: every file signs up its own users with random 8-character names (`e…`), so files run alone or in any order and never depend on earlier data. Each run leaves those users and their posts in the database; `make docker-clean` deletes all data.
 - **Asynchronous writes**: what a queue job writes (MongoDB, emails) is checked with `eventually(...)`, which retries for up to `E2E_EVENTUALLY_TIMEOUT_MS` (20 s).
-- **Target**: `E2E_BASE_URL` (default `http://localhost:5000`, the `api` container of `make up`). The suite also works against `npm run dev`, or through Kong (`http://localhost:8000`) except for the ops routes, which Kong doesn't proxy, and the auth rate limit (10 a minute), which the suite exceeds. Other settings: `E2E_MAILPIT_URL`, `E2E_MAILPIT_AUTH`; the ops Basic auth comes from `OPS_USERNAME` / `OPS_PASSWORD` in `api/.env`.
+- **Target**: `E2E_BASE_URL` (default `http://localhost:3013`, the `api` container of `make up`). The suite also works against `npm run dev`, or through Kong (`http://localhost:3014`) except for the ops routes, which Kong doesn't proxy, and the auth rate limit (10 a minute), which the suite exceeds. Other settings: `E2E_MAILPIT_URL`, `E2E_MAILPIT_AUTH`; the ops Basic auth comes from `OPS_USERNAME` / `OPS_PASSWORD` in `api/.env`.
 
 ### Gateway happy flow
 
-`make e2e-gateway` (`npm run e2e:gateway` in `api/`) runs [`e2e/gateway/happy-flow.gw.ts`](../api/e2e/gateway/happy-flow.gw.ts) alone, against the stack already running: one quick happy flow through the Kong gateway (`E2E_GATEWAY_URL`, default `http://localhost:8000`, [13-api-gateway.md](13-api-gateway.md)). Two users sign up and sign in, the profile picture loads through `/media`, each user writes a post, and comments on and reacts to the other's post; then the comments, reactions and feed are read back. Every response must carry Kong's rate-limit headers (10 a minute on the auth route, `GATEWAY_API_RATE_LIMIT` on the rest, read from `api/.env`), so a request that bypassed the gateway fails. It sends 19 requests, 4 of them to the auth route, which Kong limits to 10 a minute and 60 an hour per IP: run it at most twice a minute, or Kong answers 429. It writes no request log and has no endpoint report.
+`make e2e-gateway` (`npm run e2e:gateway` in `api/`) runs [`e2e/gateway/happy-flow.gw.ts`](../api/e2e/gateway/happy-flow.gw.ts) alone, against the stack already running: one quick happy flow through the Kong gateway (`E2E_GATEWAY_URL`, default `http://localhost:3014`, [13-api-gateway.md](13-api-gateway.md)). Two users sign up and sign in, the profile picture loads through `/media`, each user writes a post, and comments on and reacts to the other's post; then the comments, reactions and feed are read back. Every response must carry Kong's rate-limit headers (10 a minute on the auth route, `GATEWAY_API_RATE_LIMIT` on the rest, read from `api/.env`), so a request that bypassed the gateway fails. It sends 19 requests, 4 of them to the auth route, which Kong limits to 10 a minute and 60 an hour per IP: run it at most twice a minute, or Kong answers 429. It writes no request log and has no endpoint report.
 
 ### Endpoint report
 

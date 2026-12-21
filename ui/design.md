@@ -209,7 +209,7 @@ Stack (decided): Vite, React 19 and TypeScript (type-checked with TypeScript 7, 
 
 Connecting to the backend:
 
-- The UI is served on its own origin, `http://localhost:3010` (the backend's `CLIENT_URL`), and the browser sends every API and Socket.IO request to the Kong gateway, the single entry point: one setting, `VITE_GATEWAY_URL` (default `http://localhost:8000`), base path `/api/v1`. Never call the API on port 5000 from the UI; only the e2e global setup does, to create test users without the gateway's sign-up rate limit. Only `/api/v1`, `/health`, `/socket.io/` and `/media/t/` are reachable through it.
+- The UI is served on its own origin, `http://localhost:3010` (the backend's `CLIENT_URL`), and the browser sends every API and Socket.IO request to the Kong gateway, the single entry point: one setting, `VITE_GATEWAY_URL` (default `http://localhost:3014`), base path `/api/v1`. Never call the API on port 3013 from the UI; only the e2e global setup does, to create test users without the gateway's sign-up rate limit. Only `/api/v1`, `/health`, `/socket.io/` and `/media/t/` are reachable through it.
 - Authentication is the `session` cookie: send every request with credentials (`credentials: 'include'`). The UI's origin must equal the backend's `CLIENT_URL` for CORS. In development the cookie is `SameSite=Lax` over HTTP; elsewhere it is `SameSite=None; Secure`, so it needs HTTPS.
 - Socket.IO connects through the gateway with `withCredentials: true` (the same cookie authenticates it), emits `setup` once connected, and reconnects automatically. Rejoin state after a reconnect by refetching the open screen.
 - Errors come as `{ message, statusCode, status }`; show `message` where it is user-facing.

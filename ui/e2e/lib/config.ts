@@ -6,14 +6,14 @@ const url = (value: string | undefined, fallback: string): string => (value || f
 export const UI_URL: string = url(process.env.E2E_UI_URL, 'http://localhost:3010');
 
 /** The Kong gateway the web app talks to. The tests only check that it answers. */
-export const GATEWAY_URL: string = url(process.env.E2E_GATEWAY_URL, 'http://localhost:8000');
+export const GATEWAY_URL: string = url(process.env.E2E_GATEWAY_URL, 'http://localhost:3014');
 
 /**
  * The API itself, without the gateway: only the test setup calls it, to create users, because Kong lets
  * through 10 sign-ups and sign-ins a minute per IP. Its session cookie belongs to `localhost`, whatever the
  * port, so the browser sends it to the gateway too.
  */
-export const API_URL: string = url(process.env.E2E_API_URL, 'http://localhost:5000');
+export const API_URL: string = url(process.env.E2E_API_URL, 'http://localhost:3013');
 export const API_PREFIX = '/api/v1';
 
 /** Mailpit's API, where the tests read the password-reset emails. */

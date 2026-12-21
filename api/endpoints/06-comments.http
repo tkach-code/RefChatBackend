@@ -1,4 +1,4 @@
-@baseUrl = http://localhost:5000
+@baseUrl = http://localhost:3013
 @urlPath = api/v1
 
 # User A owns the post (from 02-auth.http), user B comments on it (the second user at the end of 02-auth.http).

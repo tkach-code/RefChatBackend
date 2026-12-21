@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import type { TestUser } from './users';
 
-/** Sends a message through the API (port 5000), starting a conversation. */
+/** Sends a message through the API (port 3013), starting a conversation. */
 export async function sendMessage(from: TestUser, to: TestUser, body: string): Promise<void> {
   const response = await from.api.post('chat/message', {
     data: {

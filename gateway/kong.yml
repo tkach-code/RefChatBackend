@@ -2,7 +2,7 @@
 # API and Openinary's public media. See doc/13-api-gateway.md.
 #
 # {{API_URL}} and {{CLIENT_URL}} are filled in when the container starts (docker-compose.yml). The API
-# is GATEWAY_API_URL from api/.env, or else the api container when it runs, or else port 5000 of the host;
+# is GATEWAY_API_URL from api/.env, or else the api container when it runs, or else port 3013 of the host;
 # CLIENT_URL comes from api/.env. Check the file with `make gateway-check`; Kong refuses to start
 # with an invalid one.
 #
@@ -91,7 +91,7 @@ services:
               - 'Access-Control-Allow-Credentials:true'
 
   # Openinary's public delivery path only (GET /t/<path>): uploads and its admin API stay unreachable.
-  # OPENINARY_PUBLIC_URL=http://localhost:8000/media makes the API hand out these URLs.
+  # OPENINARY_PUBLIC_URL=http://localhost:3014/media makes the API hand out these URLs.
   - name: openinary-media
     url: http://openinary:3000/t
     routes:

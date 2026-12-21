@@ -25,7 +25,7 @@ import { socketAuth } from '@socket/auth';
 import { parseQueryString } from '@global/helpers/query-parser';
 import { requestId } from '@global/helpers/request-id';
 
-const SERVER_PORT = 5000;
+const SERVER_PORT = 3013;
 const log: Logger = config.createLogger('server');
 
 export class ChatServer {

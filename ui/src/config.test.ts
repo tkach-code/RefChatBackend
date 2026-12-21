@@ -7,8 +7,8 @@ describe('gatewayUrlFrom', () => {
   });
 
   it('falls back to the local gateway when the setting is missing or empty', () => {
-    expect(gatewayUrlFrom(undefined)).toBe('http://localhost:8000');
-    expect(gatewayUrlFrom('  ')).toBe('http://localhost:8000');
+    expect(gatewayUrlFrom(undefined)).toBe('http://localhost:3014');
+    expect(gatewayUrlFrom('  ')).toBe('http://localhost:3014');
   });
 });
 

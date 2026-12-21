@@ -18,13 +18,13 @@
 #   Mailpit          web UI and API at http://localhost:8025 (SMTP on 1025 stays open)
 #   Mongo Express    http://localhost:8081
 #   Redis Commander  http://localhost:8082
-#   Openinary        dashboard at http://localhost:4000, login admin@refchat.local / YH2xFchzgufv
+#   Openinary        dashboard at http://localhost:3012, login admin@refchat.local / YH2xFchzgufv
 # The app uses Openinary's API with the API key Openinary prints on first start (`make openinary-key`).
 #
-# Kong gateway (public entry point, doc/13-api-gateway.md): http://localhost:8000 proxies the API
+# Kong gateway (public entry point, doc/13-api-gateway.md): http://localhost:3014 proxies the API
 # and Openinary's public media under /media. It picks the API when it starts: the api container
-# when it runs (make app-up), otherwise port 5000 of the host (npm run dev). Admin API on
-# http://localhost:8001 and metrics on http://localhost:8100/metrics, both local only.
+# when it runs (make app-up), otherwise port 3013 of the host (npm run dev). Admin API on
+# http://localhost:3015 and metrics on http://localhost:8100/metrics, both local only.
 #
 # The backend's settings are in api/.env. Compose fills ${...} values (GATEWAY_API_URL, CLIENT_URL,
 # OPS_PASSWORD, ...) from it only when given `--env-file api/.env`, as the make targets do; plain
@@ -34,8 +34,8 @@
 #   DATABASE_URL=mongodb://admin:YH2xFchzgufv@localhost:27017/chat-backend?authSource=admin
 #   REDIS_HOST=redis://admin:YH2xFchzgufv@localhost:6379
 #   SMTP_HOST=localhost  SMTP_PORT=1025   (inbox UI: http://localhost:8025)
-#   OPENINARY_URL=http://localhost:4000/api  OPENINARY_API_KEY=<from `make openinary-key`>
-#   OPENINARY_PUBLIC_URL=http://localhost:8000/media   (media through the gateway)
+#   OPENINARY_URL=http://localhost:3012/api  OPENINARY_API_KEY=<from `make openinary-key`>
+#   OPENINARY_PUBLIC_URL=http://localhost:3014/media   (media through the gateway)
 
 name: refchat
 
@@ -48,7 +48,7 @@ x-backend-environment: &backend-environment
   SMTP_PORT: 1025
   OPENINARY_URL: http://openinary:3000/api
   # What browsers load media from: never the container address above.
-  OPENINARY_PUBLIC_URL: ${OPENINARY_PUBLIC_URL:-http://localhost:8000/media}
+  OPENINARY_PUBLIC_URL: ${OPENINARY_PUBLIC_URL:-http://localhost:3014/media}
 
 x-backend-depends-on: &backend-depends-on
   mongodb:
@@ -131,9 +131,9 @@ services:
     volumes:
       - ./.data/mailpit:/data
 
-  # Image and video storage (replaces Cloudinary). Dashboard: http://localhost:4000 (media browser,
-  # API keys, queue). Uploads: POST http://localhost:4000/api/upload; files are served at
-  # http://localhost:4000/t/<path>. On its very first start it prints an API key once:
+  # Image and video storage (replaces Cloudinary). Dashboard: http://localhost:3012 (media browser,
+  # API keys, queue). Uploads: POST http://localhost:3012/api/upload; files are served at
+  # http://localhost:3012/t/<path>. On its very first start it prints an API key once:
   # `make openinary-key` copies it into api/.env as OPENINARY_API_KEY, `make openinary-key-renew` replaces it.
   openinary:
     # The full image: web dashboard at the root, the API under /api, public media under /t.
@@ -141,10 +141,10 @@ services:
     container_name: refchat-openinary
     restart: unless-stopped
     ports:
-      - '127.0.0.1:4000:3000' # dashboard and API, from this machine only
+      - '127.0.0.1:3012:3000' # dashboard and API, from this machine only
     environment:
       # Dashboard address as browsers open it (sign-in cookies and CORS)
-      BETTER_AUTH_URL: http://localhost:4000
+      BETTER_AUTH_URL: http://localhost:3012
       # First start only (empty database): create the admin account and an API key, and print the
       # key once in the log, where `make openinary-key` finds it. Ignored once any account exists.
       OPENINARY_ADMIN_EMAIL: admin@refchat.local
@@ -173,8 +173,8 @@ services:
     container_name: refchat-kong
     restart: unless-stopped
     ports:
-      - '8000:8000' # proxy: the public entry point
-      - '127.0.0.1:8001:8001' # Admin API (read-only in DB-less mode, but POST /config replaces the config)
+      - '3014:3014' # proxy: the public entry point
+      - '127.0.0.1:3015:3015' # Admin API (read-only in DB-less mode, but POST /config replaces the config)
       - '127.0.0.1:8100:8100' # status API: /status and Prometheus /metrics
     extra_hosts:
       - 'host.docker.internal:host-gateway' # the API on the host (Linux needs this mapping)
@@ -186,8 +186,8 @@ services:
     environment:
       KONG_DATABASE: 'off'
       KONG_DECLARATIVE_CONFIG: /tmp/kong.yml
-      KONG_PROXY_LISTEN: 0.0.0.0:8000
-      KONG_ADMIN_LISTEN: 0.0.0.0:8001
+      KONG_PROXY_LISTEN: 0.0.0.0:3014
+      KONG_ADMIN_LISTEN: 0.0.0.0:3015
       KONG_STATUS_LISTEN: 0.0.0.0:8100
       KONG_ADMIN_GUI_LISTEN: 'off'
       # No Server/Via headers naming Kong and its version, and no latency headers.
@@ -202,7 +202,7 @@ services:
       # Re-resolve hostnames every 5 s, so a recreated api container (new IP) is found again.
       KONG_DNS_VALID_TTL: 5
       # Filled into gateway/kong.yml at start. GATEWAY_API_URL in api/.env fixes the API's address;
-      # empty, the entrypoint picks the api container when it runs, else port 5000 of the host.
+      # empty, the entrypoint picks the api container when it runs, else port 3013 of the host.
       REFCHAT_API_URL: ${GATEWAY_API_URL:-}
       REFCHAT_CLIENT_URL: ${CLIENT_URL:-http://localhost:3010}
       # Requests a minute per IP on the API's routes (all but auth, Socket.IO and media).
@@ -220,7 +220,7 @@ services:
         if [ -z "$$api_url" ]; then
           # Docker's DNS answers at once for a running container; a missing name goes on to the outside
           # resolvers and can take 15 s or more, hence the timeout.
-          if timeout 2 getent hosts api > /dev/null; then api_url=http://api:5000; else api_url=http://host.docker.internal:5000; fi
+          if timeout 2 getent hosts api > /dev/null; then api_url=http://api:3013; else api_url=http://host.docker.internal:3013; fi
         fi
         echo "gateway: the API is at $$api_url"
         case "$$REFCHAT_API_RATE_LIMIT" in ''|*[!0-9]*) echo "gateway: GATEWAY_API_RATE_LIMIT must be a whole number" >&2; exit 1;; esac
@@ -238,7 +238,7 @@ services:
 
   # The backend (API, Socket.IO and the queue workers) built from ./api/Dockerfile: start it with
   # `make app-up`. It takes api/.env, with the service addresses switched to the containers. Kong reaches
-  # it over the compose network; port 5000 is published on localhost only, for the ops pages
+  # it over the compose network; port 3013 is published on localhost only, for the ops pages
   # (/queues, /metrics) and the seeder, so `npm run dev` can't run at the same time.
   api:
     build: ./api
@@ -248,7 +248,7 @@ services:
     init: true # forwards signals and reaps child processes
     restart: unless-stopped
     ports:
-      - '127.0.0.1:5000:5000'
+      - '127.0.0.1:3013:3013'
     env_file: api/.env
     environment:
       <<: *backend-environment
@@ -257,7 +257,7 @@ services:
       RUN_WORKERS: ${API_RUN_WORKERS:-${RUN_WORKERS:-true}}
     depends_on: *backend-depends-on
     healthcheck:
-      test: ['CMD', 'node', '-e', "fetch('http://localhost:5000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      test: ['CMD', 'node', '-e', "fetch('http://localhost:3013/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -279,14 +279,14 @@ services:
     depends_on: *backend-depends-on
 
   # The web app (./ui): its Vite build served by nginx on :3010, the backend's CLIENT_URL. The browser
-  # sends every API and Socket.IO request to Kong (:8000); VITE_GATEWAY_URL (ui/.env, read by compose with
+  # sends every API and Socket.IO request to Kong (:3014); VITE_GATEWAY_URL (ui/.env, read by compose with
   # `--env-file ui/.env` as the make targets pass it) is fixed in the image at build time. Profile ui,
   # started by `make up` or `make ui-up`; it takes :3010, so `npm run dev` in ui/ can't run at the same time.
   ui:
     build:
       context: ./ui
       args:
-        VITE_GATEWAY_URL: ${VITE_GATEWAY_URL:-http://localhost:8000}
+        VITE_GATEWAY_URL: ${VITE_GATEWAY_URL:-http://localhost:3014}
     image: refchat-ui:local
     container_name: refchat-ui
     profiles: ['ui']
@@ -348,7 +348,7 @@ services:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./.data/prometheus:/prometheus
     # Writes the ops credentials for the API scrape, then keeps /tmp/api-target.json pointing at the API
-    # that runs: the api container, else port 5000 of the host. Both answer when the container runs (its
+    # that runs: the api container, else port 3013 of the host. Both answer when the container runs (its
     # port is published on the host), so scraping both would count every request twice.
     entrypoint:
       - /bin/sh
@@ -358,7 +358,7 @@ services:
         printf '%s' "$$OPS_USERNAME" > /tmp/ops-username
         printf '%s' "$$OPS_PASSWORD" > /tmp/ops-password
         pick_api() {
-          if timeout 3 wget -q -T 2 -O /dev/null http://api:5000/health 2> /dev/null; then target=api:5000; else target=host.docker.internal:5000; fi
+          if timeout 3 wget -q -T 2 -O /dev/null http://api:3013/health 2> /dev/null; then target=api:3013; else target=host.docker.internal:3013; fi
           if [ "$$target" != "$$current" ]; then
             printf '[{"targets": ["%s"]}]\n' "$$target" > /tmp/api-target.json.new
             mv /tmp/api-target.json.new /tmp/api-target.json

@@ -54,7 +54,7 @@ openinary-key-renew: ## Create a new Openinary API key (they expire after a year
 ##@ Run
 
 .PHONY: dev
-dev: ## Start the dev server with tsx watch (port 5000)
+dev: ## Start the dev server with tsx watch (port 3013)
 	$(NPM) run dev
 
 .PHONY: dev-worker
@@ -119,7 +119,7 @@ format-check: ## Check formatting with prettier
 .PHONY: check
 check: lint format-check typecheck test ui-check ## Lint, format check, type check and tests, for api/ and ui/
 
-##@ Web app (ui/: React + TypeScript, talks to the backend through Kong at :8000)
+##@ Web app (ui/: React + TypeScript, talks to the backend through Kong at :3014)
 
 .PHONY: ui-install
 ui-install: ## Install the web app's npm dependencies (in ui/)
@@ -170,11 +170,11 @@ ui-check: ui-lint ui-format-check ui-typecheck ui-test ## Lint, format check, ty
 e2e: up e2e-run ## Rebuild and start everything in Docker (make up), then run the e2e suite and its endpoint report
 
 .PHONY: e2e-run
-e2e-run: ## Run the e2e suite against the running backend (E2E_BASE_URL, default :5000) [FILE=api/e2e/tests/04 T="name"]
+e2e-run: ## Run the e2e suite against the running backend (E2E_BASE_URL, default :3013) [FILE=api/e2e/tests/04 T="name"]
 	$(NPM) run e2e -- $(FILE) $(if $(T),-t "$(T)",)
 
 .PHONY: e2e-gateway
-e2e-gateway: ## Quick happy flow through the Kong gateway (:8000): 2 users, posts, comments, reactions (max 2 runs a minute)
+e2e-gateway: ## Quick happy flow through the Kong gateway (:3014): 2 users, posts, comments, reactions (max 2 runs a minute)
 	$(NPM) run e2e:gateway
 
 .PHONY: e2e-check
@@ -184,10 +184,10 @@ e2e-check: ## Check every API route against api/endpoints/*.http and the last e2
 ##@ Docker services (MongoDB, Redis, Mailpit, Openinary, Kong)
 
 .PHONY: up
-up: up-deps openinary-key app-up-split ui-up ## Start everything in Docker: the services, Kong (:8000), the backend as api + worker containers, the web app (:3010)
+up: up-deps openinary-key app-up-split ui-up ## Start everything in Docker: the services, Kong (:3014), the backend as api + worker containers, the web app (:3010)
 
 .PHONY: up-deps
-up-deps: ## Start only MongoDB, Redis, Mailpit, Openinary and Kong (:8000), for `make dev` on the host
+up-deps: ## Start only MongoDB, Redis, Mailpit, Openinary and Kong (:3014), for `make dev` on the host
 	$(COMPOSE) up -d --wait
 
 .PHONY: up-tools
@@ -233,10 +233,10 @@ monitoring-down: ## Remove the Prometheus and Grafana containers (their data sta
 monitoring-logs: ## Follow Prometheus and Grafana logs
 	$(COMPOSE) --profile monitoring logs -f prometheus grafana
 
-##@ Backend in Docker (instead of npm run dev; both use port 5000; `make up` = app-up-split)
+##@ Backend in Docker (instead of npm run dev; both use port 3013; `make up` = app-up-split)
 
 .PHONY: app-up
-app-up: ## Build the backend image and start it with all services; Kong (:8000) then proxies to it
+app-up: ## Build the backend image and start it with all services; Kong (:3014) then proxies to it
 	$(COMPOSE) --profile app up -d --build
 	$(COMPOSE) --profile workers rm --stop --force worker
 	$(COMPOSE) restart kong

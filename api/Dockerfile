@@ -21,7 +21,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean --force
 COPY --from=build /app/build ./build
 USER node
-EXPOSE 5000
+EXPOSE 3013
 # One process: Docker restarts it (the API exits on purpose when Redis loses the cache, so that its
 # restart rebuilds it). Logs are bunyan JSON on stdout.
 CMD ["node", "build/src/app.js"]

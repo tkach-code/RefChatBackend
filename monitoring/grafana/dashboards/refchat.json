@@ -126,7 +126,7 @@
     {
       "id": 1,
       "type": "row",
-      "title": "Gateway: overview (every request through Kong, http://localhost:8000)",
+      "title": "Gateway: overview (every request through Kong, http://localhost:3014)",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -5090,7 +5090,7 @@
       "id": 66,
       "type": "table",
       "title": "Targets",
-      "description": "What Prometheus scrapes (monitoring/prometheus.yml). The API target is the api container when it runs, else port 5000 of the host.",
+      "description": "What Prometheus scrapes (monitoring/prometheus.yml). The API target is the api container when it runs, else port 3013 of the host.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"

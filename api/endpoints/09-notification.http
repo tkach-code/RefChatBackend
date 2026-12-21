@@ -1,4 +1,4 @@
-@baseUrl = http://localhost:5000
+@baseUrl = http://localhost:3013
 @urlPath = api/v1
 
 # User A's notifications. They are created when user B reacts (05), comments (06) or follows (07),

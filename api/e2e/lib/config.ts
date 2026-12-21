@@ -17,10 +17,10 @@ const apiEnv: Record<string, string> = fs.existsSync(path.join(API_DIR, '.env'))
   : {};
 
 /**
- * The backend under test. Defaults to the api container's published port (make up). Kong (:8000) works
+ * The backend under test. Defaults to the api container's published port (make up). Kong (:3014) works
  * too, but its rate limit of 10 auth requests a minute is far below what the suite sends.
  */
-export const BASE_URL: string = (process.env.E2E_BASE_URL ?? 'http://localhost:5000').replace(/\/+$/, '');
+export const BASE_URL: string = (process.env.E2E_BASE_URL ?? 'http://localhost:3013').replace(/\/+$/, '');
 export const API_PREFIX = '/api/v1';
 
 /** Mailpit's API, where the suite reads the password-reset emails. */
@@ -37,4 +37,4 @@ export const OPS_PASSWORD: string = process.env.OPS_PASSWORD ?? apiEnv.OPS_PASSW
 export const EVENTUALLY_TIMEOUT_MS: number = Number(process.env.E2E_EVENTUALLY_TIMEOUT_MS ?? 20000);
 
 /** The Kong gateway, for the gateway suite (jest.gateway.config.ts). */
-export const GATEWAY_URL: string = (process.env.E2E_GATEWAY_URL ?? 'http://localhost:8000').replace(/\/+$/, '');
+export const GATEWAY_URL: string = (process.env.E2E_GATEWAY_URL ?? 'http://localhost:3014').replace(/\/+$/, '');

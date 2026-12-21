@@ -14,15 +14,15 @@ Loaded by `dotenv` in [`api/src/config.ts`](../api/src/config.ts) into the `conf
 | `SECRET_KEY_ONE`, `SECRET_KEY_TWO` | cookie-session signing keys | **required** |
 | `CLIENT_URL` | CORS origin (HTTP + Socket.IO), reset-password link | **required** |
 | `REDIS_HOST` | Redis URL (`redis://[user:password@]host:6379`) for cache, BullMQ and the Socket.IO adapter. Locally `redis://admin:YH2xFchzgufv@localhost:6379` | **required** |
-| `OPENINARY_URL` | Openinary API the server uploads to (the full image serves it under `/api`) | `http://localhost:4000/api` |
-| `OPENINARY_PUBLIC_URL` | Base URL clients load media from (`{base}/t/{path}`), when it differs from Openinary's own address. Locally `http://localhost:8000/media`: through the Kong gateway | `OPENINARY_URL` without `/api` |
+| `OPENINARY_URL` | Openinary API the server uploads to (the full image serves it under `/api`) | `http://localhost:3012/api` |
+| `OPENINARY_PUBLIC_URL` | Base URL clients load media from (`{base}/t/{path}`), when it differs from Openinary's own address. Locally `http://localhost:3014/media`: through the Kong gateway | `OPENINARY_URL` without `/api` |
 | `OPENINARY_API_KEY` | Openinary API key (`make openinary-key` fills it in locally, `make openinary-key-renew` replaces it; [08-email-and-media.md](08-email-and-media.md#getting-an-api-key)); empty → startup warning, uploads fail with 503 | `''` |
 | `SENDER_EMAIL` | From address | `no-reply@refchat.local` |
 | `SMTP_HOST`, `SMTP_PORT` | Mailpit SMTP server (all environments) | `localhost`, `1025` |
 | `OPS_USERNAME`, `OPS_PASSWORD` | HTTP Basic auth for `/queues`, `/metrics` and `/env`. With no password those pages are open in development and return 404 elsewhere | `admin`, `''` |
 | `RUN_WORKERS` | `false`: the API process only enqueues jobs, and [`api/src/worker.ts`](../api/src/worker.ts) (`dev:worker` / `start:worker`) runs them. Anything else: the API runs the workers too | `true` |
 | `REDIS_PERSISTENCE_CHECK` | `require`: refuse to start when Redis has neither AOF nor RDB snapshots on, or evicts keys ([04-redis-cache.md §4.5](04-redis-cache.md#45-consistency-model)). `warn`: log it and start, for a Redis that persists in a way the check can't see | `warn` when `NODE_ENV=development`, else `require` |
-| `GATEWAY_API_URL` | Where the Kong gateway reaches the API. Read by docker compose, not by the API ([13-api-gateway.md](13-api-gateway.md#132-routes)) | the `api` container when it runs, else `http://host.docker.internal:5000` |
+| `GATEWAY_API_URL` | Where the Kong gateway reaches the API. Read by docker compose, not by the API ([13-api-gateway.md](13-api-gateway.md#132-routes)) | the `api` container when it runs, else `http://host.docker.internal:3013` |
 | `GATEWAY_API_RATE_LIMIT` | Requests a minute per IP that Kong allows on the API's routes (not auth, Socket.IO or media). Read by docker compose, not by the API ([13-api-gateway.md](13-api-gateway.md#132-routes)) | `300` (`api/.env` sets `1200` for local development) |
 | `OPENINARY_API_KEY_RATE_LIMIT` | Requests a minute each Openinary API key allows (Openinary's default is 100). Written to Openinary's database by `make openinary-key`, not read by the API ([08-email-and-media.md](08-email-and-media.md#getting-an-api-key)); `api/.env` sets 1000 for the e2e suites | `''` (leave the keys as they are) |
 | `API_URL` | Used only by [`seeds.ts`](../api/src/seeds.ts) | — |
@@ -35,25 +35,25 @@ To add a variable: add a property and a constructor assignment in `Config` (and 
 
 Prerequisites: Node 26 (`api/.nvmrc`) and Docker.
 
-Every local service uses the test login `admin` / `YH2xFchzgufv`: the MongoDB root user, the Redis `admin` ACL user (the default user takes the same password), and the Mailpit, Mongo Express and Redis Commander web UIs. The Openinary dashboard (http://localhost:4000) takes `admin@refchat.local` / `YH2xFchzgufv`; the app uses the API key from `make openinary-key`.
+Every local service uses the test login `admin` / `YH2xFchzgufv`: the MongoDB root user, the Redis `admin` ACL user (the default user takes the same password), and the Mailpit, Mongo Express and Redis Commander web UIs. The Openinary dashboard (http://localhost:3012) takes `admin@refchat.local` / `YH2xFchzgufv`; the app uses the API key from `make openinary-key`.
 
 ```bash
-docker compose up -d                  # MongoDB 9 :27017, Redis 8 :6379, Mailpit SMTP :1025 / UI :8025, Openinary dashboard + API :4000,
-                                      # Kong gateway :8000 (admin :8001 and metrics :8100, local only)
+docker compose up -d                  # MongoDB 9 :27017, Redis 8 :6379, Mailpit SMTP :1025 / UI :8025, Openinary dashboard + API :3012,
+                                      # Kong gateway :3014 (admin :3015 and metrics :8100, local only)
                                       # --profile tools adds Mongo Express :8081 and Redis Commander :8082
 cp api/.env.development.example api/.env   # fill in values; NODE_ENV=development
 node tools/openinary-key.js           # = make openinary-key: keeps a working Openinary API key in api/.env
 cd api                                # the backend's npm project
 npm install
-npm run dev                           # tsx watch, logs piped through bunyan, port 5000
+npm run dev                           # tsx watch, logs piped through bunyan, port 3013
 ```
 
 The backend is the npm project in `api/` and the web app the one in `ui/` ([14-ui-app.md](14-ui-app.md): `make ui-dev` on :3010, or the `ui` container with `make up`); run their `npm` commands there, or use the `make` targets from the repository root. Docker Compose, the `Makefile`, `gateway/`, `monitoring/` and `doc/` stay at the root. `docker compose` itself reads `api/.env` for its `${...}` values (such as `GATEWAY_API_URL` and `OPS_PASSWORD`) only with `--env-file api/.env`, which the `make` targets pass.
 
 - With `NODE_ENV=development` the session cookie is `SameSite=Lax` and not `Secure`, so plain HTTP works; nothing needs editing in [`setupServer.ts`](../api/src/setupServer.ts).
 - The npm scripts and `make` targets work from bash on Linux/macOS and from PowerShell, cmd or Git Bash on Windows (GNU Make must be installed on Windows, e.g. `choco install make`).
-- Clients use the Kong gateway at `http://localhost:8000` ([13-api-gateway.md](13-api-gateway.md)); the API also answers directly on port 5000, without the gateway's limits. `make gateway-check` validates [`gateway/kong.yml`](../gateway/kong.yml), `make gateway-reload` loads it.
-- Useful tools: Bull Board at `/queues`, Prometheus metrics at `/metrics` (both on port 5000 only, not through the gateway), redis-commander, MongoDB Compass.
+- Clients use the Kong gateway at `http://localhost:3014` ([13-api-gateway.md](13-api-gateway.md)); the API also answers directly on port 3013, without the gateway's limits. `make gateway-check` validates [`gateway/kong.yml`](../gateway/kong.yml), `make gateway-reload` loads it.
+- Useful tools: Bull Board at `/queues`, Prometheus metrics at `/metrics` (both on port 3013 only, not through the gateway), redis-commander, MongoDB Compass.
 
 ### Running the backend in Docker
 
@@ -61,7 +61,7 @@ Instead of `npm run dev`, the backend can run in a container: `make app-up` buil
 
 | Command | Does |
 |---|---|
-| `make app-up` | Build the image, start the backend and every service, and restart Kong so it proxies to the container. Clients use `http://localhost:8000`; `http://localhost:5000` reaches the container directly, from this machine only |
+| `make app-up` | Build the image, start the backend and every service, and restart Kong so it proxies to the container. Clients use `http://localhost:3014`; `http://localhost:3013` reaches the container directly, from this machine only |
 | `make up` / `make app-up-split` | Like `make app-up`, but the queue workers run in a `worker` container of their own (compose profile `workers`, `node build/src/worker.js`, same image) and the API container only enqueues jobs. `make up-deps` starts the services without the backend, for `npm run dev` |
 | `make app-logs` | Follow the backend's logs (bunyan JSON), the worker's included |
 | `make app-restart` | Recreate the container without rebuilding, so it reads `api/.env` again (after `make openinary-key`, for example) |
@@ -69,8 +69,8 @@ Instead of `npm run dev`, the backend can run in a container: `make app-up` buil
 | `make app-down` | Stop and remove the backend containers (api and worker), and restart Kong so it goes back to the API on the host; the other services keep running |
 
 - The container reads `api/.env`, but compose sets the service addresses to the containers: `DATABASE_URL` (`mongodb:27017`, database `chat-backend`), `REDIS_HOST` (`redis:6379`), `SMTP_HOST`/`SMTP_PORT` (`mailpit:1025`) and `OPENINARY_URL` (`http://openinary:3000/api`). `OPENINARY_PUBLIC_URL` stays what browsers can reach.
-- Kong reaches the container directly over the compose network (`http://api:5000`). `make app-up` and `make app-down` restart Kong, which picks the container when it runs and the API on the host (`npm run dev`) otherwise. Removing the container another way (`docker compose stop api`) leaves Kong answering 502 until `make gateway-reload`.
-- Port 5000 is published on `127.0.0.1` only, for the ops pages (`/queues`, `/metrics`) and the seeder. It is the port `npm run dev` uses, so run one or the other.
+- Kong reaches the container directly over the compose network (`http://api:3013`). `make app-up` and `make app-down` restart Kong, which picks the container when it runs and the API on the host (`npm run dev`) otherwise. Removing the container another way (`docker compose stop api`) leaves Kong answering 502 until `make gateway-reload`.
+- Port 3013 is published on `127.0.0.1` only, for the ops pages (`/queues`, `/metrics`) and the seeder. It is the port `npm run dev` uses, so run one or the other.
 - On fresh data, Openinary prints a new API key, once. `make up` saves it into `api/.env` before it starts the backend (it waits for the services to be healthy, then runs `make openinary-key`, which keeps a key in `api/.env` that still works). After `make app-up`, run `make openinary-key`, then `make app-restart`.
 - **Split mode** (`make app-up-split`):
   - It runs the API container with `RUN_WORKERS=false`: compose takes the API's `RUN_WORKERS` from `API_RUN_WORKERS`, which the target sets, else from `api/.env`.
@@ -78,7 +78,7 @@ Instead of `npm run dev`, the backend can run in a container: `make app-up` buil
   - Jobs notify users through the Socket.IO Redis emitter, the path a deployment with separate workers uses ([05-queues-and-workers.md §5.5](05-queues-and-workers.md#55-notification-fan-out-from-workers)). Use it to check that path locally.
   - More workers: `npm --prefix api exec -- cross-env API_RUN_WORKERS=false docker compose --env-file api/.env --profile app --profile workers up -d --no-deps --scale worker=3 worker`.
 - Code changes need `make app-up` again, which rebuilds the image. There is no watch mode: use `npm run dev` while coding.
-- The image installs packages without install scripts, so `canvas` has no native binary there and the seeder doesn't run in it. `make seed` on the host works against the container (`API_URL=http://localhost:5000/api/v1`).
+- The image installs packages without install scripts, so `canvas` has no native binary there and the seeder doesn't run in it. `make seed` on the host works against the container (`API_URL=http://localhost:3013/api/v1`).
 - `make down`, `make ps` and `make logs` cover the backend containers too.
 
 ### Scripts
@@ -132,12 +132,12 @@ scrape_configs:
   - job_name: refchat-api
     basic_auth: { username: admin, password: <OPS_PASSWORD> }
     static_configs:
-      - targets: ['api-host:5000']
+      - targets: ['api-host:3013']
 ```
 
 - **Default Node.js metrics**: CPU, memory, event-loop lag, GC, handles (`process_*`, `nodejs_*`).
 - **`http_request_duration_seconds`** (histogram), labelled `method`, `route` and `status_code`. `route` is the route pattern (`/api/v1/post/comments/:postId`), so ids don't create a time series each. A request that reaches no route has `route="unmatched"`: unknown paths (404) and requests that `authMiddleware.verifyUser` rejects before the route (401). Requests for `/metrics` itself are not timed.
-- Every series has `app_instance`, pm2's `NODE_APP_INSTANCE`. Each process counts only its own requests, and under pm2 cluster mode all of them share port 5000, so a scrape reaches whichever process pm2 picks. Because `app_instance` keeps each process's series apart, `sum(rate(http_request_duration_seconds_count[5m]))` still adds up correctly, but each process is sampled only every few scrapes. For exact per-scrape figures, give each process its own metrics port.
+- Every series has `app_instance`, pm2's `NODE_APP_INSTANCE`. Each process counts only its own requests, and under pm2 cluster mode all of them share port 3013, so a scrape reaches whichever process pm2 picks. Because `app_instance` keeps each process's series apart, `sum(rate(http_request_duration_seconds_count[5m]))` still adds up correctly, but each process is sampled only every few scrapes. For exact per-scrape figures, give each process its own metrics port.
 - Worker processes (`api/src/worker.ts`) serve no metrics; Bull Board at `/queues` shows the queues.
 
 swagger-stats and its `/api-monitoring` UI were removed on 2026-12-20 (unmaintained since 2023, and the source of both high `npm audit` findings).
@@ -157,7 +157,7 @@ Both ports are bound to localhost. `make monitoring-down` removes the containers
 
 - `kong`: Kong's `prometheus` plugin at `kong:8100/metrics` ([13-api-gateway.md §13.4](13-api-gateway.md#134-request-ids-logs-and-metrics)).
 - `refchat-api`: the API's `/metrics`, with `OPS_USERNAME` / `OPS_PASSWORD` from `api/.env`.
-  - It scrapes the `api` container when it runs, and otherwise port 5000 of the host (`npm run dev`).
+  - It scrapes the `api` container when it runs, and otherwise port 3013 of the host (`npm run dev`).
   - It doesn't scrape both, because both reach the same process when the container runs, and every request would count twice.
   - The container's entrypoint checks the `api` container's `/health` every 15 s and rewrites the target file when the answer changes. So starting or stopping the backend needs no restart; the switch shows in `make monitoring-logs`.
 - `prometheus`: Prometheus itself.

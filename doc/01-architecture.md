@@ -19,7 +19,7 @@ RefChatBackend is a single Node.js/TypeScript service, a modular monolith, that 
 ```mermaid
 flowchart LR
     client["Web client (SPA)<br/>cookie session + socket.io-client"]
-    kong["Kong gateway :8000<br/>rate and body limits · request ids"]
+    kong["Kong gateway :3014<br/>rate and body limits · request ids"]
     subgraph server["RefChatBackend process (×N via pm2)"]
         api["Express REST API<br/>/api/v1/*"]
         io["Socket.IO server"]
@@ -140,7 +140,7 @@ sequenceDiagram
     Srv->>Srv: routesMiddleware → routes.ts
     Srv->>Srv: globalErrorHandler (404 catch-all + CustomError serializer)
     Srv->>Redis: socket.io adapter pub/sub clients connect
-    Srv->>Srv: http.listen(5000)
+    Srv->>Srv: http.listen(3013)
     Srv->>Srv: register socket handlers (post, follower, user, chat, notification, image)
 ```
 
@@ -149,7 +149,7 @@ The server starts listening only after MongoDB and Redis are connected: the cach
 Notes:
 
 - **Importing a controller constructs its queue**, which registers the queue's job processors but starts nothing. `startWorkers()` then starts one BullMQ worker per queue, after MongoDB and Redis are connected. By default every API process is also a job worker; with `RUN_WORKERS=false` it only enqueues, and [`api/src/worker.ts`](../api/src/worker.ts) runs the workers in a process of its own (§1.5).
-- The HTTP port is hard-coded: `SERVER_PORT = 5000` in [`setupServer.ts`](../api/src/setupServer.ts).
+- The HTTP port is hard-coded: `SERVER_PORT = 3013` in [`setupServer.ts`](../api/src/setupServer.ts).
 
 ## 1.5 Process model
 

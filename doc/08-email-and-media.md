@@ -37,7 +37,7 @@ Templates are read with `fs.readFileSync(__dirname + '/x.ejs')`. `tsc` emits onl
 
 ## 8.2 Media (Openinary)
 
-Images and videos are stored in a self-hosted [Openinary](https://github.com/openinary/openinary) instance (the `openinary` service in `docker-compose.yml`, the full `openinary/openinary` image: web dashboard on http://localhost:4000, API under http://localhost:4000/api, local only).
+Images and videos are stored in a self-hosted [Openinary](https://github.com/openinary/openinary) instance (the `openinary` service in `docker-compose.yml`, the full `openinary/openinary` image: web dashboard on http://localhost:3012, API under http://localhost:3012/api, local only).
 
 Helpers:
 
@@ -50,7 +50,7 @@ Rules:
 - Every upload gets a new name, `{folder}/{uuid}.{ext}`. Openinary never overwrites: a name already taken gets a ` (1)` suffix, so the helpers always store the `path` Openinary returns. `publicId` is that path.
 - Openinary has no asset versions. The `*Version` fields (`imgVersion`, `videoVersion`, `bgImageVersion`) still get a value, the upload time in seconds, so their shape and the `imgId && imgVersion` checks stay as they were with Cloudinary. Clients may use it to bust caches.
 - The helpers **throw**: `BadRequestError` (400) for input the client can fix (not a data URL, unsupported type, Openinary's per-file errors such as wrong content or too large), `ServerError` (503, generic message) when Openinary is unreachable or refuses the key. Controllers just `await` them.
-- Delivery: `GET {OPENINARY_PUBLIC_URL}/t/{publicId}` serves the file. Locally `OPENINARY_PUBLIC_URL` is `http://localhost:8000/media`, so files come through the Kong gateway, which passes only GET and HEAD on `/media/t/` to Openinary ([13-api-gateway.md](13-api-gateway.md#132-routes)) (images are converted to WebP when the browser accepts it). Clients can add transformations, e.g. `/t/w_200,h_200,c_fill/{publicId}`. The first request for a new variant may return `202` with `Retry-After` while it renders.
+- Delivery: `GET {OPENINARY_PUBLIC_URL}/t/{publicId}` serves the file. Locally `OPENINARY_PUBLIC_URL` is `http://localhost:3014/media`, so files come through the Kong gateway, which passes only GET and HEAD on `/media/t/` to Openinary ([13-api-gateway.md](13-api-gateway.md#132-routes)) (images are converted to WebP when the browser accepts it). Clients can add transformations, e.g. `/t/w_200,h_200,c_fill/{publicId}`. The first request for a new variant may return `202` with `Retry-After` while it renders.
 
 ### Where uploads happen
 
@@ -81,7 +81,7 @@ On its very first start (empty `.data/openinary/data`), Openinary creates the ad
 | `make openinary-key` (run by `make up` and `make setup`) | Keeps `OPENINARY_API_KEY` while Openinary accepts it (checked with `GET /api/api-keys/list`) and warns 30 days before it expires. Otherwise saves the key from Openinary's log. So the first-start key never overwrites a newer one. Then sets every key's rate limit to `OPENINARY_API_KEY_RATE_LIMIT` (below) |
 | `make openinary-key-renew` | Creates a new key with the current one (`POST /api/api-keys/create`) and saves it. Keys expire after a year. The old key stays valid until it expires; restart the backend (`make up`, or `make dev` again) so it reads the new one |
 
-- **Dashboard:** http://localhost:4000, sign in with `admin@refchat.local` / `YH2xFchzgufv`: browse the media, manage API keys (create, revoke), see the video queue.
+- **Dashboard:** http://localhost:3012, sign in with `admin@refchat.local` / `YH2xFchzgufv`: browse the media, manage API keys (create, revoke), see the video queue.
 - **No working key** (expired, or the log no longer has it): create one in the dashboard under API keys and put it into `api/.env`, or remove `.data/openinary/data` and run `make up` so Openinary starts fresh and prints a new one (the command prints these steps).
 - The admin settings apply only on the first start: changing them later changes nothing. Change the password in the dashboard instead.
 - The app logs a warning at startup when `OPENINARY_API_KEY` is empty.

@@ -10,7 +10,7 @@ RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY tsconfig.json vite.config.ts index.html ./
 COPY public ./public
 COPY src ./src
-ARG VITE_GATEWAY_URL=http://localhost:8000
+ARG VITE_GATEWAY_URL=http://localhost:3014
 ENV VITE_GATEWAY_URL=${VITE_GATEWAY_URL}
 RUN npm run build
 
