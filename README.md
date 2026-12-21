@@ -72,6 +72,7 @@ Make sure MongoDB and Redis are running: `docker compose up -d` (from the reposi
 ## End-to-end tests
 
 - `make e2e` (from the root) rebuilds and starts everything in Docker (`make up`), then sends real HTTP requests to every endpoint of the backend (`api/e2e`, TypeScript + Jest) and prints one line per endpoint: whether its tests passed, and whether `api/endpoints/*.http` has a request for it.
+- `make e2e-gateway` is a quick happy flow through the Kong gateway (`:8000`): two users, their posts, comments and reactions.
 - `make e2e-run` runs the suite against the backend that is already running; `make e2e-check` only compares the routes with the `.http` files. See [doc/09-testing.md §9.6](doc/09-testing.md#96-end-to-end-tests).
 
 ## API Endpoints

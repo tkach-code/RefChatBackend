@@ -101,6 +101,10 @@ make e2e-check                              # routes vs api/endpoints/*.http (an
 - **Asynchronous writes**: what a queue job writes (MongoDB, emails) is checked with `eventually(...)`, which retries for up to `E2E_EVENTUALLY_TIMEOUT_MS` (20 s).
 - **Target**: `E2E_BASE_URL` (default `http://localhost:5000`, the `api` container of `make up`). The suite also works against `npm run dev`, or through Kong (`http://localhost:8000`) except for the ops routes, which Kong doesn't proxy, and the auth rate limit (10 a minute), which the suite exceeds. Other settings: `E2E_MAILPIT_URL`, `E2E_MAILPIT_AUTH`; the ops Basic auth comes from `OPS_USERNAME` / `OPS_PASSWORD` in `api/.env`.
 
+### Gateway happy flow
+
+`make e2e-gateway` (`npm run e2e:gateway` in `api/`) runs [`e2e/gateway/happy-flow.gw.ts`](../api/e2e/gateway/happy-flow.gw.ts) alone, against the stack already running: one quick happy flow through the Kong gateway (`E2E_GATEWAY_URL`, default `http://localhost:8000`, [13-api-gateway.md](13-api-gateway.md)). Two users sign up and sign in, the profile picture loads through `/media`, each user writes a post, and comments on and reacts to the other's post; then the comments, reactions and feed are read back. Every response must carry Kong's rate-limit headers (10 a minute on the auth route, 300 on the rest), so a request that bypassed the gateway fails. It sends 19 requests, 4 of them to the auth route, which Kong limits to 10 a minute and 60 an hour per IP: run it at most twice a minute, or Kong answers 429. It writes no request log and has no endpoint report.
+
 ### Endpoint report
 
 After the run, a reporter ([`lib/endpoint-report.ts`](../api/e2e/lib/endpoint-report.ts)) prints one line per route of the API, also saved to `api/e2e/.results/endpoints.txt`:

@@ -20,7 +20,8 @@
     "seeds:dev": "tsx src/seeds.ts",
     "seeds:prod": "node ./build/src/seeds.js",
     "e2e": "jest --config e2e/jest.config.ts",
-    "e2e:check": "tsx e2e/check-endpoints.ts"
+    "e2e:check": "tsx e2e/check-endpoints.ts",
+    "e2e:gateway": "jest --config e2e/jest.gateway.config.ts"
   },
   "keywords": [],
   "author": "",

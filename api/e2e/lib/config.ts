@@ -32,3 +32,6 @@ export const OPS_PASSWORD: string = process.env.OPS_PASSWORD ?? apiEnv.OPS_PASSW
 
 /** How long to wait for queue jobs (MongoDB writes, emails) to show their effect. */
 export const EVENTUALLY_TIMEOUT_MS: number = Number(process.env.E2E_EVENTUALLY_TIMEOUT_MS ?? 20000);
+
+/** The Kong gateway, for the gateway suite (jest.gateway.config.ts). */
+export const GATEWAY_URL: string = (process.env.E2E_GATEWAY_URL ?? 'http://localhost:8000').replace(/\/+$/, '');

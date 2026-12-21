@@ -122,6 +122,10 @@ e2e: up e2e-run ## Rebuild and start everything in Docker (make up), then run th
 e2e-run: ## Run the e2e suite against the running backend (E2E_BASE_URL, default :5000) [FILE=api/e2e/tests/04 T="name"]
 	$(NPM) run e2e -- $(FILE) $(if $(T),-t "$(T)",)
 
+.PHONY: e2e-gateway
+e2e-gateway: ## Quick happy flow through the Kong gateway (:8000): 2 users, posts, comments, reactions (max 2 runs a minute)
+	$(NPM) run e2e:gateway
+
 .PHONY: e2e-check
 e2e-check: ## Check every API route against api/endpoints/*.http and the last e2e run (sends no requests)
 	$(NPM) run e2e:check

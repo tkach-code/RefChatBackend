@@ -18,7 +18,14 @@ export interface RequestOptions {
   root?: boolean;
 }
 
-/** What the endpoint report (lib/endpoint-reporter.ts) reads back for each request. */
+export interface ClientOptions {
+  /** Default: BASE_URL (lib/config.ts). */
+  baseUrl?: string;
+  /** Log each request for the endpoint report (default true); the gateway suite doesn't. */
+  record?: boolean;
+}
+
+/** What the endpoint report (lib/endpoint-report.ts) reads back for each request. */
 export interface RecordedRequest {
   method: string;
   path: string;
@@ -39,7 +46,16 @@ function record(entry: RecordedRequest): void {
 export class ApiClient {
   private readonly cookies = new Map<string, string>();
 
-  constructor(public readonly name: string = 'anonymous') {}
+  private readonly baseUrl: string;
+  private readonly record: boolean;
+
+  constructor(
+    public readonly name: string = 'anonymous',
+    options: ClientOptions = {}
+  ) {
+    this.baseUrl = (options.baseUrl ?? BASE_URL).replace(/\/+$/, '');
+    this.record = options.record ?? true;
+  }
 
   public get<T = any>(urlPath: string, options?: RequestOptions): Promise<ApiResponse<T>> {
     return this.request<T>('GET', urlPath, options);
@@ -66,7 +82,7 @@ export class ApiClient {
   }
 
   public async request<T = any>(method: string, urlPath: string, options: RequestOptions = {}): Promise<ApiResponse<T>> {
-    const url = `${BASE_URL}${options.root ? '' : API_PREFIX}${urlPath}`;
+    const url = `${this.baseUrl}${options.root ? '' : API_PREFIX}${urlPath}`;
     const headers: Record<string, string> = { Accept: 'application/json', ...options.headers };
     if (options.body !== undefined) {
       headers['Content-Type'] = 'application/json';
@@ -96,14 +112,16 @@ export class ApiClient {
       // Not JSON (health, env, metrics and the Bull Board page answer with text or HTML).
     }
 
-    const state = typeof expect === 'undefined' ? undefined : expect.getState();
-    record({
-      method,
-      path: new URL(url).pathname,
-      status: response.status,
-      testPath: state?.testPath,
-      testName: state?.currentTestName
-    });
+    if (this.record) {
+      const state = typeof expect === 'undefined' ? undefined : expect.getState();
+      record({
+        method,
+        path: new URL(url).pathname,
+        status: response.status,
+        testPath: state?.testPath,
+        testName: state?.currentTestName
+      });
+    }
     return { status: response.status, headers: response.headers, body, text };
   }
 
