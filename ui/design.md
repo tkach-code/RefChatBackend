@@ -108,7 +108,7 @@ Tablet (768–1099px): navigation and reading column; hide contextual rail or mo
 | /activity | Notifications: comments, reactions, follows | `GET /notifications` |
 | /settings | Profile info, social links, password, notification emails, blocked people | `PUT /user/profile/*` |
 | /login, /signup | Authentication | `POST /signin`, `POST /signup` |
-| /forgot-password, /reset-password/:token | Password recovery (the reset link comes by email) | `POST /forgot-password`, `POST /reset-password/:token` |
+| /forgot-password, /reset-password?token=… | Password recovery (the API's reset email links to `CLIENT_URL/reset-password?token=…`) | `POST /forgot-password`, `POST /reset-password/:token` |
 
 API paths are under `/api/v1`. Use real links, browser history and deep links. Indicate the active destination with ink weight and a small accent mark, not color alone. Route names are illustrative; integrate the routing conventions of the stack that `ui/` adopts.
 

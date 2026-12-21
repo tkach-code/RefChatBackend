@@ -1,12 +1,22 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppShell } from '@/layout/AppShell';
+import { GuestOnly, RequireAuth } from '@/session/guards';
+import { SESSION_KEY } from '@/session/queryClient';
+import { fakeApi } from '@/test/fetch';
 import { renderRoutes } from '@/test/render';
 
+afterEach(() => vi.unstubAllGlobals());
+
 const routes = [
+  { path: '/login', element: <GuestOnly>Sign-in page</GuestOnly> },
   {
-    element: <AppShell />,
+    element: (
+      <RequireAuth>
+        <AppShell />
+      </RequireAuth>
+    ),
     children: [
       { index: true, element: <h1>Home</h1> },
       { path: 'photos', element: <h1>Photos</h1> },
@@ -59,5 +69,19 @@ describe('AppShell', () => {
     renderRoutes(routes, { path: '/' });
     expect(await screen.findByRole('link', { name: 'Skip to content' })).toHaveAttribute('href', '#content');
     expect(screen.getByRole('main')).toHaveAttribute('id', 'content');
+  });
+
+  it('signs out: the session ends, other cached data goes, and the sign-in page shows', async () => {
+    const fetchMock = fakeApi({ 'GET /signout': { body: { message: 'Logout successful' } } });
+    const user = userEvent.setup();
+    const { router, queryClient } = renderRoutes(routes, { path: '/photos' });
+    queryClient.setQueryData(['posts', 'all'], ['a post']);
+    await user.click(await screen.findByRole('button', { name: 'Mira, account menu' }));
+    await user.click(screen.getByRole('button', { name: 'Sign out' }));
+    expect(await screen.findByText('Sign-in page')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/login');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(queryClient.getQueryData(SESSION_KEY)).toBeNull();
+    expect(queryClient.getQueryData(['posts', 'all'])).toBeUndefined();
   });
 });

@@ -1,4 +1,8 @@
 import { createBrowserRouter, type RouteObject } from 'react-router';
+import { ForgotPasswordPage } from '@/auth/ForgotPasswordPage';
+import { ResetPasswordPage } from '@/auth/ResetPasswordPage';
+import { SignInPage } from '@/auth/SignInPage';
+import { SignUpPage } from '@/auth/SignUpPage';
 import { AppShell } from '@/layout/AppShell';
 import { AuthLayout } from '@/pages/AuthLayout';
 import { NotFoundPage } from '@/pages/NotFoundPage';
@@ -43,10 +47,11 @@ export const routes: RouteObject[] = [
           </GuestOnly>
         ),
         children: [
-          { path: 'login', element: <Placeholder title="Sign in" /> },
-          { path: 'signup', element: <Placeholder title="Create an account" /> },
-          { path: 'forgot-password', element: <Placeholder title="Forgot password" /> },
-          { path: 'reset-password/:token', element: <Placeholder title="Choose a new password" /> }
+          { path: 'login', element: <SignInPage /> },
+          { path: 'signup', element: <SignUpPage /> },
+          { path: 'forgot-password', element: <ForgotPasswordPage /> },
+          // The API's reset email links to CLIENT_URL/reset-password?token=...
+          { path: 'reset-password', element: <ResetPasswordPage /> }
         ]
       }
     ]

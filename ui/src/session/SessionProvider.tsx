@@ -20,9 +20,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     try {
       await signOutRequest();
     } finally {
-      // Nothing of the previous user stays in memory (design.md, section 8).
-      queryClient.clear();
+      // Signed out first, through the session query the app is subscribed to (clear() would drop it and
+      // leave the app showing the old user); then nothing else of theirs stays in memory (design.md, 8).
       queryClient.setQueryData(SESSION_KEY, null);
+      const others = { predicate: (query: { queryKey: readonly unknown[] }) => query.queryKey[0] !== SESSION_KEY[0] };
+      await queryClient.cancelQueries(others);
+      queryClient.removeQueries(others);
+      queryClient.getMutationCache().clear();
     }
   }, [queryClient]);
 
