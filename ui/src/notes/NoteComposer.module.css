@@ -22,7 +22,8 @@
 }
 
 .compact .text {
-  min-height: 64px;
+  /* Six ruled lines: six line-heights, plus the padding and the bottom border. */
+  min-height: calc(6 * 32px + 2 * var(--space-2) + 16px);
 }
 
 .text:focus-visible {
