@@ -4,7 +4,7 @@ The plan for building the React + TypeScript UI in `ui/` (design: [design.md](de
 
 - [x] **S0. Tracking**: branch, this checklist, the design decisions in `design.md`.
 - [x] **S1. Backend: `GET /post/:postId`**: controller with the visibility check (404 when hidden or missing), route, unit test, `.http` request, e2e test, API reference and post feature docs.
-- [ ] **S2. UI scaffold and developer experience**: `ui/` npm project (Vite, React 19, TypeScript 7 typecheck, ESLint, Prettier, Vitest + React Testing Library, Node 26), `ui/.env.development.example` with `VITE_GATEWAY_URL`, dev server on :3000, Makefile `ui-*` targets, `make setup`/`env`/`check` include the UI.
+- [x] **S2. UI scaffold and developer experience**: `ui/` npm project (Vite, React 19, TypeScript 7 typecheck, ESLint, Prettier, Vitest + React Testing Library, Node 26), `ui/.env.development.example` with `VITE_GATEWAY_URL`, dev server on :3000, Makefile `ui-*` targets, `make setup`/`env`/`check` include the UI.
 - [ ] **S3. UI in Docker**: `ui/Dockerfile` (Vite build, nginx with SPA fallback), compose service `ui` on :3000 in profile `app`, started by `make up`; `ui-up`, `ui-down`, `ui-logs`.
 - [ ] **S4. Playwright infrastructure**: `ui/e2e` config (Chromium desktop and 390px mobile), global setup creating users on the API at `127.0.0.1:5000` with saved sessions, Mailpit helper, `E2E_UI_URL`; `make ui-e2e` and `ui-e2e-run`.
 - [ ] **S5. Foundation**: tokens, fonts, primitives, responsive shell; gateway API client and error states, TanStack Query, Socket.IO provider, session.

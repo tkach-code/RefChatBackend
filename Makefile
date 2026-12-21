@@ -1,5 +1,5 @@
 # RefChatBackend developer commands. Run `make` or `make help` to list them.
-# The backend (npm project) lives in api/, a future UI app in ui/; the Docker services stay at the root.
+# The backend (npm project) lives in api/, the web app (npm project) in ui/; the Docker services stay at the root.
 
 # Works from bash/sh on Linux and macOS, and from PowerShell, cmd or Git Bash on Windows
 # (make then runs recipes with sh.exe if it is on PATH, otherwise cmd.exe). So recipes are
@@ -13,6 +13,10 @@ API_ENV := $(API_DIR)/.env
 COMPOSE ?= docker compose $(if $(wildcard $(API_ENV)),--env-file $(API_ENV),)
 # npm scripts run in api/ (npm --prefix runs them there)
 NPM     ?= npm --prefix $(API_DIR)
+# The web app: its npm scripts run in ui/, its settings are ui/.env
+UI_DIR  := ui
+UI_ENV  := $(UI_DIR)/.env
+UI_NPM  ?= npm --prefix $(UI_DIR)
 # Every compose profile, so that down/ps/logs cover the optional services too
 ALL_PROFILES := --profile tools --profile app --profile workers --profile monitoring
 
@@ -31,11 +35,12 @@ install: ## Install the backend's npm dependencies (in api/)
 	$(NPM) install
 
 .PHONY: env
-env: ## Create api/.env from api/.env.development.example (keeps an existing api/.env)
+env: ## Create api/.env and ui/.env from their .env.development.example (keeps an existing .env)
 	@node -e "const fs = require('fs'); if (fs.existsSync('$(API_ENV)')) { console.log('$(API_ENV) already exists, leaving it as is'); } else { fs.copyFileSync('$(API_DIR)/.env.development.example', '$(API_ENV)'); console.log('Created $(API_ENV)'); }"
+	@node -e "const fs = require('fs'); if (fs.existsSync('$(UI_ENV)')) { console.log('$(UI_ENV) already exists, leaving it as is'); } else { fs.copyFileSync('$(UI_DIR)/.env.development.example', '$(UI_ENV)'); console.log('Created $(UI_ENV)'); }"
 
 .PHONY: setup
-setup: install env up-deps openinary-key ## Install deps, create api/.env, start MongoDB/Redis/Mailpit/Openinary/Kong
+setup: install ui-install env up-deps openinary-key ## Install deps (api/ and ui/), create the .env files, start MongoDB/Redis/Mailpit/Openinary/Kong
 
 .PHONY: openinary-key
 openinary-key: ## Keep a working Openinary API key in api/.env (from Openinary's log on fresh data)
@@ -111,7 +116,52 @@ format-check: ## Check formatting with prettier
 	$(NPM) run prettier:check
 
 .PHONY: check
-check: lint format-check typecheck test ## Lint, format check, type check and tests
+check: lint format-check typecheck test ui-check ## Lint, format check, type check and tests, for api/ and ui/
+
+##@ Web app (ui/: React + TypeScript, talks to the backend through Kong at :8000)
+
+.PHONY: ui-install
+ui-install: ## Install the web app's npm dependencies (in ui/)
+	$(UI_NPM) install
+
+.PHONY: ui-dev
+ui-dev: ## Start the web app's Vite dev server on :3000 (needs the backend: make dev or make up)
+	$(UI_NPM) run dev
+
+.PHONY: ui-build
+ui-build: ## Type-check and build the web app to ui/dist
+	$(UI_NPM) run build
+
+.PHONY: ui-preview
+ui-preview: ui-build ## Build, then serve ui/dist on :3000 as production would
+	$(UI_NPM) run preview
+
+.PHONY: ui-test
+ui-test: ## Run the web app's unit and component tests (Vitest) [FILE=src/path T="name"]
+	$(UI_NPM) test -- $(FILE) $(if $(T),-t "$(T)",)
+
+.PHONY: ui-typecheck
+ui-typecheck: ## Type-check the web app with TypeScript 7
+	$(UI_NPM) run typecheck
+
+.PHONY: ui-lint
+ui-lint: ## Check the web app's lint
+	$(UI_NPM) run lint:check
+
+.PHONY: ui-lint-fix
+ui-lint-fix: ## Fix the web app's lint issues
+	$(UI_NPM) run lint:fix
+
+.PHONY: ui-format
+ui-format: ## Format the web app's code with prettier
+	$(UI_NPM) run prettier:fix
+
+.PHONY: ui-format-check
+ui-format-check: ## Check the web app's formatting with prettier
+	$(UI_NPM) run prettier:check
+
+.PHONY: ui-check
+ui-check: ui-lint ui-format-check ui-typecheck ui-test ## Lint, format check, type check and tests of the web app
 
 ##@ End-to-end tests (real HTTP requests against the backend in Docker, api/e2e)
 
@@ -215,5 +265,5 @@ app-down: ## Remove the backend containers; Kong goes back to the API on the hos
 ##@ Cleanup
 
 .PHONY: clean
-clean: ## Remove build output and coverage (api/build, api/coverage)
-	@node -e "for (const dir of ['build', 'coverage']) require('fs').rmSync('$(API_DIR)/' + dir, { recursive: true, force: true })"
+clean: ## Remove build output and coverage (api/build, api/coverage, ui/dist, ui/coverage)
+	@node -e "for (const dir of ['$(API_DIR)/build', '$(API_DIR)/coverage', '$(UI_DIR)/dist', '$(UI_DIR)/coverage']) require('fs').rmSync(dir, { recursive: true, force: true })"
