@@ -96,3 +96,39 @@ export interface Reaction {
   profilePicture: string;
   createdAt?: string;
 }
+
+/** A user in search results (ISearchUser). */
+export interface SearchUser {
+  _id: string;
+  username: string;
+  avatarColor: string;
+  profilePicture: string;
+}
+
+/** A user in a followers or following list (IFollowerData). */
+export interface FollowUser {
+  _id: string;
+  uId?: string;
+  username: string;
+  avatarColor: string;
+  profilePicture: string;
+  followersCount: number;
+  followingCount: number;
+  postCount: number;
+}
+
+/** An uploaded image (IFileImageDocument): a post's image (imgId, postId) or a cover (bgImageId). */
+export interface UserImage {
+  _id: string;
+  userId: string;
+  imgId: string;
+  imgVersion: string;
+  bgImageId: string;
+  bgImageVersion: string;
+  postId?: string;
+  createdAt?: string;
+}
+
+/** Any user shown in a list: enough for an avatar, a name and a link. */
+export type PersonSummary = Pick<PublicUser, '_id' | 'username' | 'avatarColor' | 'profilePicture'> &
+  Partial<Pick<PublicUser, 'followersCount' | 'postsCount' | 'uId'>>;

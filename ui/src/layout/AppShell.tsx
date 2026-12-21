@@ -1,5 +1,8 @@
 import { Outlet, ScrollRestoration } from 'react-router';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { PostActivity } from '@/notes/PostActivity';
+import { PeopleActivity } from '@/people/PeopleActivity';
+import { Rail } from '@/people/Rail';
 import { BottomNav } from './BottomNav';
 import { Header } from './Header';
 import { NotebookIndex } from './NotebookIndex';
@@ -7,6 +10,7 @@ import styles from './AppShell.module.css';
 
 /** The signed-in layout: header, notebook index, reading column, contextual rail, bottom navigation. */
 export function AppShell() {
+  const wide = useMediaQuery('(min-width: 1100px)');
   return (
     <div className={styles.shell}>
       <a className={styles.skipLink} href="#content">
@@ -20,11 +24,12 @@ export function AppShell() {
         <main id="content" className={styles.main} tabIndex={-1}>
           <Outlet />
         </main>
-        {/* The contextual rail (people to follow, online now) is filled in with People (ui/PLAN.md S9). */}
-        <div className={styles.rail} />
+        {/* The rail shows on wide screens only (AppShell.module.css); it isn't built, nor its lists read, on others. */}
+        <div className={styles.rail}>{wide && <Rail />}</div>
       </div>
       <BottomNav />
       <PostActivity />
+      <PeopleActivity />
       {/* Back from a note keeps the feed where it was. */}
       <ScrollRestoration />
     </div>

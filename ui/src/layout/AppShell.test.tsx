@@ -80,7 +80,7 @@ describe('AppShell', () => {
     await user.click(screen.getByRole('button', { name: 'Sign out' }));
     expect(await screen.findByText('Sign-in page')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/login');
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/signout'))).toHaveLength(1);
     expect(queryClient.getQueryData(SESSION_KEY)).toBeNull();
     expect(queryClient.getQueryData(['posts', 'all'])).toBeUndefined();
   });

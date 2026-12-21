@@ -99,9 +99,9 @@ Tablet (768–1099px): navigation and reading column; hide contextual rail or mo
 | /notes/new | Full composer (an inline composer also sits on Home) | `POST /post`, `/post/image/post`, `/post/video/post` |
 | /notes/:id, /notes/:id/edit | Note detail with its reactions and comments; editing reuses the composer | `GET /post/:postId`, reactions and comments endpoints; `PUT /post/:postId`, `/post/image/:postId`, `/post/video/:postId` |
 | /people | All users, suggestions | `GET /user/all/:page`, suggestions |
-| /people/:username | Personal notebook / profile | `GET /user/profile/posts/:username/:userId/:uId` |
+| /people/:username (+ /photos, /followers, /following) | Personal notebook / profile; Following on one's own profile only (the API lists only the current user's) | The API has no lookup by name: `GET /user/profile/search/:query` (exact match) → `GET /user/profile/:userId` (gives `uId`) → `GET /user/profile/posts/:username/:userId/:uId`; `GET /images/:userId` |
 | /people/:username/followers | Followers of a user | `GET /user/followers/:userId` |
-| /following | People the current user follows | `GET /user/following` |
+| /following | People the current user follows (redirects to their profile's Following) | `GET /user/following` |
 | /search | Find people by username | `GET /user/profile/search/:query` |
 | /chat | Conversation list | `GET /chat/message/conversation-list` |
 | /chat/:username | One conversation | `GET /chat/message/user/:receiverId` |

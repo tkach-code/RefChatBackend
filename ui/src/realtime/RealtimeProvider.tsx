@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { io } from 'socket.io-client';
 import { config } from '@/config';
+import { ONLINE_KEY } from '@/people/peopleKeys';
 import { useSession } from '@/session/sessionContext';
 import { RealtimeContext, type ConnectionStatus, type Realtime } from './realtimeContext';
 
@@ -27,11 +28,17 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     socket.on('connect', () => {
       if (connectedOnce) {
         // Events sent while the connection was down are lost: reload what the screens show.
-        void queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] !== 'session' });
+        void queryClient.invalidateQueries({
+          predicate: (query) => query.queryKey[0] !== 'session' && query.queryKey[0] !== ONLINE_KEY[0]
+        });
       }
       connectedOnce = true;
       socket.emit('setup', {});
       update('connected');
+    });
+    // Who is online, kept from the first list on (screens may not be listening yet when it comes).
+    socket.on('user online', (ids: unknown) => {
+      queryClient.setQueryData(ONLINE_KEY, Array.isArray(ids) ? ids.map(String) : []);
     });
     socket.on('disconnect', () => update(connectedOnce ? 'reconnecting' : 'connecting'));
     socket.on('connect_error', () => update(connectedOnce ? 'reconnecting' : 'connecting'));

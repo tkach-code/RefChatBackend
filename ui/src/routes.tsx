@@ -7,6 +7,9 @@ import { HomePage, PhotosPage, VideosPage } from '@/feed/feedRoutes';
 import { AppShell } from '@/layout/AppShell';
 import { EditNotePage, NewNotePage, NotePage } from '@/notes/notePages';
 import { AuthLayout } from '@/pages/AuthLayout';
+import { PeoplePage } from '@/people/PeoplePage';
+import { FollowingRedirect, ProfileFollowers, ProfileFollowing, ProfileLayout, ProfileNotes, ProfilePhotos } from '@/people/ProfilePage';
+import { SearchPage } from '@/people/SearchPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { Placeholder } from '@/pages/Placeholder';
 import { RouteError } from '@/pages/RouteError';
@@ -30,11 +33,19 @@ export const routes: RouteObject[] = [
           { path: 'notes/new', element: <NewNotePage /> },
           { path: 'notes/:postId', element: <NotePage /> },
           { path: 'notes/:postId/edit', element: <EditNotePage /> },
-          { path: 'people', element: <Placeholder title="People" /> },
-          { path: 'people/:username', element: <Placeholder title="Profile" /> },
-          { path: 'people/:username/followers', element: <Placeholder title="Followers" /> },
-          { path: 'following', element: <Placeholder title="Following" /> },
-          { path: 'search', element: <Placeholder title="Search" /> },
+          { path: 'people', element: <PeoplePage /> },
+          {
+            path: 'people/:username',
+            element: <ProfileLayout />,
+            children: [
+              { index: true, element: <ProfileNotes /> },
+              { path: 'photos', element: <ProfilePhotos /> },
+              { path: 'followers', element: <ProfileFollowers /> },
+              { path: 'following', element: <ProfileFollowing /> }
+            ]
+          },
+          { path: 'following', element: <FollowingRedirect /> },
+          { path: 'search', element: <SearchPage /> },
           { path: 'chat', element: <Placeholder title="Chat" /> },
           { path: 'chat/:username', element: <Placeholder title="Conversation" /> },
           { path: 'activity', element: <Placeholder title="Activity" /> },

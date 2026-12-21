@@ -25,7 +25,12 @@ export function describeError(error: unknown): ErrorDescription {
   const status = isApiError(error) ? error.status : -1;
   const apiMessage = isApiError(error) ? error.message : '';
   if (status === 0) {
-    return { title: 'You’re offline', message: 'Check your connection, then try again.', retryable: true };
+    // fetch says only "network error". With a connection, the gateway refused the request in a way the
+    // browser hides (a rate-limited CORS preflight) or the server is down: neither is "offline".
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return { title: 'You’re offline', message: 'Check your connection, then try again.', retryable: true };
+    }
+    return { title: 'The server didn’t respond', message: 'It may be busy. Try again in a minute.', retryable: true };
   }
   if (status === 401) {
     return { title: 'Your session has ended', message: 'Sign in again to continue.', retryable: false };

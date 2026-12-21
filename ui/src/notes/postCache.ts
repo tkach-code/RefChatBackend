@@ -4,8 +4,8 @@ import { isApiError } from '@/api/errors';
 import type { Post, ReactionType, Reactions } from '@/api/types';
 import { feedHas, feedKey, removePost, replacePost, type FeedData } from '@/feed/feedCache';
 
-// A post can be cached in several places at once: its own page (['post', id]) and any of the three
-// feeds. These change it everywhere it is.
+// A post can be cached in several places at once: its own page (['post', id]), any of the three
+// feeds and its author's profile. These change it everywhere it is.
 
 const FEEDS: FeedKind[] = ['all', 'images', 'videos'];
 
@@ -15,9 +15,24 @@ export const commentersKey = (postId: string) => ['commenters', postId] as const
 export const reactionsKey = (postId: string) => ['reactions', postId] as const;
 export const MY_REACTIONS_KEY = ['myReactions'] as const;
 
+// A profile's notes: one list per user (people/peopleKeys.ts userPostsKey).
+const USER_POSTS = { queryKey: ['userPosts'] };
+
+function inUserPosts(queryClient: QueryClient, postId: string): Post | undefined {
+  for (const [, posts] of queryClient.getQueriesData<Post[]>(USER_POSTS)) {
+    const post = posts?.find((item) => item._id === postId);
+    if (post) {
+      return post;
+    }
+  }
+  return undefined;
+}
+
 export function isPostCached(queryClient: QueryClient, postId: string): boolean {
   return (
-    !!queryClient.getQueryData(postKey(postId)) || FEEDS.some((kind) => feedHas(queryClient.getQueryData<FeedData>(feedKey(kind)), postId))
+    !!queryClient.getQueryData(postKey(postId)) ||
+    FEEDS.some((kind) => feedHas(queryClient.getQueryData<FeedData>(feedKey(kind)), postId)) ||
+    !!inUserPosts(queryClient, postId)
   );
 }
 
@@ -29,6 +44,7 @@ export function applyPost(queryClient: QueryClient, post: Post): void {
   for (const kind of FEEDS) {
     queryClient.setQueryData<FeedData>(feedKey(kind), (data) => replacePost(data, post));
   }
+  queryClient.setQueriesData<Post[]>(USER_POSTS, (posts) => posts?.map((item) => (item._id === post._id ? { ...item, ...post } : item)));
 }
 
 /** Changes a post's fields wherever it is shown (for optimistic updates). */
@@ -43,6 +59,7 @@ export function dropPost(queryClient: QueryClient, postId: string): void {
   for (const kind of FEEDS) {
     queryClient.setQueryData<FeedData>(feedKey(kind), (data) => removePost(data, postId));
   }
+  queryClient.setQueriesData<Post[]>(USER_POSTS, (posts) => posts?.filter((item) => item._id !== postId));
 }
 
 /** Reads the post again and shows its new state; a post now missing or hidden leaves the feeds. */
@@ -80,5 +97,5 @@ function findInFeeds(queryClient: QueryClient, postId: string): Post | undefined
       return post;
     }
   }
-  return undefined;
+  return inUserPosts(queryClient, postId);
 }
