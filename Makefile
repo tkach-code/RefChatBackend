@@ -41,7 +41,7 @@ env: ## Create api/.env and ui/.env from their .env.development.example (keeps a
 	@node -e "const fs = require('fs'); if (fs.existsSync('$(UI_ENV)')) { console.log('$(UI_ENV) already exists, leaving it as is'); } else { fs.copyFileSync('$(UI_DIR)/.env.development.example', '$(UI_ENV)'); console.log('Created $(UI_ENV)'); }"
 
 .PHONY: setup
-setup: install ui-install env up-deps openinary-key ## Install deps (api/ and ui/), create the .env files, start MongoDB/Redis/Mailpit/Openinary/Kong
+setup: install ui-install ui-e2e-install env up-deps openinary-key ## Install deps (api/ and ui/), create the .env files, start MongoDB/Redis/Mailpit/Openinary/Kong
 
 .PHONY: openinary-key
 openinary-key: ## Keep a working Openinary API key in api/.env (from Openinary's log on fresh data)
@@ -262,6 +262,23 @@ app-logs: ## Follow the backend's logs (api, and worker after app-up-split)
 app-down: ## Remove the backend containers; Kong goes back to the API on the host (npm run dev)
 	$(COMPOSE) --profile app --profile workers rm --stop --force api worker
 	$(COMPOSE) restart kong
+
+##@ Web app end-to-end tests (Playwright in a real browser, ui/e2e: the UI on :3000, through Kong)
+
+.PHONY: ui-e2e
+ui-e2e: up ui-e2e-run ## Rebuild and start everything in Docker (make up), then run the web app's e2e suite
+
+.PHONY: ui-e2e-run
+ui-e2e-run: ## Run the web app's e2e suite against what runs (E2E_UI_URL, default :3000) [FILE=e2e/tests/x.spec.ts T="name"]
+	$(UI_NPM) run e2e -- $(FILE) $(if $(T),-g "$(T)",)
+
+.PHONY: ui-e2e-install
+ui-e2e-install: ## Download the Chromium build Playwright drives (once, and after a Playwright upgrade)
+	$(UI_NPM) run e2e:install
+
+.PHONY: ui-e2e-report
+ui-e2e-report: ## Open the HTML report of the last e2e run (traces and screenshots of failures)
+	$(UI_NPM) run e2e:report
 
 ##@ Web app in Docker (instead of make ui-dev; both use port 3000)
 

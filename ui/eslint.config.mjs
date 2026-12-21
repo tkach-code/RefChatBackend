@@ -26,7 +26,12 @@ export default tseslint.config(
     }
   },
   {
-    files: ['vite.config.ts'],
+    files: ['vite.config.ts', 'playwright.config.ts', 'e2e/**/*.ts'],
     languageOptions: { globals: { ...globals.node } }
+  },
+  {
+    // Playwright fixtures take `use`, which is not a React hook.
+    files: ['e2e/**/*.ts'],
+    rules: { 'react-hooks/rules-of-hooks': 'off' }
   }
 );

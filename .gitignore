@@ -153,3 +153,7 @@ build
 
 # End-to-end test output (api/e2e: request log and endpoint report)
 api/e2e/.results/
+
+# Web app end-to-end test output (ui/e2e: Playwright reports, traces and screenshots)
+ui/playwright-report/
+ui/test-results/
