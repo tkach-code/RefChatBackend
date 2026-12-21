@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from '../lib/fixtures';
 import { createPost, noteWith, postIdOf, unique } from '../lib/posts';
 import { PNG_DATA_URL } from '../lib/users';
@@ -63,6 +64,55 @@ test('your own profile shows your notes and photos', async ({ user, pageAs }) =>
   const viewer = page.getByRole('dialog', { name: `Photo by ${user.user.username}` });
   await expect(viewer.getByRole('img', { name: `Photo shared by ${user.user.username}` })).toBeVisible();
   await expect(viewer.getByRole('link', { name: 'Open the note' })).toHaveAttribute('href', `/notes/${postId}`);
+});
+
+test('removing a photo from your Photos: it leaves the tab, live for others too, and its note keeps it', async ({
+  user,
+  newUser,
+  pageAs
+}) => {
+  const text = await createPost(user.api, { post: unique('Photo to remove'), image: PNG_DATA_URL }, 'post/image/post');
+  const postId = await postIdOf(user, text);
+  const name = user.user.username;
+  const photosOf = (page: Page) => page.getByRole('list', { name: `Photos by ${name}` }).getByRole('button');
+
+  // Someone else has the Photos tab open.
+  const friend = await newUser();
+  const watcher = await pageAs(friend);
+  await watcher.goto(`/people/${user.login}/photos`);
+  await expect(photosOf(watcher).first()).toBeVisible();
+  const before = await photosOf(watcher).count();
+
+  const page = await pageAs(user);
+  await page.goto(`/people/${user.login}/photos`);
+  await expect(photosOf(page)).toHaveCount(before);
+  // The note's photo: the one whose viewer links to the note.
+  for (let index = 1; ; index++) {
+    await page.getByRole('button', { name: `Photo ${index} by ${name}, open full size` }).click();
+    const viewer = page.getByRole('dialog', { name: `Photo by ${name}` });
+    if (await viewer.getByRole('link', { name: 'Open the note' }).isVisible()) {
+      break;
+    }
+    await viewer.getByRole('button', { name: 'Close' }).click();
+  }
+  await page.getByRole('button', { name: 'Remove from Photos' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Remove this photo from your Photos?' });
+  await expect(confirm.getByText('The note it is in keeps it.')).toBeVisible();
+  await confirm.getByRole('button', { name: 'Remove photo' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(photosOf(page)).toHaveCount(before - 1);
+  await expect(photosOf(watcher)).toHaveCount(before - 1);
+
+  // The API removes the record in a queue job; the note still shows its photo.
+  await page.reload();
+  await expect(photosOf(page)).toHaveCount(before - 1);
+  await page.goto(`/notes/${postId}`);
+  const photo = noteWith(page, text)
+    .getByRole('button', { name: `Photo shared by ${name}, open full size` })
+    .locator('img');
+  await expect(photo).toBeVisible();
+  // The file itself loads: Openinary kept it for the note.
+  await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
 });
 
 test('blocking hides the two people from each other', async ({ user, newUser, pageAs }) => {

@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { sendMessage } from '../lib/chat';
 import { expect, test } from '../lib/fixtures';
 import { createPost, postIdOf, unique } from '../lib/posts';
+import { PNG_DATA_URL } from '../lib/users';
 
 // Every screen, with content in it, in every project (desktop, 390px mobile, and the 320px `narrow` project
 // that runs only this file): no WCAG 2.2 A/AA violations that axe can find, and no sideways scrolling
@@ -45,6 +46,7 @@ test('the signed-in screens, with content', async ({ user, newUser, pageAs }) =>
     feelings: ''
   });
   const postId = await postIdOf(user, text);
+  await createPost(user.api, { post: unique('Accessible photo'), image: PNG_DATA_URL }, 'post/image/post');
   expect((await friend.api.put(`user/follow/${user.user._id}`)).status()).toBe(200);
   expect(
     (await friend.api.post('post/comment', { data: { postId, comment: 'Nice one', profilePicture: friend.user.profilePicture } })).status()
@@ -69,6 +71,14 @@ test('the signed-in screens, with content', async ({ user, newUser, pageAs }) =>
   await checkScreen(page, `/people/${user.login}`, async (page) => {
     await heading(name)(page);
     await note(page);
+  });
+  await checkScreen(page, `/people/${user.login}/photos`, async (page) => {
+    await expect(
+      page
+        .getByRole('list', { name: `Photos by ${name}` })
+        .getByRole('button')
+        .first()
+    ).toBeVisible();
   });
   await checkScreen(page, `/people/${user.login}/followers`, async (page) => {
     await expect(page.getByRole('link', { name: friend.user.username }).first()).toBeVisible();

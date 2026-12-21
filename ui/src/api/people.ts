@@ -80,3 +80,11 @@ export async function fetchUserImages(userId: string, signal?: AbortSignal): Pro
   const response = await api.get<{ images: UserImage[] }>(`/images/${id(userId)}`, signal);
   return response.images ?? [];
 }
+
+/**
+ * Takes one of the current user's images off their Photos. A note or avatar that uses the same file keeps
+ * it: the API deletes the file only when nothing uses it any more.
+ */
+export function deleteUserImage(imageId: string): Promise<void> {
+  return api.delete(`/images/${id(imageId)}`);
+}

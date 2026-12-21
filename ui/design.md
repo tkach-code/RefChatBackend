@@ -142,7 +142,7 @@ Render as margin notes beneath the original entry, using a fine vertical rule an
 
 A notebook cover: the cover image (background image, optional), avatar (profile picture, or the user's `avatarColor` with their initial), username, quote as the short bio, work, school and location, social links (Facebook, Instagram, Twitter, YouTube), and counts of posts, followers and following. Actions for another user: Follow or Unfollow, Message, and in the overflow menu Block or Unblock (with a confirmation that says what a block does). On the user's own profile: Edit profile, change avatar and change or remove the cover image.
 
-Below, tabs: Notes (the posts the current user may see), Photos (`GET /images/:userId`) and Followers; the user's own profile adds Following. Personal expression comes from the cover, avatar and avatar color, not arbitrary CSS or HTML. Only the user's own profile shows email and notification settings; another user's profile never shows them.
+Below, tabs: Notes (the posts the current user may see), Photos (`GET /images/:userId`) and Followers; the user's own profile adds Following. On their own Photos, the photo viewer offers Remove from Photos, after a confirmation (`DELETE /images/:imageId`). It takes the photo off Photos only: a note or avatar that uses the same file keeps it, and the API deletes the file once nothing uses it, so the confirmation says what stays. Others watching that Photos tab see it go live (`delete image`), and its viewer closes; keyboard focus moves to the photo that takes its place. Personal expression comes from the cover, avatar and avatar color, not arbitrary CSS or HTML. Only the user's own profile shows email and notification settings; another user's profile never shows them.
 
 ### Chat
 

@@ -49,7 +49,7 @@ The API's rules stay on the server ([12-privacy-and-blocking.md](12-privacy-and-
 | `/login`, `/signup`, `/forgot-password`, `/reset-password?token=` | Sign in, sign up (avatar: drawn initial or a photo), password recovery (the API's email links to the reset page) | [`src/auth`](../ui/src/auth) |
 | `/`, `/photos`, `/videos` | Feeds, Load more, the "new notes" line for live posts | [`src/feed`](../ui/src/feed) |
 | `/notes/new`, `/notes/:postId`, `/notes/:postId/edit` | Composer, a note with its reactions and comments, edit | [`src/notes`](../ui/src/notes) |
-| `/people`, `/people/:username` (+ `/photos`, `/followers`, `/following`), `/search?q=` | People and suggestions, profiles, follow, block, presence | [`src/people`](../ui/src/people) |
+| `/people`, `/people/:username` (+ `/photos`, `/followers`, `/following`), `/search?q=` | People and suggestions, profiles, follow, block, presence; removing one's own photos | [`src/people`](../ui/src/people) |
 | `/chat`, `/chat/:username` | Conversations and a conversation: images, read state, reactions, delete | [`src/chat`](../ui/src/chat) |
 | `/activity` | Notifications: mark read, delete, live | [`src/activity`](../ui/src/activity) |
 | `/settings` | Profile, links, avatar and cover, password, notifications, blocked people | [`src/settings`](../ui/src/settings) |

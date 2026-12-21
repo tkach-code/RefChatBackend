@@ -4,7 +4,8 @@ export const userIdKey = (username: string) => ['userId', username.toLowerCase()
 export const userKey = (userId: string) => ['user', userId] as const;
 export const userPostsKey = (userId: string) => ['userPosts', userId] as const;
 export const followersKey = (userId: string) => ['followers', userId] as const;
-export const userImagesKey = (userId: string) => ['userImages', userId] as const;
+export const USER_IMAGES_KEY = ['userImages'] as const;
+export const userImagesKey = (userId: string) => [...USER_IMAGES_KEY, userId] as const;
 export const FOLLOWING_KEY = ['following'] as const;
 export const ONLINE_KEY = ['online'] as const;
 export const PEOPLE_KEY = ['people'] as const;

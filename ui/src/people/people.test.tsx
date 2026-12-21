@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { PublicUser } from '@/api/types';
+import type { PublicUser, UserImage } from '@/api/types';
 import { ONLINE_KEY } from '@/people/peopleKeys';
 import { routes } from '@/routes';
 import { SESSION_KEY } from '@/session/queryClient';
@@ -125,6 +125,94 @@ describe('a profile', () => {
     const list = await screen.findByRole('list', { name: 'People you follow' });
     expect(within(list).getByRole('link', { name: 'Ana' })).toBeInTheDocument();
     expect(within(list).getByText('3 followers · 2 notes')).toBeInTheDocument();
+  });
+});
+
+const image = (id: string, fields: Partial<UserImage> = {}): UserImage => ({
+  _id: id,
+  userId: testUser._id,
+  imgId: `posts/${id}.png`,
+  imgVersion: '1',
+  bgImageId: '',
+  bgImageVersion: '',
+  ...fields
+});
+
+describe('photos', () => {
+  function openMyPhotos(replies: Record<string, FakeReply | FakeReply[]> = {}) {
+    const me = testPerson({ ...testUser, uId: '777' });
+    const fetchMock = fakeApi({
+      'GET /user/profile/search/mira': { body: { search: [{ _id: testUser._id, username: 'Mira', avatarColor: '', profilePicture: '' }] } },
+      [`GET /user/profile/${testUser._id}`]: { body: { user: me } },
+      'GET /user/following': { body: { following: [] } },
+      [`GET /images/${testUser._id}`]: {
+        body: {
+          images: [
+            image('i1', { postId: 'p1' }),
+            image('i2'),
+            image('i3', { postId: 'p3' }),
+            image('bg', { imgId: '', bgImageId: 'bg.png' })
+          ]
+        }
+      },
+      ...replies
+    });
+    return { ...renderRoutes(routes, { path: '/people/mira/photos' }), fetchMock };
+  }
+
+  it('one’s own photo is removed after a confirmation, and focus moves to the photo in its place', async () => {
+    const { fetchMock } = openMyPhotos({ 'DELETE /images/i2': { body: { message: 'Image deleted successfully' } } });
+    const user = userEvent.setup();
+    const list = await screen.findByRole('list', { name: 'Photos by Mira' });
+    expect(within(list).getAllByRole('button')).toHaveLength(3);
+    await user.click(within(list).getByRole('button', { name: 'Photo 2 by Mira, open full size' }));
+    const viewer = screen.getByRole('dialog', { name: 'Photo by Mira' });
+    await user.click(within(viewer).getByRole('button', { name: 'Remove from Photos' }));
+    const confirm = screen.getByRole('dialog', { name: 'Remove this photo from your Photos?' });
+    expect(within(confirm).getByText('If it is your avatar, your avatar stays as it is.')).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false);
+    await user.click(within(confirm).getByRole('button', { name: 'Remove photo' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(within(list).getAllByRole('button')).toHaveLength(2);
+    // The photo that was third is now second, and has the focus.
+    expect(within(list).getByRole('button', { name: 'Photo 2 by Mira, open full size' })).toHaveFocus();
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'DELETE')).toHaveLength(1);
+  });
+
+  it('keeps the photo and says why when the API refuses', async () => {
+    openMyPhotos({ 'DELETE /images/i1': { status: 500, body: { message: 'Something broke' } } });
+    const user = userEvent.setup();
+    const list = await screen.findByRole('list', { name: 'Photos by Mira' });
+    await user.click(within(list).getByRole('button', { name: 'Photo 1 by Mira, open full size' }));
+    await user.click(screen.getByRole('button', { name: 'Remove from Photos' }));
+    expect(screen.getByText('The note it is in keeps it.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Remove photo' }));
+    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toBeInTheDocument();
+    expect(within(list).getAllByRole('button')).toHaveLength(3);
+  });
+
+  it('someone else’s photos have no Remove', async () => {
+    openProfile('/people/ana/photos', { [`GET /images/${ID}`]: { body: { images: [image('a1', { userId: ID, postId: 'p9' })] } } });
+    const user = userEvent.setup();
+    const list = await screen.findByRole('list', { name: 'Photos by Ana' });
+    await user.click(within(list).getByRole('button', { name: 'Photo 1 by Ana, open full size' }));
+    const viewer = screen.getByRole('dialog', { name: 'Photo by Ana' });
+    expect(within(viewer).getByRole('link', { name: 'Open the note' })).toHaveAttribute('href', '/notes/p9');
+    expect(within(viewer).queryByRole('button', { name: /Remove/ })).toBeNull();
+  });
+
+  it('a photo removed elsewhere leaves live, closing its viewer', async () => {
+    const { socket } = openProfile('/people/ana/photos', {
+      [`GET /images/${ID}`]: { body: { images: [image('a1', { userId: ID }), image('a2', { userId: ID })] } }
+    });
+    const user = userEvent.setup();
+    const list = await screen.findByRole('list', { name: 'Photos by Ana' });
+    await user.click(within(list).getByRole('button', { name: 'Photo 1 by Ana, open full size' }));
+    expect(screen.getByRole('dialog', { name: 'Photo by Ana' })).toBeInTheDocument();
+    act(() => socket.receive('delete image', 'a1'));
+    await waitFor(() => expect(within(list).getAllByRole('button')).toHaveLength(1));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
 
