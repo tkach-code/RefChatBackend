@@ -18,7 +18,9 @@
     "build": "tsc --project tsconfig.json && tsc-alias -p tsconfig.json && node tools/copy-assets.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "seeds:dev": "tsx src/seeds.ts",
-    "seeds:prod": "node ./build/src/seeds.js"
+    "seeds:prod": "node ./build/src/seeds.js",
+    "e2e": "jest --config e2e/jest.config.ts",
+    "e2e:check": "tsx e2e/check-endpoints.ts"
   },
   "keywords": [],
   "author": "",

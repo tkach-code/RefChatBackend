@@ -150,3 +150,6 @@ build
 
 # Docker Compose service data (bind mounts, see docker-compose.yml)
 .data/
+
+# End-to-end test output (api/e2e: request log and endpoint report)
+api/e2e/.results/

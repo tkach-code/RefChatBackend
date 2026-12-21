@@ -6,8 +6,18 @@ Content-Type: application/json
 Accept: application/json
 withCredentials: true
 
-###
+### Ops pages (/env, /metrics, /queues): open in development while OPS_PASSWORD is empty, otherwise
+### they need HTTP Basic auth with OPS_USERNAME / OPS_PASSWORD from api/.env, e.g.
+### Authorization: Basic admin:<OPS_PASSWORD>
 GET {{baseUrl}}/env
 Content-Type: application/json
 Accept: application/json
 withCredentials: true
+
+### Prometheus metrics (text format)
+GET {{baseUrl}}/metrics
+Accept: text/plain
+
+### Bull Board, the queue dashboard (HTML: open it in a browser)
+GET {{baseUrl}}/queues
+Accept: text/html

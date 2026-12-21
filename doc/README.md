@@ -23,7 +23,7 @@ Then read whatever you need:
 | Real-time: Socket.IO handlers and every event emitted | [06-realtime-sockets.md](06-realtime-sockets.md) |
 | Every HTTP endpoint with its controller and side effects | [07-api-reference.md](07-api-reference.md) |
 | Email (Mailpit, EJS templates) and media (Openinary) | [08-email-and-media.md](08-email-and-media.md) |
-| Unit-test conventions, mocks and running tests | [09-testing.md](09-testing.md) |
+| Unit-test conventions, mocks, running tests, the end-to-end suite | [09-testing.md](09-testing.md) |
 | Environment variables, local setup, scripts and deployment needs | [10-configuration-and-deployment.md](10-configuration-and-deployment.md) |
 | **How-to recipes for extending the project** | [11-extending.md](11-extending.md) |
 | **Post privacy and blocking: the rules and where they are enforced** | [12-privacy-and-blocking.md](12-privacy-and-blocking.md) |

@@ -7,6 +7,8 @@
 @page = 1
 # A 1x1 PNG as a base64 data URL, used as the post image
 @image = data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==
+# A 0.2 s, 16x16 MP4 as a base64 data URL, used as the post video (Openinary checks the content: it must be a real video)
+@video = data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAMVbW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAAMgAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAj90cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAAMgAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAABAAAAAQAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAADIAAAAAAABAAAAAAG3bWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAAAoAAAACABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABYm1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAASJzdGJsAAAAvnN0c2QAAAAAAAAAAQAAAK5hdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAABAAEABIAAAASAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGP//AAAANGF2Y0MBZAAK/+EAF2dkAAqs2V7ARAAAAwAEAAADACg8SJZYAQAGaOvjyyLA/fj4AAAAABBwYXNwAAAAAQAAAAEAAAAUYnRydAAAAAAAAG+4AABvuAAAABhzdHRzAAAAAAAAAAEAAAABAAAIAAAAABxzdHNjAAAAAAAAAAEAAAABAAAAAQAAAAEAAAAUc3RzegAAAAAAAALLAAAAAQAAABRzdGNvAAAAAAAAAAEAAANFAAAAYnVkdGEAAABabWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAtaWxzdAAAACWpdG9vAAAAHWRhdGEAAAABAAAAAExhdmY1OC43Ni4xMDAAAAAIZnJlZQAAAtNtZGF0AAACrgYF//+q3EXpvebZSLeWLNgg2SPu73gyNjQgLSBjb3JlIDE2NCByMzA5NE0gYmZjODdiNyAtIEguMjY0L01QRUctNCBBVkMgY29kZWMgLSBDb3B5bGVmdCAyMDAzLTIwMjIgLSBodHRwOi8vd3d3LnZpZGVvbGFuLm9yZy94MjY0Lmh0bWwgLSBvcHRpb25zOiBjYWJhYz0xIHJlZj0zIGRlYmxvY2s9MTowOjAgYW5hbHlzZT0weDM6MHgxMTMgbWU9aGV4IHN1Ym1lPTcgcHN5PTEgcHN5X3JkPTEuMDA6MC4wMCBtaXhlZF9yZWY9MSBtZV9yYW5nZT0xNiBjaHJvbWFfbWU9MSB0cmVsbGlzPTEgOHg4ZGN0PTEgY3FtPTAgZGVhZHpvbmU9MjEsMTEgZmFzdF9wc2tpcD0xIGNocm9tYV9xcF9vZmZzZXQ9LTIgdGhyZWFkcz0xIGxvb2thaGVhZF90aHJlYWRzPTEgc2xpY2VkX3RocmVhZHM9MCBucj0wIGRlY2ltYXRlPTEgaW50ZXJsYWNlZD0wIGJsdXJheV9jb21wYXQ9MCBjb25zdHJhaW5lZF9pbnRyYT0wIGJmcmFtZXM9MyBiX3B5cmFtaWQ9MiBiX2FkYXB0PTEgYl9iaWFzPTAgZGlyZWN0PTEgd2VpZ2h0Yj0xIG9wZW5fZ29wPTAgd2VpZ2h0cD0yIGtleWludD0yNTAga2V5aW50X21pbj01IHNjZW5lY3V0PTQwIGludHJhX3JlZnJlc2g9MCByY19sb29rYWhlYWQ9NDAgcmM9Y3JmIG1idHJlZT0xIGNyZj0yMy4wIHFjb21wPTAuNjAgcXBtaW49MCBxcG1heD02OSBxcHN0ZXA9NCBpcF9yYXRpbz0xLjQwIGFxPTE6MS4wMACAAAAAFWWIhAA///7mdfgU2PIeksQGIKnDgQ==
 
 # Values below come from earlier responses (VS Code REST Client request variables).
 # Run the requests top to bottom. Create-post responses don't return the post id,
@@ -19,6 +21,7 @@
 @imgId = {{myPostsWithImage.response.body.$.posts[0].imgId}}
 @imgVersion = {{myPostsWithImage.response.body.$.posts[0].imgVersion}}
 @postToDeleteId = {{myPostsBeforeDelete.response.body.$.posts[0]._id}}
+@videoPostId = {{myPostsWithVideo.response.body.$.posts[0]._id}}
 
 # Privacy - Public | Private | Followers
 # Feelings - like | love | wow | happy | sad | angry
@@ -131,6 +134,46 @@ withCredentials: true
   "image": "{{image}}"
 }
 
+### Post with a video (uploaded to Openinary)
+POST {{baseUrl}}/{{urlPath}}/post/video/post
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "post": "A post with a video",
+  "bgColor": "",
+  "privacy": "Public",
+  "gifUrl": "",
+  "profilePicture": "{{profilePicture}}",
+  "feelings": "happy",
+  "video": "{{video}}"
+}
+
+###
+# @name myPostsWithVideo
+GET {{baseUrl}}/{{urlPath}}/user/profile/posts/{{username}}/{{userId}}/{{uId}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+### Update the video post with a new video (no videoId/videoVersion: the video is uploaded again;
+### send them back, as for images, to keep the current one)
+PUT {{baseUrl}}/{{urlPath}}/post/video/{{videoPostId}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true
+
+{
+  "post": "A post with a video (edited, new video)",
+  "bgColor": "",
+  "privacy": "Public",
+  "gifUrl": "",
+  "profilePicture": "{{profilePicture}}",
+  "feelings": "love",
+  "video": "{{video}}"
+}
+
 ### A post that the next requests delete
 POST {{baseUrl}}/{{urlPath}}/post
 Content-Type: application/json
@@ -171,7 +214,7 @@ Content-Type: application/json
 Accept: application/json
 withCredentials: true
 
-### Feed: posts with videos (empty: this file creates no video post)
+### Feed: posts with videos
 GET {{baseUrl}}/{{urlPath}}/post/videos/{{page}}
 Content-Type: application/json
 Accept: application/json

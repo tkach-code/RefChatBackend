@@ -4,7 +4,7 @@
 
 ## 9.1 What is tested
 
-Only **controllers** have tests. They are unit tests and every dependency is mocked. There are no tests for services, caches, workers, sockets, or for integration against real Redis or Mongo.
+Only **controllers** have unit tests, with every dependency mocked; there are no unit tests for services, caches, workers or sockets. The whole backend, with real MongoDB, Redis, queues, Mailpit and Openinary, is covered by the end-to-end suite in [§9.6](#96-end-to-end-tests), which sends HTTP requests to every endpoint (Socket.IO events are not checked).
 
 - Test location: `api/src/features/<feature>/controllers/test/*.test.ts`. Jest's `testMatch` is `<rootDir>/src/**/test/*.ts`.
 - Shared fixtures: [`api/src/mocks/*.mock.ts`](../api/src/mocks), with one file per domain (`auth`, `user`, `post`, `reactions`, `followers`, `image`, `notification`, `chat`, `visibility`).
@@ -83,3 +83,32 @@ describe('Create', () => {
 Use the [`api/endpoints/*.http`](../api/endpoints) files with the VS Code REST Client extension or the JetBrains HTTP client. `@baseUrl = http://localhost:5000`, `@urlPath = api/v1`. Run `auth.http` → signin first so the session cookie is stored.
 
 To get realistic data, `npm run seeds:dev` creates 10 users through `POST {API_URL}/signup`. Set `API_URL` to include `/api/v1`, and keep the server running.
+
+## 9.6 End-to-end tests
+
+[`api/e2e`](../api/e2e) holds an end-to-end suite: TypeScript tests (Jest + @swc/jest, Node's `fetch`) that send real HTTP requests to a running backend, the Docker one by default, and check the responses and their effects (MongoDB writes by the queue jobs, emails in Mailpit, uploads to Openinary).
+
+```bash
+make e2e                                    # make up (rebuilds the api and worker images), then the suite
+make e2e-run                                # the suite only, against the backend already running
+make e2e-run FILE=api/e2e/tests/04 T="video"  # some files / tests (the endpoint check then only reports)
+make e2e-check                              # routes vs api/endpoints/*.http (and the last run): no requests
+# or in api/: npm run e2e, npm run e2e:check
+```
+
+- **Layout**: `tests/NN-<area>.e2e.ts`, one file per [`api/endpoints/NN-<area>.http`](../api/endpoints) and following the same steps, plus error cases (validation 400, ownership 403, missing 404, blocks). `lib/client.ts` is a client per user that keeps the session cookie; `lib/helpers.ts` creates users, posts and reads Mailpit; `fixtures/tiny.mp4` is the video the post tests upload.
+- **Independent files**: every file signs up its own users with random 8-character names (`e…`), so files run alone or in any order and never depend on earlier data. Each run leaves those users and their posts in the database; `make docker-clean` deletes all data.
+- **Asynchronous writes**: what a queue job writes (MongoDB, emails) is checked with `eventually(...)`, which retries for up to `E2E_EVENTUALLY_TIMEOUT_MS` (20 s).
+- **Target**: `E2E_BASE_URL` (default `http://localhost:5000`, the `api` container of `make up`). The suite also works against `npm run dev`, or through Kong (`http://localhost:8000`) except for the ops routes, which Kong doesn't proxy, and the auth rate limit (10 a minute), which the suite exceeds. Other settings: `E2E_MAILPIT_URL`, `E2E_MAILPIT_AUTH`; the ops Basic auth comes from `OPS_USERNAME` / `OPS_PASSWORD` in `api/.env`.
+
+### Endpoint report
+
+After the run, a reporter ([`lib/endpoint-report.ts`](../api/e2e/lib/endpoint-report.ts)) prints one line per route of the API, also saved to `api/e2e/.results/endpoints.txt`:
+
+```text
+RESULT    METHOD  PATH                                   .http file          e2e requests (status codes)
+PASS      POST    /api/v1/post/video/post                04-posts            1 (201)
+```
+
+`PASS`: every test that called the route passed and at least one got a 2xx; `FAIL`: a test that called it failed; `NO 2XX`: only error cases were tested; `UNTESTED`: no test called it. The routes are read from the source (`routes.ts`, the feature route files and `OPS_PATHS`), so a new endpoint shows up without any list to update. On a full run, the run fails when an endpoint is not `PASS`, has no request in a `.http` file, or a `.http` request matches no route. So **a new endpoint needs a `.http` request and an e2e test**.
+
