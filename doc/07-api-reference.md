@@ -61,6 +61,7 @@ Feature guide: [features/post.md](features/post.md)
 | GET | `/post/all/:page` | [`Get.posts`](../api/src/features/post/controllers/get-posts.ts) | — | → `{ posts, totalPosts }` (PAGE_SIZE 10): only posts the current user may see; `totalPosts` counted in Mongo. Page N continues where the page N-1 this user was served ended (posts added since don't shift it); page 1 starts over |
 | GET | `/post/images/:page` | `Get.postsWithImages` | — | posts with `imgId` or `gifUrl` |
 | GET | `/post/videos/:page` | `Get.postsWithVideos` | — | posts with `videoId` |
+| GET | `/post/:postId` | `Get.post` | — | → `{ post }`: one post, for a link or a notification. Cache → DB. 404 when it is missing or the current user may not see it; counters as in the feed |
 | POST | `/post` | [`Create.post`](../api/src/features/post/controllers/create-post.ts) | `postSchema` (`privacy`: `Public` (default), `Followers` or `Private`) | S `add post` (to the post's audience), C, Q `addPostToDB` → 201 |
 | POST | `/post/image/post` | `Create.postWithImage` | `postWithImageSchema` (image required) | U, S, C, Q `addPostToDB` + `addImageToDB` → 201 |
 | POST | `/post/video/post` | `Create.postWithVideo` | `postWithVideoSchema` (video required) | U (video), S, C, Q → 201 |

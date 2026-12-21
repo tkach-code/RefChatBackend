@@ -4,7 +4,8 @@ import { IPostDocument } from '@post/interfaces/post.interface';
 import { IFeedPage, IFeedPosition, PostCache } from '@service/redis/post.cache';
 import { FeedKind, postService } from '@service/db/post.service';
 import { Helpers } from '@global/helpers/helpers';
-import { canSeePost, getViewer, IViewer, withVisibleCounts } from '@global/helpers/visibility';
+import { assertCanSeePost, canSeePost, getViewer, IViewer, withVisibleCounts } from '@global/helpers/visibility';
+import { NotFoundError } from '@global/helpers/error-handler';
 
 const postCache: PostCache = new PostCache();
 const PAGE_SIZE = 10;
@@ -44,6 +45,20 @@ export class Get {
     // Counted in Mongo, which can trail the cache by the few seconds a queued post job takes.
     const totalPosts: number = await postService.countFeed(viewer, 'all');
     res.status(HTTP_STATUS.OK).json({ message: 'All posts', posts, totalPosts });
+  }
+
+  // One post, for a link or a notification: 404 when it is missing or the current user may not see it,
+  // with counters that leave out the comments and reactions of users hidden from them.
+  public async post(req: Request, res: Response): Promise<void> {
+    const { postId } = Helpers.params(req);
+    const viewer: IViewer = await getViewer(`${req.currentUser!.userId}`);
+    await assertCanSeePost(viewer, postId);
+    const post: IPostDocument | null = (await postCache.getPostFromCache(postId)) ?? (await postService.getPostById(postId));
+    if (!post) {
+      throw new NotFoundError('Post not found');
+    }
+    const [visible] = await withVisibleCounts(viewer, [post]);
+    res.status(HTTP_STATUS.OK).json({ message: 'Single post', post: visible });
   }
 
   public async postsWithImages(req: Request, res: Response): Promise<void> {

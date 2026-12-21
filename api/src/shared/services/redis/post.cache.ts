@@ -270,6 +270,17 @@ export class PostCache extends BaseCache {
     await multi.exec();
   }
 
+  /** One post from its posts:{postId} hash, or null when it is not cached. */
+  public async getPostFromCache(postId: string): Promise<IPostDocument | null> {
+    try {
+      const [post] = await this.getPostsByIds([postId]);
+      return post ?? null;
+    } catch (error) {
+      log.error(error);
+      throw new ServerError('Server error. Try again.');
+    }
+  }
+
   public async getUserPostsFromCache(uId: number): Promise<IPostDocument[]> {
     try {
       const reply: string[] = await this.client.ZRANGE(userPostsKey(uId), 0, -1, { REV: true });

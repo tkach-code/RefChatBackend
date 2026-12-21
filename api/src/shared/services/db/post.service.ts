@@ -96,6 +96,14 @@ class PostService {
     return PostModel.countDocuments(feedQuery(viewer, kind)).exec();
   }
 
+  /** One post, or null when there is no such post. */
+  public async getPostById(postId: string): Promise<IPostDocument | null> {
+    if (!isValidObjectId(postId)) {
+      return null;
+    }
+    return PostModel.findById(postId).lean<IPostDocument>().exec();
+  }
+
   // The id of the post's author, or null when there is no such post.
   public async getPostOwner(postId: string): Promise<string | null> {
     if (!isValidObjectId(postId)) {

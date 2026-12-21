@@ -58,6 +58,10 @@ sequenceDiagram
 - Only `/post/all` returns `totalPosts`: `postService.countFeed`, counted in Mongo (it can trail the cache by a few seconds).
 - `commentsCount` and `reactions` leave out the comments and reactions of users in a block with the viewer (`withVisibleCounts`, see [12.2](../12-privacy-and-blocking.md#122-how-it-works)). Profile posts do the same.
 
+## Read (one post)
+
+`Get.post` (`GET /post/:postId`) sends one post, for a link or a notification that points to it. `assertCanSeePost` answers 404 first when the post is missing or the current user may not see it, so a hidden post looks the same as a missing one. Then `postCache.getPostFromCache(postId)` (the `posts:{postId}` hash), else `postService.getPostById(postId)`, and the counters go through `withVisibleCounts` as in the feed.
+
 ## Privacy
 
 `privacy` is `Public` (the default when left out on create), `Followers` or `Private`; anything else answers 400. An update that leaves it out keeps the current value. `add post` and `update post` go only to the users who may see the post, and an update sends `delete post` to everyone else. See [12-privacy-and-blocking.md](../12-privacy-and-blocking.md).

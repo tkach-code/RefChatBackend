@@ -174,6 +174,19 @@ describe('posts', () => {
     expect(response.body.posts.every((post: { videoId?: string }) => post.videoId)).toBe(true);
   });
 
+  it('GET /post/:postId sends a post the user may see', async () => {
+    const response = await b.client.get(`/post/${videoPost._id}`);
+    expectStatus(response, 200);
+    expect(response.body.post).toMatchObject({ _id: videoPost._id, userId: a.user._id, post: 'A post with a video (new video)', privacy: 'Public' });
+    expect(response.body.post.reactions).toBeDefined();
+  });
+
+  it('GET /post/:postId answers 404 for a post hidden from the user, and for one that does not exist', async () => {
+    expectStatus(await b.client.get(`/post/${textPost._id}`), 404); // Followers only, and b does not follow a
+    expectStatus(await a.client.get(`/post/${textPost._id}`), 200);
+    expectStatus(await a.client.get('/post/0123456789abcdef01234567'), 404);
+  });
+
   it('DELETE /post/:postId answers 403 for another user', async () => {
     expectStatus(await b.client.delete(`/post/${textPost._id}`), 403);
   });

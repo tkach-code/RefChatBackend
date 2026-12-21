@@ -219,3 +219,9 @@ GET {{baseUrl}}/{{urlPath}}/post/videos/{{page}}
 Content-Type: application/json
 Accept: application/json
 withCredentials: true
+
+### One post (for a link or a notification; 404 when it is missing or hidden from you)
+GET {{baseUrl}}/{{urlPath}}/post/{{postId}}
+Content-Type: application/json
+Accept: application/json
+withCredentials: true

@@ -5,7 +5,8 @@ import { IFeedPage, IFeedPosition, PostCache } from '@service/redis/post.cache';
 import { Get } from '@post/controllers/get-posts';
 import { postService } from '@service/db/post.service';
 import { IPostDocument } from '@post/interfaces/post.interface';
-import { getViewer } from '@global/helpers/visibility';
+import { assertCanSeePost, getViewer, withVisibleCounts } from '@global/helpers/visibility';
+import { NotFoundError } from '@global/helpers/error-handler';
 import { testViewer } from '@root/mocks/visibility.mock';
 
 jest.useFakeTimers();
@@ -133,6 +134,54 @@ describe('Get', () => {
       jest.spyOn(postService, 'getFeed').mockResolvedValue([]);
       await Get.prototype.postsWithImages(req, postMockResponse());
       expect(postService.getFeed).toHaveBeenCalledWith(testViewer(authUserPayload.userId), 'images', 0, 10, null);
+    });
+  });
+
+  describe('post', () => {
+    const POST_ID = '6064861bc25eaa5a5d2f9c05';
+    const request = (): Request => postMockRequest({} as never, authUserPayload, { postId: POST_ID }) as Request;
+
+    it('should send the cached post the current user may see', async () => {
+      const res: Response = postMockResponse();
+      jest.spyOn(PostCache.prototype, 'getPostFromCache').mockResolvedValue(postMockData);
+      jest.spyOn(postService, 'getPostById');
+
+      await Get.prototype.post(request(), res);
+      expect(assertCanSeePost).toHaveBeenCalledWith(testViewer(authUserPayload.userId), POST_ID);
+      expect(PostCache.prototype.getPostFromCache).toHaveBeenCalledWith(POST_ID);
+      expect(postService.getPostById).not.toHaveBeenCalled();
+      expect(withVisibleCounts).toHaveBeenCalledWith(testViewer(authUserPayload.userId), [postMockData]);
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith({ message: 'Single post', post: postMockData });
+    });
+
+    it('should read Mongo when the post is not cached', async () => {
+      const res: Response = postMockResponse();
+      jest.spyOn(PostCache.prototype, 'getPostFromCache').mockResolvedValue(null);
+      jest.spyOn(postService, 'getPostById').mockResolvedValue(postMockData);
+
+      await Get.prototype.post(request(), res);
+      expect(postService.getPostById).toHaveBeenCalledWith(POST_ID);
+      expect(res.json).toHaveBeenCalledWith({ message: 'Single post', post: postMockData });
+    });
+
+    it('should throw not found for a post the current user may not see, without reading it', async () => {
+      const res: Response = postMockResponse();
+      jest.mocked(assertCanSeePost).mockRejectedValueOnce(new NotFoundError('Post not found'));
+      jest.spyOn(PostCache.prototype, 'getPostFromCache');
+
+      await expect(Get.prototype.post(request(), res)).rejects.toMatchObject({ statusCode: 404, message: 'Post not found' });
+      expect(PostCache.prototype.getPostFromCache).not.toHaveBeenCalled();
+      expect(res.status).not.toHaveBeenCalled();
+    });
+
+    it('should throw not found when the post is gone from the cache and Mongo', async () => {
+      const res: Response = postMockResponse();
+      jest.spyOn(PostCache.prototype, 'getPostFromCache').mockResolvedValue(null);
+      jest.spyOn(postService, 'getPostById').mockResolvedValue(null);
+
+      await expect(Get.prototype.post(request(), res)).rejects.toMatchObject({ statusCode: 404, message: 'Post not found' });
+      expect(res.status).not.toHaveBeenCalled();
     });
   });
 
