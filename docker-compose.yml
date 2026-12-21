@@ -1,9 +1,10 @@
-# Local development dependencies for RefChatBackend (the backend in ./api, a future UI app in ./ui).
+# Local development dependencies for RefChatBackend (the backend in ./api, the web app in ./ui).
 #
 #   docker compose up -d                    # MongoDB + Redis + Mailpit + Openinary + Kong gateway
 #   docker compose --profile tools up -d    # + Mongo Express and Redis Commander UIs
 #   docker compose --profile app up -d --build   # + the backend itself, built from ./api/Dockerfile (make app-up)
-#   make up  (= make app-up-split)          # + the backend, with its queue workers in a container of their own
+#   make up                                 # + the backend (api + worker containers) and the web app (:3000)
+#   make ui-up                              # + the web app alone, built from ./ui/Dockerfile (profile ui)
 #   make monitoring-up                      # + Prometheus (:9090) and Grafana (:3001): the gateway and API dashboard
 #   docker compose down                     # stop; data stays in ./.data
 #   make docker-clean                       # stop and DELETE ./.data
@@ -272,6 +273,22 @@ services:
     env_file: api/.env
     environment: *backend-environment
     depends_on: *backend-depends-on
+
+  # The web app (./ui): its Vite build served by nginx on :3000, the backend's CLIENT_URL. The browser
+  # sends every API and Socket.IO request to Kong (:8000); VITE_GATEWAY_URL (ui/.env, read by compose with
+  # `--env-file ui/.env` as the make targets pass it) is fixed in the image at build time. Profile ui,
+  # started by `make up` or `make ui-up`; it takes :3000, so `npm run dev` in ui/ can't run at the same time.
+  ui:
+    build:
+      context: ./ui
+      args:
+        VITE_GATEWAY_URL: ${VITE_GATEWAY_URL:-http://localhost:8000}
+    image: refchat-ui:local
+    container_name: refchat-ui
+    profiles: ['ui']
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:3000:80'
 
   # Optional admin UIs: start with --profile tools
   mongo-express:

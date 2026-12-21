@@ -10,7 +10,8 @@
 # The backend's settings: api/.env (also read by compose for ${...} values such as GATEWAY_API_URL)
 API_DIR := api
 API_ENV := $(API_DIR)/.env
-COMPOSE ?= docker compose $(if $(wildcard $(API_ENV)),--env-file $(API_ENV),)
+# and ui/.env (VITE_GATEWAY_URL for the ui image)
+COMPOSE ?= docker compose $(if $(wildcard $(API_ENV)),--env-file $(API_ENV),) $(if $(wildcard $(UI_ENV)),--env-file $(UI_ENV),)
 # npm scripts run in api/ (npm --prefix runs them there)
 NPM     ?= npm --prefix $(API_DIR)
 # The web app: its npm scripts run in ui/, its settings are ui/.env
@@ -18,7 +19,7 @@ UI_DIR  := ui
 UI_ENV  := $(UI_DIR)/.env
 UI_NPM  ?= npm --prefix $(UI_DIR)
 # Every compose profile, so that down/ps/logs cover the optional services too
-ALL_PROFILES := --profile tools --profile app --profile workers --profile monitoring
+ALL_PROFILES := --profile tools --profile app --profile workers --profile ui --profile monitoring
 
 # Single-test helpers: make test-file FILE=api/src/features/auth/controllers/test/signin.test.ts T="should throw"
 FILE ?=
@@ -183,7 +184,7 @@ e2e-check: ## Check every API route against api/endpoints/*.http and the last e2
 ##@ Docker services (MongoDB, Redis, Mailpit, Openinary, Kong)
 
 .PHONY: up
-up: up-deps openinary-key app-up-split ## Start everything in Docker: the services, Kong (:8000), and the backend as api + worker containers
+up: up-deps openinary-key app-up-split ui-up ## Start everything in Docker: the services, Kong (:8000), the backend as api + worker containers, the web app (:3000)
 
 .PHONY: up-deps
 up-deps: ## Start only MongoDB, Redis, Mailpit, Openinary and Kong (:8000), for `make dev` on the host
@@ -261,6 +262,20 @@ app-logs: ## Follow the backend's logs (api, and worker after app-up-split)
 app-down: ## Remove the backend containers; Kong goes back to the API on the host (npm run dev)
 	$(COMPOSE) --profile app --profile workers rm --stop --force api worker
 	$(COMPOSE) restart kong
+
+##@ Web app in Docker (instead of make ui-dev; both use port 3000)
+
+.PHONY: ui-up
+ui-up: ## Build the web app image and start it on :3000 (nginx; gateway URL from ui/.env at build time)
+	$(COMPOSE) --profile ui up -d --build --wait ui
+
+.PHONY: ui-down
+ui-down: ## Remove the web app container
+	$(COMPOSE) --profile ui rm --stop --force ui
+
+.PHONY: ui-logs
+ui-logs: ## Follow the web app container's logs (nginx)
+	$(COMPOSE) --profile ui logs -f ui
 
 ##@ Cleanup
 
