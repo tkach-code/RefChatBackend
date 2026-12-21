@@ -97,7 +97,7 @@ Tablet (768–1099px): navigation and reading column; hide contextual rail or mo
 | /photos | Posts with an image or GIF | `GET /post/images/:page` |
 | /videos | Posts with a video | `GET /post/videos/:page` |
 | /notes/new | Full composer (an inline composer also sits on Home) | `POST /post`, `/post/image/post`, `/post/video/post` |
-| /notes/:id | Note detail with its reactions and comments | reactions and comments endpoints (there is no single-post endpoint: open it from a loaded list) |
+| /notes/:id | Note detail with its reactions and comments | `GET /post/:postId` (to be added to the API), reactions and comments endpoints |
 | /people | All users, suggestions | `GET /user/all/:page`, suggestions |
 | /people/:username | Personal notebook / profile | `GET /user/profile/posts/:username/:userId/:uId` |
 | /people/:username/followers | Followers of a user | `GET /user/followers/:userId` |
@@ -120,7 +120,9 @@ A note is an editorial entry, not a floating card. Use a horizontal rule between
 
 Reactions: one React control that applies `like` on a single press and opens a picker with the six types (Like, Love, Happy, Wow, Sad, Angry) on long press, hover or a separate "More reactions" button. Each type has a line icon plus its name; a filled stamp-like mark shows the current user's reaction. A user has at most one reaction per post: choosing another replaces it, choosing the same one removes it (`DELETE /post/reaction/...`). The count opens a list of who reacted, filterable by type.
 
-Background color: a text-only post may carry a `bgColor`. Show it as a narrow color tab in the margin or a light tint behind the text, never as a full saturated block, and keep text in `--ink` only when the contrast passes 4.5:1; otherwise show the tab alone. The composer offers a short set of paper tints rather than a free color picker.
+Background color: a text-only post may carry a `bgColor`. Show it as a narrow color tab in the margin or a light tint behind the text, never as a full saturated block, and keep text in `--ink` only when the contrast passes 4.5:1; otherwise show the tab alone. The composer offers the six `--tint-*` paper tints rather than a free color picker.
+
+GIFs are displayed wherever a post or message has a `gifUrl`, but v1 offers no way to add one: a GIF picker needs an external search service and is deferred.
 
 Images: preserve aspect ratio, constrain width, reserve dimensions to prevent layout shift, lazy-load below the fold. Use a simple photograph border sparingly. A post has at most one image or one video, plus an optional GIF. Tapping an image opens an accessible viewer. Never crop meaningful content without an option to view the original. Media URLs come from Openinary through the gateway (`/media/t/...`); use them as given.
 
@@ -128,7 +130,7 @@ Video: native `<video>` controls, no autoplay, a poster frame where one is avail
 
 ### Composer
 
-A blank sheet with a subtle ruled baseline and prompt: “What’s on your mind?” Include multiline input, attachment picker (one image or one video), GIF picker if one is added, feeling selector, background tint, a privacy selector (Public, Followers, Private; default Public) and a Publish button. Image and video are sent as data URLs; show upload progress, validation and recoverable errors. The gateway rejects a body over 50 MB on upload endpoints and over 1 MB elsewhere (413): check file size before sending and explain the limit. Preserve the draft on failed submission. Disable duplicate submissions; do not silently discard unsaved text. The API sets no text length limit; do not invent one.
+A blank sheet with a subtle ruled baseline and prompt: “What’s on your mind?” Include multiline input, attachment picker (one image or one video), feeling selector (a fixed list shown as words with a line icon: happy, excited, loved, grateful, relaxed, thoughtful, tired, sad), background tint (six paper tints defined as tokens, `--tint-*`), a privacy selector (Public, Followers, Private; default Public) and a Publish button. Image and video are sent as data URLs; show upload progress, validation and recoverable errors. The gateway rejects a body over 50 MB on upload endpoints and over 1 MB elsewhere (413): check file size before sending and explain the limit. Preserve the draft on failed submission. Disable duplicate submissions; do not silently discard unsaved text. The API sets no text length limit; do not invent one.
 
 Editing reuses the composer. Privacy cannot change on edit (the API keeps it), so show it read-only there. An edit with an image or video either keeps the existing one or replaces it.
 
@@ -165,7 +167,7 @@ Sections on one page with persistent headings: Profile (quote, work, school, loc
 
 ### Authentication
 
-Sign up asks for username (4–8 characters), email, password (4–8 characters), an avatar color from a small palette and an avatar image (both required by the API). Sign in takes username and password. Forgot password takes an email and always confirms with the same message. Reset password takes the new password twice. Show the API's validation messages inline next to the field they concern. The session is a cookie: no token is stored by the UI.
+Sign up asks for username (4–8 characters), email, password (4–8 characters), an avatar color from a small palette and an avatar image (both required by the API): the UI draws the image itself, the user's initial on the chosen color as a PNG data URL, unless the user uploads a photo instead. Sign in takes username and password. Forgot password takes an email and always confirms with the same message. Reset password takes the new password twice. Show the API's validation messages inline next to the field they concern. The session is a cookie: no token is stored by the UI.
 
 ### Shared controls
 
@@ -199,11 +201,11 @@ Do not invent privacy guarantees the backend does not make; flag missing capabil
 
 ## 9. Engineering guidance for agents
 
-Stack: `ui/` has no framework yet. Choose one with the user's approval, and keep that choice in `ui/`; do not introduce a component library without approval. Inspect the API contracts before implementing: `doc/07-api-reference.md` (endpoints and status codes), `doc/06-realtime-sockets.md` (events), `api/endpoints/*.http` (sample requests) and the interfaces under `api/src/features/*/interfaces/` (payload shapes).
+Stack (decided): Vite, React 19 and TypeScript (type-checked with TypeScript 7, `@typescript/native`, as in `api/`), React Router, TanStack Query for server state, `socket.io-client`, and CSS Modules over the tokens in section 3. No component library. ESLint and Prettier as in `api/`. Tests: Vitest with React Testing Library for logic and key components, Playwright for end-to-end flows (`ui/e2e`). `ui/` is its own npm project with its own `.env`; the root Makefile wraps it (`make ui-dev`, `ui-check`, `ui-e2e`, ...), and a `ui` compose service (nginx serving the build on :3000) starts with `make up`. Development data comes from `make seed`. Inspect the API contracts before implementing: `doc/07-api-reference.md` (endpoints and status codes), `doc/06-realtime-sockets.md` (events), `api/endpoints/*.http` (sample requests) and the interfaces under `api/src/features/*/interfaces/` (payload shapes).
 
 Connecting to the backend:
 
-- Call the API through the Kong gateway (`http://localhost:8000` locally; `npm run dev` serves it directly on `http://localhost:5000`), base path `/api/v1`. Only `/api/v1`, `/health`, `/socket.io/` and `/media/t/` are reachable through it.
+- The UI is served on its own origin, `http://localhost:3000` (the backend's `CLIENT_URL`), and the browser sends every API and Socket.IO request to the Kong gateway, the single entry point: one setting, `VITE_GATEWAY_URL` (default `http://localhost:8000`), base path `/api/v1`. Never call the API on port 5000 from the UI; only the e2e global setup does, to create test users without the gateway's sign-up rate limit. Only `/api/v1`, `/health`, `/socket.io/` and `/media/t/` are reachable through it.
 - Authentication is the `session` cookie: send every request with credentials (`credentials: 'include'`). The UI's origin must equal the backend's `CLIENT_URL` for CORS. In development the cookie is `SameSite=Lax` over HTTP; elsewhere it is `SameSite=None; Secure`, so it needs HTTPS.
 - Socket.IO connects through the gateway with `withCredentials: true` (the same cookie authenticates it), emits `setup` once connected, and reconnects automatically. Rejoin state after a reconnect by refetching the open screen.
 - Errors come as `{ message, statusCode, status }`; show `message` where it is user-facing.
@@ -252,7 +254,8 @@ Features a notebook social network would want that the API does not offer. Leave
 | Bookmarks | No Save action or Bookmarks screen |
 | Following-only feed | Home is the only feed; it already limits `Followers` posts to followers |
 | Post search | Search finds people only |
-| Single-post endpoint | A note detail opens from a loaded list; a shared deep link needs the post in a list or a new endpoint |
+| Single-post endpoint | Being added (`GET /post/:postId`) so that note links and notifications open a note directly |
+| GIF search | GIFs are displayed but cannot be added |
 | Post titles | No title field |
 | Nested replies, comment edit/delete, reporting, muting | Flat comments without those actions |
 | Image alt text | Generic text alternatives (section 8) |

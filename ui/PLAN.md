@@ -1,0 +1,18 @@
+# RefChat UI: implementation plan and progress
+
+The plan for building the React + TypeScript UI in `ui/` (design: [design.md](design.md)). Each section is approved before it starts, done on the branch `feature/ui-app` and committed on its own. A section is ticked when it is committed.
+
+- [x] **S0. Tracking**: branch, this checklist, the design decisions in `design.md`.
+- [ ] **S1. Backend: `GET /post/:postId`**: controller with the visibility check (404 when hidden or missing), route, unit test, `.http` request, e2e test, API reference and post feature docs.
+- [ ] **S2. UI scaffold and developer experience**: `ui/` npm project (Vite, React 19, TypeScript 7 typecheck, ESLint, Prettier, Vitest + React Testing Library, Node 26), `ui/.env.development.example` with `VITE_GATEWAY_URL`, dev server on :3000, Makefile `ui-*` targets, `make setup`/`env`/`check` include the UI.
+- [ ] **S3. UI in Docker**: `ui/Dockerfile` (Vite build, nginx with SPA fallback), compose service `ui` on :3000 in profile `app`, started by `make up`; `ui-up`, `ui-down`, `ui-logs`.
+- [ ] **S4. Playwright infrastructure**: `ui/e2e` config (Chromium desktop and 390px mobile), global setup creating users on the API at `127.0.0.1:5000` with saved sessions, Mailpit helper, `E2E_UI_URL`; `make ui-e2e` and `ui-e2e-run`.
+- [ ] **S5. Foundation**: tokens, fonts, primitives, responsive shell; gateway API client and error states, TanStack Query, Socket.IO provider, session.
+- [ ] **S6. Auth screens**: sign in, sign up with avatar, sign out, forgot and reset password; e2e including the Mailpit reset.
+- [ ] **S7. Feed**: note component, Home/Photos/Videos with Load more, new-notes line, live post events; e2e.
+- [ ] **S8. Writing and discussion**: composer, edit, delete, note detail, reactions, comments, live updates; e2e with two users.
+- [ ] **S9. People and profiles**: profile with tabs, People, suggestions, search, follow and block, online presence; e2e.
+- [ ] **S10. Chat**: conversations, messages with images, read state, reactions, deletion, block state; e2e with two users.
+- [ ] **S11. Activity**: notifications, mark read, delete, live updates, open a note from a notification; e2e with two users.
+- [ ] **S12. Settings**: profile info, social links, avatar and cover, password, email notifications, blocked people; e2e.
+- [ ] **S13. Docs and final pass**: `doc/14-ui-app.md`, doc index, README, CLAUDE.md; accessibility, responsive and reduced-motion review; `make check` and `make ui-e2e`.
