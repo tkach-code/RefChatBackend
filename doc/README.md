@@ -2,7 +2,7 @@
 
 This folder documents the architecture and code of the RefChatBackend server and its web app. It is written for developers who need to extend the project. Every page links to the source files it describes, and pages link to each other.
 
-The backend is the npm project in [`api/`](../api) and the web app the npm project in [`ui/`](../ui): their `npm` commands run there, while Docker Compose, the `Makefile`, `gateway/` and `monitoring/` stay at the repository root. See the [repository map](#repository-map).
+The backend is the npm project in [`api/`](../api) and the web app the npm project in [`ui/`](../ui): their `npm` commands run there, while Docker Compose, the `Makefile`, `gateway/` and `monitor/` stay at the repository root. See the [repository map](#repository-map).
 
 > All diagrams are [Mermaid](https://mermaid.js.org/). They render on GitHub, in VS Code (with a Mermaid extension) and in JetBrains IDEs.
 
@@ -75,7 +75,7 @@ RefChatBackend/
 │   ├── e2e/                        # Playwright tests against the running stack
 │   ├── design.md                   # the design guide: look, screens, rules, backend gaps
 ├── docker-compose.yml, Makefile    # local services and developer commands, run from the root
-├── gateway/, monitoring/           # Kong config; Prometheus and Grafana config
+├── gateway/, monitor/              # Kong config; Prometheus and Grafana config
 ├── tools/                          # scripts for make (help listing, Openinary API key)
 └── doc/                            # ← you are here
 ```

@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-A real-time social network: the backend in `api/` (Node 26, TypeScript, Express 5, MongoDB/Mongoose, Redis, BullMQ, Socket.IO, Openinary for media) and its web app in `ui/` (React), which reaches the backend only through the Kong gateway. Each is its own npm project with its own `CLAUDE.md`. The root holds what both share: `docker-compose.yml`, the `Makefile`, `gateway/` (Kong), `monitoring/`, `tools/` (make helpers), `doc/` and the git-ignored `.data/`. Paths in these files are from the repository root.
+A real-time social network: the backend in `api/` (Node 26, TypeScript, Express 5, MongoDB/Mongoose, Redis, BullMQ, Socket.IO, Openinary for media) and its web app in `ui/` (React), which reaches the backend only through the Kong gateway. Each is its own npm project with its own `CLAUDE.md`. The root holds what both share: `docker-compose.yml`, the `Makefile`, `gateway/` (Kong), `monitor/`, `tools/` (make helpers), `doc/` and the git-ignored `.data/`. Paths in these files are from the repository root.
 
 ## Commands
 

@@ -5,7 +5,7 @@
 #   docker compose --profile app up -d --build   # + the backend itself, built from ./api/Dockerfile (make app-up)
 #   make up                                 # + the backend (api + worker containers) and the web app (:3010)
 #   make ui-up                              # + the web app alone, built from ./ui/Dockerfile (profile ui)
-#   make monitoring-up                      # + Prometheus (:9090) and Grafana (:3011): the gateway and API dashboard
+#   make monitor-up                         # + Prometheus (:9090) and Grafana (:3011): the gateway and API dashboard
 #   docker compose down                     # stop; data stays in ./.data
 #   make docker-clean                       # stop and DELETE ./.data
 #
@@ -327,13 +327,13 @@ services:
       redis:
         condition: service_healthy
 
-  # Optional monitoring: start with `make monitoring-up` (profile monitoring). Prometheus scrapes Kong's
+  # Optional monitoring: start with `make monitor-up` (profile monitor). Prometheus scrapes Kong's
   # prometheus plugin (every request through the gateway) and the API's /metrics; Grafana charts them
-  # on the provisioned dashboard monitoring/grafana/dashboards/refchat.json. See doc/10 §10.4.
+  # on the provisioned dashboard monitor/grafana/dashboards/refchat.json. See doc/10 §10.4.
   prometheus:
     image: prom/prometheus:v3.17.0-busybox # busybox: the entrypoint below needs a shell
     container_name: refchat-prometheus
-    profiles: ['monitoring']
+    profiles: ['monitor']
     restart: unless-stopped
     user: '0' # writes ./.data/prometheus, which Docker creates as root on Linux
     ports:
@@ -345,7 +345,7 @@ services:
       OPS_USERNAME: ${OPS_USERNAME:-admin}
       OPS_PASSWORD: ${OPS_PASSWORD:-}
     volumes:
-      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitor/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./.data/prometheus:/prometheus
     # Writes the ops credentials for the API scrape, then keeps /tmp/api-target.json pointing at the API
     # that runs: the api container, else port 3013 of the host. Both answer when the container runs (its
@@ -380,7 +380,7 @@ services:
   grafana:
     image: grafana/grafana:13.4.0
     container_name: refchat-grafana
-    profiles: ['monitoring']
+    profiles: ['monitor']
     restart: unless-stopped
     user: '0' # writes ./.data/grafana, which Docker creates as root on Linux
     ports:
@@ -397,8 +397,8 @@ services:
       GF_NEWS_NEWS_FEED_ENABLED: 'false'
     volumes:
       - ./.data/grafana:/var/lib/grafana
-      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+      - ./monitor/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitor/grafana/dashboards:/etc/grafana/dashboards:ro
     depends_on:
       prometheus:
         condition: service_started

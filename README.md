@@ -6,7 +6,7 @@ RefChatBackend App backend server is an interesting real-time social network app
 
 - `api/`: the backend (Node.js/TypeScript npm project, its `Dockerfile`, `.env` and `endpoints/` request samples)
 - `ui/`: the web app (React + TypeScript, Vite), which talks to the backend only through the Kong gateway: see [doc/14-ui-app.md](doc/14-ui-app.md)
-- `docker-compose.yml`, `Makefile`, `gateway/`, `monitoring/`, `tools/`: local services and developer commands, run from the repository root
+- `docker-compose.yml`, `Makefile`, `gateway/`, `monitor/`, `tools/`: local services and developer commands, run from the repository root
 - `doc/`: developer documentation
 
 ## Web app

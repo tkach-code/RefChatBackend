@@ -49,7 +49,7 @@ npm install
 npm run dev                           # tsx watch, logs piped through bunyan, port 3013
 ```
 
-The backend is the npm project in `api/` and the web app the one in `ui/` ([14-ui-app.md](14-ui-app.md): `make ui-dev` on :3010, or the `ui` container with `make up`); run their `npm` commands there, or use the `make` targets from the repository root. Docker Compose, the `Makefile`, `gateway/`, `monitoring/` and `doc/` stay at the root. `docker compose` itself reads `api/.env` for its `${...}` values (such as `GATEWAY_API_URL` and `OPS_PASSWORD`) only with `--env-file api/.env`, which the `make` targets pass.
+The backend is the npm project in `api/` and the web app the one in `ui/` ([14-ui-app.md](14-ui-app.md): `make ui-dev` on :3010, or the `ui` container with `make up`); run their `npm` commands there, or use the `make` targets from the repository root. Docker Compose, the `Makefile`, `gateway/`, `monitor/` and `doc/` stay at the root. `docker compose` itself reads `api/.env` for its `${...}` values (such as `GATEWAY_API_URL` and `OPS_PASSWORD`) only with `--env-file api/.env`, which the `make` targets pass.
 
 - With `NODE_ENV=development` the session cookie is `SameSite=Lax` and not `Secure`, so plain HTTP works; nothing needs editing in [`setupServer.ts`](../api/src/setupServer.ts).
 - The npm scripts and `make` targets work from bash on Linux/macOS and from PowerShell, cmd or Git Bash on Windows (GNU Make must be installed on Windows, e.g. `choco install make`).
@@ -145,14 +145,14 @@ swagger-stats and its `/api-monitoring` UI were removed on 2026-12-20 (unmaintai
 
 ### Local Prometheus and Grafana
 
-`make monitoring-up` starts Prometheus and Grafana (compose profile `monitoring`). Together they chart every request through the Kong gateway, plus the API process.
+`make monitor-up` starts Prometheus and Grafana (compose profile `monitor`). Together they chart every request through the Kong gateway, plus the API process.
 
 | | Where | Config |
 |---|---|---|
-| Grafana | http://localhost:3011, login `admin` / `YH2xFchzgufv`. It opens on the dashboard **RefChat: gateway and API** | [`monitoring/grafana/`](../monitoring/grafana/): the datasource and dashboard provisioning, and the dashboard JSON |
-| Prometheus | http://localhost:9090 (no login). Keeps 15 days in `./.data/prometheus` | [`monitoring/prometheus.yml`](../monitoring/prometheus.yml) |
+| Grafana | http://localhost:3011, login `admin` / `YH2xFchzgufv`. It opens on the dashboard **RefChat: gateway and API** | [`monitor/grafana/`](../monitor/grafana/): the datasource and dashboard provisioning, and the dashboard JSON |
+| Prometheus | http://localhost:9090 (no login). Keeps 15 days in `./.data/prometheus` | [`monitor/prometheus.yml`](../monitor/prometheus.yml) |
 
-Both ports are bound to localhost. `make monitoring-down` removes the containers and keeps the data; `make monitoring-logs` follows their logs.
+Both ports are bound to localhost. `make monitor-down` removes the containers and keeps the data; `make monitor-logs` follows their logs.
 
 **What Prometheus scrapes** (every 15 s):
 
@@ -160,7 +160,7 @@ Both ports are bound to localhost. `make monitoring-down` removes the containers
 - `refchat-api`: the API's `/metrics`, with `OPS_USERNAME` / `OPS_PASSWORD` from `api/.env`.
   - It scrapes the `api` container when it runs, and otherwise port 3013 of the host (`npm run dev`).
   - It doesn't scrape both, because both reach the same process when the container runs, and every request would count twice.
-  - The container's entrypoint checks the `api` container's `/health` every 15 s and rewrites the target file when the answer changes. So starting or stopping the backend needs no restart; the switch shows in `make monitoring-logs`.
+  - The container's entrypoint checks the `api` container's `/health` every 15 s and rewrites the target file when the answer changes. So starting or stopping the backend needs no restart; the switch shows in `make monitor-logs`.
 - `prometheus`: Prometheus itself.
 
 **The dashboard.** Filter it with the **Kong route** and **API route** variables. It has these sections:
@@ -183,5 +183,5 @@ Both ports are bound to localhost. `make monitoring-down` removes the containers
 
 - Kong counts only requests that match a route. A path that matches none gets Kong's 404 and appears in no metric.
 - A counter series that appears for the first time (a new route or status code) adds nothing to `rate()` and `increase()` until its second scrape. So a burst that creates a new series is undercounted by that first scrape.
-- Changes made to the dashboard in Grafana stay in `./.data/grafana` until the JSON file changes. To keep them, export the dashboard (Share → Export) over [`monitoring/grafana/dashboards/refchat.json`](../monitoring/grafana/dashboards/refchat.json). New JSON files in that folder are loaded too.
-- If `OPS_PASSWORD` changes, recreate Prometheus (`make monitoring-up`): it reads the password when it starts.
+- Changes made to the dashboard in Grafana stay in `./.data/grafana` until the JSON file changes. To keep them, export the dashboard (Share → Export) over [`monitor/grafana/dashboards/refchat.json`](../monitor/grafana/dashboards/refchat.json). New JSON files in that folder are loaded too.
+- If `OPS_PASSWORD` changes, recreate Prometheus (`make monitor-up`): it reads the password when it starts.

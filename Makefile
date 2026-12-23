@@ -19,7 +19,7 @@ UI_DIR  := ui
 UI_ENV  := $(UI_DIR)/.env
 UI_NPM  ?= npm --prefix $(UI_DIR)
 # Every compose profile, so that down/ps/logs cover the optional services too
-ALL_PROFILES := --profile tools --profile app --profile workers --profile ui --profile monitoring
+ALL_PROFILES := --profile tools --profile app --profile workers --profile ui --profile monitor
 
 # Single-test helpers: make test-file FILE=api/src/features/auth/controllers/test/signin.test.ts T="should throw"
 FILE ?=
@@ -221,17 +221,17 @@ docker-clean: ## Stop services and DELETE their data in ./.data
 
 ##@ Monitoring (Prometheus + Grafana: the gateway and API dashboard)
 
-.PHONY: monitoring-up
-monitoring-up: ## Start Prometheus (:9090) and Grafana (:3011, admin / YH2xFchzgufv) with the RefChat dashboard
-	$(COMPOSE) --profile monitoring up -d --wait prometheus grafana
+.PHONY: monitor-up
+monitor-up: ## Start Prometheus (:9090) and Grafana (:3011, admin / YH2xFchzgufv) with the RefChat dashboard
+	$(COMPOSE) --profile monitor up -d --wait prometheus grafana
 
-.PHONY: monitoring-down
-monitoring-down: ## Remove the Prometheus and Grafana containers (their data stays in ./.data)
-	$(COMPOSE) --profile monitoring rm --stop --force prometheus grafana
+.PHONY: monitor-down
+monitor-down: ## Remove the Prometheus and Grafana containers (their data stays in ./.data)
+	$(COMPOSE) --profile monitor rm --stop --force prometheus grafana
 
-.PHONY: monitoring-logs
-monitoring-logs: ## Follow Prometheus and Grafana logs
-	$(COMPOSE) --profile monitoring logs -f prometheus grafana
+.PHONY: monitor-logs
+monitor-logs: ## Follow Prometheus and Grafana logs
+	$(COMPOSE) --profile monitor logs -f prometheus grafana
 
 ##@ Backend in Docker (instead of npm run dev; both use port 3013; `make up` = app-up-split)
 
